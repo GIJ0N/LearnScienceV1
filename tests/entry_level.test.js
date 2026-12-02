@@ -185,4 +185,79 @@ const snapshot = g => JSON.stringify({ placement: policy.placementStatuses(g), s
   assert.equal(JSON.stringify(g), copy);
 }
 
-console.log('entry_level.test.js: OK');
+// ---- UI en DOM simulado: oferta en la vista de sesión, «Estudiar», «Volver», «básico» y no reaparición tras TAKEN. ----
+const walk = el => [el, ...(el.children || []).flatMap(walk)];
+const buttonsIn = () => walk(roots.app).filter(el => el.type === 'button');
+const findButton = label => buttonsIn().find(b => b.textContent === label);
+async function uiTests() {
+  // 11. La oferta aparece en la vista del tema tras el fallo.
+  {
+    roots.app.children = [];
+    const g = goal({ startLevel: 'uso' });
+    attempt(g, 'x', 'a1', 'PARTIAL', 'prerequisite');
+    g.session.node = 'x'; g.session.mode = 'GUIDED'; g.session.tutor_decision = { node_id: 'x' };
+    policy.setStoreForTests({ goals: [g], active: g.id });
+    await policy.session();
+    assert.ok(findButton('Estudiar Fracciones primero'), 'oferta visible en la vista de sesión');
+    assert.ok(findButton('Seguir aquí'), 'ofrece seguir aquí');
+  }
+  // 12. «Estudiar»: foco al prerrequisito con focusTopic, página de sesión, y «Volver» al tema original.
+  {
+    roots.app.children = [];
+    const g = goal({ id: 'goal-estudiar', startLevel: 'uso' });
+    attempt(g, 'x', 'a1', 'PARTIAL', 'prerequisite');
+    g.session.node = 'x'; g.session.mode = 'GUIDED'; g.session.tutor_decision = { node_id: 'x' };
+    policy.setStoreForTests({ goals: [g], active: g.id });
+    await policy.session();
+    findButton('Estudiar Fracciones primero').onclick();
+    assert.equal(g.session.node, 'p', 'el foco pasa al prerrequisito');
+    assert.equal(policy.getPageForTests(), 'session', 'página de sesión');
+    assert.equal(g.session.prereq_return.origin_node_id, 'x', 'guarda el tema original');
+    const taken = g.events.filter(e => e.type === 'PREREQ_HINT_TAKEN').at(-1);
+    assert.equal(taken.origin_node_id, 'x');
+    assert.equal(taken.target_id, 'p');
+    assert.equal(taken.creates_evidence, false);
+    roots.app.children = [];
+    await policy.session();
+    const back = findButton('Volver a Proporciones');
+    assert.ok(back, 'muestra «Volver a» con el tema original');
+    back.onclick();
+    assert.equal(g.session.node, 'x', 'regresa al tema original');
+    assert.equal(g.session.prereq_return, null, 'la vuelta se cierra');
+  }
+  // 13. «Explícamelo desde lo básico» abre la enseñanza directa del tema (sin prerrequisitos, nivel cero).
+  {
+    roots.app.children = [];
+    const g = goal({ id: 'goal-basico', startLevel: 'cero' });
+    attempt(g, 'z', 'b1', 'UNKNOWN');
+    attempt(g, 'z', 'b2', 'UNKNOWN');
+    g.session.node = 'z'; g.session.mode = 'GUIDED'; g.session.tutor_decision = { node_id: 'z' };
+    policy.setStoreForTests({ goals: [g], active: g.id });
+    await policy.session();
+    const basic = findButton('Explícamelo desde lo básico');
+    assert.ok(basic, 'oferta de lo básico visible');
+    basic.onclick();
+    assert.equal(g.session.node, 'z');
+    assert.equal(policy.getPageForTests(), 'session');
+    assert.equal(g.session.mode, 'TEACH', 'la enseñanza directa se abre (modo TEACH)');
+    assert.equal(g.events.filter(e => e.type === 'PREREQ_HINT_TAKEN').at(-1).target_id, 'z');
+  }
+  // 14. Tras TAKEN no reaparece sin un nuevo disparo posterior.
+  {
+    const g = goal({ id: 'goal-taken', startLevel: 'uso' });
+    attempt(g, 'x', 'a1', 'PARTIAL', 'prerequisite');
+    policy.prereqHintTake(g, 'x', 'p');
+    assert.equal(policy.prereqHint(g, 'x'), null, 'TAKEN descarta la oferta');
+    attempt(g, 'x', 'a2', 'UNKNOWN');
+    attempt(g, 'x', 'a3', 'UNKNOWN');
+    assert.equal(policy.prereqHint(g, 'x').kind, 'prerequisite', 'nuevo disparo vuelve a ofrecer');
+  }
+  // 15. withStartLevel prefiere goal_id frente a texto repetido.
+  {
+    const a = { id: 'a', goal: 'Mismo texto', start_level: 'cero' };
+    const b = { id: 'b', goal: 'Mismo texto', start_level: 'diario' };
+    assert.equal(policy.withStartLevel('/api/map', { goal: 'Mismo texto', goal_id: 'b' }, [a, b]).start_level, 'diario');
+    assert.equal(policy.withStartLevel('/api/map', { goal: 'Mismo texto' }, [a, b]).start_level, 'cero', 'sin id, texto');
+  }
+}
+uiTests().then(() => console.log('entry_level.test.js: OK')).catch(err => { console.error(err); process.exit(1); });
