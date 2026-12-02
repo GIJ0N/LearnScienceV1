@@ -30,15 +30,15 @@ const rendered = t => p.X('p', t);
 
 // 1. Comandos sin `$`: se convierten en matemática completa.
 {
+  // Solo el tramo matemático se convierte; 'f(x) = ' (separado por espacio) queda como texto.
   const frac = 'f(x) = \\frac{x^{2}-4}{x-2}';
-  assert.deepEqual(kinds(frac), ['math'], 'sin $: la fórmula completa es un único nodo math');
+  assert.deepEqual(kinds(frac), ['f(x) = ', 'math'], 'sin $: solo el tramo \\frac{...}{...} es matemática');
   const el = rendered(frac);
   assert.ok(hasTag(el, 'math') && hasTag(el, 'mfrac'), 'el enunciado produce MathML con fracción');
-  assert.ok(!el.textContent.includes('\\frac'), 'no queda \\frac en texto crudo');
-  assert.equal(ser(el.children[0]), ser(p.texToMathML(frac, false)), 'mismo mecanismo que texToMathML');
+  assert.equal(ser(el.children[1]), ser(p.texToMathML('\\frac{x^{2}-4}{x-2}', false)), 'mismo mecanismo que texToMathML');
 
-  for (const t of ['\\int_0^1 f(x)\\,dx', '\\frac{d}{dx}(x^2)', '\\sum_{i=1}^{n} x_i', '\\sqrt{x}+1', 'x \\to \\infty']) {
-    assert.deepEqual(kinds(t), ['math'], 'comando sin $ convertido: ' + t);
+  for (const t of ['\\int_0^1 f(x)\\,dx', '\\frac{d}{dx}(x^2)', '\\sum_{i=1}^{n} x_i', '\\sqrt{x}+1']) {
+    assert.deepEqual(kinds(t), ['math'], 'comando sin $ convertido completo: ' + t);
     assert.ok(!rendered(t).textContent.includes('\\'), 'sin barra invertida cruda: ' + t);
   }
 }
@@ -60,9 +60,48 @@ const rendered = t => p.X('p', t);
     assert.equal(p.richParts(t), null, 'no convertible queda literal: ' + t);
     assert.equal(rendered(t).textContent, t);
   }
-  const long = '\\frac{a}{b} ' + 'a'.repeat(300);
-  assert.equal(p.richParts(long), null, 'más largo que el límite de fórmula: literal');
+  const long = '\\frac{' + 'a'.repeat(250) + '}{b}';
+  assert.equal(p.richParts(long), null, 'fórmula más larga que el límite: literal');
   assert.equal(rendered(long).textContent, long);
+}
+
+// 6. Tramos: solo la parte matemática se convierte; el texto alrededor conserva sus espacios.
+{
+  const spaced = 'Explica por qué el número \\frac{9}{4} es racional.';
+  assert.deepEqual(kinds(spaced), ['Explica por qué el número ', 'math', ' es racional.'], 'espacios intactos alrededor del tramo');
+  assert.equal(p.richParts(spaced)[0].textContent, 'Explica por qué el número ');
+  assert.equal(p.richParts(spaced)[2].textContent, ' es racional.');
+  assert.equal(ser(p.richParts(spaced)[1]), ser(p.texToMathML('\\frac{9}{4}', false)));
+
+  const limit = 'Dada f(x) = \\frac{x^{2}-4}{x-2}, ¿cuál es el límite?';
+  assert.deepEqual(kinds(limit), ['Dada f(x) = ', 'math', ', ¿cuál es el límite?'], 'Dada y la pregunta quedan como texto');
+
+  assert.deepEqual(kinds('\\int_0^1 x^2 dx'), ['math'], 'integral sola: todo math (dx es diferencial, no palabra)');
+  assert.deepEqual(kinds('x \\to \\infty'), ['x ', 'math'], 'el espacio antes del comando es texto');
+
+  // Sin pegado no se arrastra el prefijo: 'f(x) = ' sigue siendo texto; pegado sin espacio sí entra.
+  assert.deepEqual(kinds('el valor 2\\cdot x es'), ['el valor ', 'math', ' es'], 'el operando pegado entra; el texto anterior no');
+  assert.deepEqual(kinds('Con \\frac{1}{2}.'), ['Con ', 'math', '.'], 'punto final queda como texto');
+
+  // Un tramo que no convierte queda literal y no impide convertir los siguientes.
+  const partial = p.richParts('malo \\frac{a bueno \\frac{1}{2} fin');
+  assert.ok(partial && partial.length === 3 && partial[0].textContent === 'malo \\frac{a bueno ', 'llave sin cerrar: tramo literal');
+  assert.equal(partial[2].textContent, ' fin');
+
+  // Un enunciado con texto y tramo: el texto nunca se convierte en matemática.
+  for (const c of p.richParts(limit).filter(x => x.type === '#text')) assert.ok(!hasTag(c, 'math'));
+}
+
+// 7. Estado de la laguna en español (solo UI).
+{
+  assert.equal(p.gapStatusLabel('CONFIRMED'), 'confirmada');
+  assert.equal(p.gapStatusLabel('SUSPECTED'), 'sospechada');
+  assert.equal(p.gapStatusLabel('REJECTED'), 'descartada');
+  assert.equal(p.gapStatusLabel(undefined), 'incierta');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.ok(!/\(\$\{episode\.selected_gap\??\.status/.test(src), 'la laguna no interpola el estado crudo en inglés');
+  assert.ok(src.includes('(${gapStatusLabel(episode.selected_gap?.status)})'), 'la laguna usa la etiqueta en español (teach)');
+  assert.ok(src.includes('(${gapStatusLabel(episode.selected_gap.status)})'), 'la laguna usa la etiqueta en español (diagnóstico)');
 }
 
 // 4. Texto con `$` sigue igual que antes (rich_content_v1).
