@@ -78,3 +78,8 @@ Aristas nuevas en la tienda, rechazo de ciclos, identificar qué P falla, `/api/
 ## Pruebas
 
 `tests/prerequisite_review.test.js` y `tests/prerequisite_review.test.py`.
+
+
+## Nota entry_level_v1
+
+El nivel de partida y la meta de hasta 600 caracteres se describen en `docs/entry_level_v1.md`. `PREREQ_REVIEW_MIN_FAILURES` sigue en 2 y la «Regla única» no cambia: la oferta `prereqHint` de entry_level_v1 es independiente y no reabre saltos ni toca `placementStatuses`.

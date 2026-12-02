@@ -286,6 +286,11 @@ jobs:
           node tests/contrast_interleave.test.js
           python tests/contrast_interleave_backend.test.py
 
+      - name: Run entry level tests (entry_level_v1)
+        run: |
+          node tests/entry_level.test.js
+          python tests/entry_level_backend.test.py
+
       - name: Run the legacy app self-test
         run: python app_legacy.py --self-test
 
