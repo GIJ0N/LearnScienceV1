@@ -41,3 +41,8 @@ Abrir un área no concede dominio, no crea eventos de evidencia ni toca el calen
 ## Fuera de alcance
 
 Reordenar o fusionar áreas ya abiertas, quitar temas, y diagnóstico por área antes de abrirla.
+
+
+## Nota entry_level_v1
+
+El nivel de partida y la meta de hasta 600 caracteres se describen en `docs/entry_level_v1.md`. `PREREQ_REVIEW_MIN_FAILURES` sigue en 2 y la «Regla única» no cambia: la oferta `prereqHint` de entry_level_v1 es independiente y no reabre saltos ni toca `placementStatuses`.

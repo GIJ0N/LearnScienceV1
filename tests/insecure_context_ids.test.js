@@ -94,6 +94,9 @@ function findByType(node, type) {
   assert.ok(start, 'debe existir el boton Empezar ruta');
   const nameInput = findByType(app, 'input');
   nameInput.value = 'Pintura electrostatica en polvo';
+  // entry_level_v1: el nivel de partida es obligatorio; el test elige «Desde cero».
+  const walkAll = el => [el, ...(el.children || []).flatMap(walkAll)];
+  walkAll(app).find(el => el.type === 'select' && (el.children || []).some(o => o.value === 'cero')).value = 'cero';
   await start.onclick();
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.ok(!/randomUUID/.test(status.textContent), 'no debe aparecer el error randomUUID: ' + status.textContent);
