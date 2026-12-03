@@ -140,6 +140,11 @@ const mathOf = (src, display = false) => { const m = p.texToMathML(src, display)
     // `pre` nunca interpreta
     const pre = p.X('pre', 'Línea $x^2$'); assert.equal(pre.textContent, 'Línea $x^2$'); assert.equal(pre.children.length, 0);
     assert.ok(p.richSignal('x^2') && p.richSignal('a=b') && p.richSignal('\\alpha') && p.richSignal('x') && !p.richSignal('HOME/') && !p.richSignal('y; ') && !p.richSignal('ab'));
+    // Tuplas e intervalos numéricos: `$(0,0)$` en un paso de ejemplo resuelto se pinta como fórmula; precios y texto no.
+    assert.ok(p.richSignal('(0,0)') && p.richSignal('[-1, 2.5]') && p.richSignal('(1, 2, 3)'));
+    assert.ok(!p.richSignal('(0)') && !p.richSignal('5') && !p.richSignal('(a,b') && !p.richSignal('5, 6') && !p.richSignal('(1,2) y'));
+    assert.deepEqual(kinds('con vértice en $(0,0)$.'), ['con vértice en ', 'math', '.']);
+    assert.equal(p.richParts('Cuesta $5 y $6 en total'), null);
   }
 
   // 3c. I2: un argumento sin llaves es UN solo token. M2: caracteres de control/formato => fallback.

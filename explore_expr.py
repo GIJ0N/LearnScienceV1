@@ -268,11 +268,13 @@ def _text(value, limit):
 RICH_NEAR = 240
 _SIGNAL_RE = re.compile(r'\\[A-Za-z]|[\^_=<>{}]|[\w)\]}]\s*[+\-*/]\s*[\w(\[\\{]')
 _VAR_RE = re.compile(r'\s*[^\W\d_]\s*')
+# Tupla o intervalo numérico (igual que RICH_TUPLE de app.js): `(0,0)`, `[-1, 2.5]`.
+_TUPLE_RE = re.compile(r'\s*[(\[]\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+\s*[)\]]\s*', re.ASCII)
 
 
 def has_math_signal(src):
     """Señal matemática real de una fórmula en línea (igual que `richSignal` de app.js)."""
-    return bool(_SIGNAL_RE.search(src)) or bool(_VAR_RE.fullmatch(src))
+    return bool(_SIGNAL_RE.search(src)) or bool(_VAR_RE.fullmatch(src)) or bool(_TUPLE_RE.fullmatch(src))
 
 
 def clip_rich(value, n):
