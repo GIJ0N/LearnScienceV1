@@ -188,6 +188,14 @@ const exposureEvents = g => g.events.filter(e => e.type === 'EVIDENCE');
     assert.equal(/\.innerHTML\s*=/.test(src), false, 'ningún innerHTML asignado en app.js');
   }
 
+  // 11b. El «¿Por qué este paso?» ocupa todo el ancho del paso: no cae en la columna de 28px del número (texto palabra por palabra).
+  {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+    const rule = (src.match(/\.wex-why\{([^}]*)\}/) || [])[1] || '';
+    assert.match(rule, /grid-column:1\/-1/, '.wex-why abarca todas las columnas de .wex-step');
+    assert.match(rule, /min-width:0/, '.wex-why puede encogerse sin desbordar');
+  }
+
   // 12. Tras dos fallos seguidos en peldaño 1 la lección pasa a paso a paso (requiere pasos con learner_requested).
   {
     const g = attach(goal()); const l = g.lessons.a; l.worked = workedSet(); calls = []; roots.app.children = [];

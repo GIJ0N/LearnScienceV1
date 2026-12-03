@@ -252,13 +252,19 @@ class Compact(unittest.TestCase):
         for text in ('$$a^2$$ b', '$x$', 'a$', '$$'):
             self.assertTrue(app.compact_rich(text, 1), text)
 
+    def test_math_signal_accepts_numeric_tuples(self):
+        for src in ('(0,0)', '[-1, 2.5]', '(1, 2, 3)'):
+            self.assertTrue(ex.has_math_signal(src), src)
+        for src in ('(0)', '5', '(a,b', '5, 6', '(1,2) y', '(\u0661,\u0662)'):
+            self.assertFalse(ex.has_math_signal(src), src)
+
     def test_compact_rich_matches_the_javascript_clip(self):
         node = shutil.which('node')
         if not node:
             self.skipTest('node no disponible')
         cases = [['Pagué $500 por el horno ' + 'x' * 100, 40], ['Cuesta $5 y $6 en total y mucho más texto', 14], ['$$' + 'x' * 300 + '$$', 100], ['Precio $ ' + 'a' * 50, 20],
                  ['Hola $' + 'x^2+' * 80 + '1$ fin', 300], ['$x^2 + y^2$ resto muy largo del texto', 4], ['Calcula $\\frac{a}{b}$ ahora y luego sigue', 12], ['Dato $x^2$ y $y^2$ fin', 16],
-                 ['$$x^2 + y^2$$ resto', 8], ['Uno $a^2$ dos $$b_1 + c$$ tres $\\frac{x}{y}$ cuatro $z$ cinco', 25], ['  hola  ', 100], ['x = $a_1', 6]]
+                 ['$$x^2 + y^2$$ resto', 8], ['Uno $a^2$ dos $$b_1 + c$$ tres $\\frac{x}{y}$ cuatro $z$ cinco', 25], ['  hola  ', 100], ['x = $a_1', 6], ['Vértice en $(0,0)$ y luego mucho más texto', 16]]
         script = ("global.document={getElementById:()=>({}),createElement:()=>({})};global.localStorage={getItem:()=>null,setItem(){}};"
                   "const p=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(([t,n])=>p.richClip(t,n))))")
         out = subprocess.run([node, '-e', script, str(ROOT / 'app.js'), json.dumps(cases)], capture_output=True, text=True, timeout=60)
