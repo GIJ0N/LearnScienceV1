@@ -32,9 +32,9 @@ from memory_store import database_path
 from memory_store import normalize_hint_level
 from memory_store import HINT_LADDER_VERSION
 from memory_store import STORE_CONFLICT_PREFIX
-from learnscience import autentico, comun, core, diagnostico, ejemplos, fuentes, lecciones, mapa, practica, reparacion
-from learnscience import core, autentico, comun, diagnostico, ejemplos, fuentes, lecciones, mapa, practica, reparacion
-_FX_MODS = (core, autentico, comun, diagnostico, ejemplos, fuentes, lecciones, mapa, practica, reparacion, )
+from learnscience import autentico, comun, core, diagnostico, ejemplos, fuentes, lecciones, mapa, perfiles, practica, reparacion
+from learnscience import core, autentico, comun, diagnostico, ejemplos, fuentes, lecciones, mapa, perfiles, practica, reparacion
+_FX_MODS = (core, autentico, comun, diagnostico, ejemplos, fuentes, lecciones, mapa, perfiles, practica, reparacion, )
 _FX_OWN = {}
 
 
@@ -824,47 +824,6 @@ def micro_zoom(data):
         'explanation':core.compact_rich(raw.get('explanation'),650),'example':core.compact_rich(raw.get('example'),600),
         'expected_answer':core.compact(raw.get('expected_answer'),800),'mastery_criteria':core.compact(raw.get('mastery_criteria'),500),
         'difficulty':difficulty,'status':'ACTIVE','attempts':0,'hints_used':0,'history':[]}
-
-
-def context_status(data):
-    ctx=data.get('context',{});status=data.get('status')
-    if status not in ('ACTIVE','PAUSED','MASTERED','FAILED','NEEDS_DECOMPOSITION','RETURNING','INTEGRATING'):raise ValueError('Estado de contexto inválido.')
-    return {'context_id':ctx.get('context_id'),'status':status,'mastery':data.get('mastery',0),'parent_context_id':ctx.get('parent_context_id')}
-
-def map_update(data):
-    component=core.compact(data.get('component_id'),40);reason=core.compact(data.get('reason'),400)
-    if not component or not reason:raise ValueError('Falta componente o razón de MAP UPDATE.')
-    return {'component_id':component,'reason':reason,'status':'RECORDED','at':time.time_ns()}
-
-def profiles_list(data):
-    return {'profiles':core.memory().profiles()}
-
-def profile_create(data):
-    return core.memory().create_profile(data.get('name'))
-
-def profile_delete(data):
-    return core.memory().delete_profile(data.get('profile_id'))
-
-def profile_load(data):
-    return core.memory().load(data.get('profile_id'))
-
-def profile_save(data):
-    return core.memory().save(data.get('profile_id'),data.get('store'),data.get('expected_revision'))
-
-def profile_preferences(data):
-    return {'preferences':core.memory().set_preferences(data.get('profile_id'),data.get('preferences'))}
-
-def profile_history(data):
-    return {'attempts':core.memory().history(data.get('profile_id'),data.get('goal_id'),data.get('node_id'),data.get('limit',100))}
-
-def profile_import(data):
-    return core.memory().import_store(data.get('profile_id'),data.get('store'))
-
-def profile_export(data):
-    return core.memory().export(data.get('profile_id'))
-
-def profile_restore(data):
-    return core.memory().restore(data.get('profile_id'),data.get('backup'))
 
 def _build_choice_item(raw,allowed,version):
     """Local contract for one private-key multiple-choice question. Model output is a proposal."""
@@ -1948,19 +1907,6 @@ def make_composition_items(data):
     core.memory().save_placement_items(profile_id,goal_id,validated)
     return {'schema_version':autentico.COMP_VERSION,'items':[p for p,_ in validated]}
 
-def _seed_calls_from_memory():
-    today=date.today().isoformat()
-    with core.LOCK:core.CALLS[today]=max(core.CALLS[today],core.memory().llm_calls_on(today))
-
-def _tokens_today():
-    try:return core.memory().tokens_on(date.today().isoformat())
-    except Exception:return {'input':0,'output':0,'thinking':0}
-
-def usage_summary(payload):
-    try:days=int(payload.get('days') or 7)
-    except (TypeError,ValueError):days=7
-    return {'days':core.memory().usage_summary(min(30,max(1,days)))}
-
 def _validated_case(raw,nodes,previous=()):
     """El modelo propone; este contrato decide. nodes: {node_id: nombre} de los temas pedidos. Devuelve (público, privado)."""
     if not isinstance(raw,dict):raise ValueError('El caso llegó incompleto.')
@@ -2145,59 +2091,14 @@ def grade_case_stage(data):
     recorded=core.memory().record_case_stage(profile_id,case_id,stage,attempt_id,fingerprint,result,total)
     return {'duplicate':recorded['duplicate'],'stage_result':autentico._case_stage_public(stage,priv['stages'][stage],recorded['result']),'case':autentico._case_view(autentico._case_load(profile_id,goal_id,case_id))}
 
-def reminders_get(data):
-    settings,has_link=core.memory().reminder_get(data.get('profile_id'))
-    keys=('enabled','hour','minute','days','hide_goal_name','timezone')
-    return {'configured':settings is not None,'has_link':has_link,'settings':{k:settings[k] for k in keys if k in settings} if settings else None}
-
-def _new_reminder_link(profile_id,settings):
-    token=hosting.new_token(24)
-    core.memory().reminder_put(profile_id,settings,token_hash=hosting.token_hash(token))
-    return {'has_link':True,'link_path':f'/calendar/{token}.ics','settings':{k:settings[k] for k in ('enabled','hour','minute','days','hide_goal_name','timezone')}}
-
-def reminders_save(data):
-    """Guarda hora/días y activa. Si aún no hay enlace lo crea y lo devuelve UNA vez (solo se guarda su hash)."""
-    settings=hosting.clean_reminder_settings(data)
-    pid=data.get('profile_id');_,has_link=core.memory().reminder_get(pid)
-    if has_link:
-        core.memory().reminder_put(pid,settings)
-        return {'has_link':True,'link_path':None,'settings':{k:settings[k] for k in ('enabled','hour','minute','days','hide_goal_name','timezone')}}
-    return _new_reminder_link(pid,settings)
-
-def reminders_regenerate(data):
-    """Enlace nuevo; el anterior deja de valer de inmediato."""
-    pid=data.get('profile_id');current,_=core.memory().reminder_get(pid)
-    if current is None:raise ValueError('Primero activa los recordatorios.')
-    settings=dict(current,enabled=True)
-    return _new_reminder_link(pid,settings)
-
-def reminders_disable(data):
-    """Desactiva y revoca el enlace (no hay forma de recuperarlo: al reactivar se crea uno nuevo)."""
-    pid=data.get('profile_id');current,_=core.memory().reminder_get(pid)
-    if current is None:return {'has_link':False,'settings':None}
-    core.memory().reminder_put(pid,dict(current,enabled=False),keep_token=False)
-    return {'has_link':False,'settings':dict({k:current[k] for k in ('hour','minute','days','hide_goal_name','timezone') if k in current},enabled=False)}
-
-def auth_password_hash():
-    return core.memory().get_meta('auth_password_hash')
-
-def logout_all(data):
-    """Se atiende en Handler (también borra la cookie); está en ROUTES para que la protección por defecto y sus pruebas la cubran."""
-    raise ValueError('Ruta atendida por el servidor.')
-
-def request_session_ok(headers,cookie_name=hosting.SESSION_COOKIE):
-    """True si la cookie trae una sesión vigente (la caducidad se desliza)."""
-    token=hosting.cookie_value(headers.get('Cookie'),cookie_name)
-    return bool(token) and core.memory().check_session(hosting.token_hash(token),hosting.SESSION_TTL_SECONDS)
-
 # Rutas accesibles sin sesión cuando LEARNSCIENCE_AUTH=required. Todo lo demás (cada ruta de ROUTES, /api/models, exportaciones, .ics por sesión) la exige.
 PUBLIC_GET=('/','/api/health','/api/auth/status','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/apple-touch-icon.png')
 PUBLIC_POST=('/api/login','/api/logout')
 
-ROUTES={'/api/case':make_case,'/api/case/state':autentico.case_state,'/api/case/stage':grade_case_stage,'/api/case/model':autentico.case_model,'/api/case/abandon':autentico.case_abandon,'/api/mentor/package':autentico.mentor_package,'/api/mentor/register':autentico.mentor_register,'/api/explore':make_explore,'/api/teach/direct':make_direct_teaching,'/api/teach/direct/answer':ejemplos.answer_direct_item,'/api/map':make_area_map,'/api/sources/add':fuentes.add_source,'/api/sources/list':fuentes.list_sources,'/api/sources/delete':fuentes.delete_source,'/api/goal/expert-profile':make_expert_profile,'/api/lesson/faded':make_faded_example,'/api/lesson/faded/answer':ejemplos.answer_faded_item,'/api/lesson/worked':make_worked_set,'/api/lesson/worked/open':ejemplos.open_worked_blank_set,'/api/lesson/worked/answer':ejemplos.answer_worked_item,'/api/lesson/worked/why':ejemplos.answer_worked_why,'/api/lesson/worked/why/open':ejemplos.answer_worked_why_open,'/api/practice/produce':make_production_item,'/api/practice/produce/answer':practica.answer_production_item,'/api/practice/transfer':make_transfer_probe,'/api/usage/summary':usage_summary,'/api/models':core.models_info,'/api/map/expand':expand_map,'/api/lesson':make_lesson,'/api/confirmation':evidence_confirmation,
-        '/api/evaluate':evaluate,'/api/review':review_question,'/api/micro/start':micro_start,'/api/micro/repair':micro_repair,'/api/context/create':make_micro_context,'/api/context/step':micro_step,'/api/context/zoom':micro_zoom,'/api/context/status':context_status,'/api/map/update':map_update,
+ROUTES={'/api/case':make_case,'/api/case/state':autentico.case_state,'/api/case/stage':grade_case_stage,'/api/case/model':autentico.case_model,'/api/case/abandon':autentico.case_abandon,'/api/mentor/package':autentico.mentor_package,'/api/mentor/register':autentico.mentor_register,'/api/explore':make_explore,'/api/teach/direct':make_direct_teaching,'/api/teach/direct/answer':ejemplos.answer_direct_item,'/api/map':make_area_map,'/api/sources/add':fuentes.add_source,'/api/sources/list':fuentes.list_sources,'/api/sources/delete':fuentes.delete_source,'/api/goal/expert-profile':make_expert_profile,'/api/lesson/faded':make_faded_example,'/api/lesson/faded/answer':ejemplos.answer_faded_item,'/api/lesson/worked':make_worked_set,'/api/lesson/worked/open':ejemplos.open_worked_blank_set,'/api/lesson/worked/answer':ejemplos.answer_worked_item,'/api/lesson/worked/why':ejemplos.answer_worked_why,'/api/lesson/worked/why/open':ejemplos.answer_worked_why_open,'/api/practice/produce':make_production_item,'/api/practice/produce/answer':practica.answer_production_item,'/api/practice/transfer':make_transfer_probe,'/api/usage/summary':perfiles.usage_summary,'/api/models':core.models_info,'/api/map/expand':expand_map,'/api/lesson':make_lesson,'/api/confirmation':evidence_confirmation,
+        '/api/evaluate':evaluate,'/api/review':review_question,'/api/micro/start':micro_start,'/api/micro/repair':micro_repair,'/api/context/create':make_micro_context,'/api/context/step':micro_step,'/api/context/zoom':micro_zoom,'/api/context/status':perfiles.context_status,'/api/map/update':perfiles.map_update,
         '/api/criteria/activity':make_criterion_activity,'/api/placement/items':make_placement_items,'/api/practice/discriminate':make_discrimination_items,'/api/challenge/start':challenge_start,'/api/challenge/commit':autentico.challenge_commit,'/api/challenge/report':challenge_report,'/api/practice/error':make_error_hunt_items,'/api/practice/error/answer':practica.answer_error_hunt_item,'/api/practice/error/fix':grade_error_fix,'/api/beto/start':beto_start,'/api/beto/turn':beto_turn,'/api/practice/discriminate/answer':practica.answer_discrimination_item,'/api/practice/confirm':make_confirmation_item,'/api/practice/confirm/answer':practica.answer_confirmation_item,'/api/graph/extract':extract_graph,'/api/graph/get':autentico.get_graph,'/api/practice/compose':make_composition_items,'/api/practice/compose/answer':autentico.answer_composition_item,'/api/lesson/steps':make_lesson_steps,'/api/hint':make_hint,'/api/content/report':lecciones.report_content,'/api/lesson/step/answer':diagnostico.answer_step_item,'/api/lesson/step/repair':make_step_repair,'/api/placement/answer':diagnostico.answer_placement_item,'/api/placement/production/items':make_placement_production_items,'/api/placement/production/answer':answer_placement_production,'/api/criteria/evaluate':evaluate_criterion_activity,
-        '/api/profiles/list':profiles_list,'/api/profile/create':profile_create,'/api/profile/delete':profile_delete,'/api/profile/load':profile_load,'/api/profile/save':profile_save,'/api/profile/preferences':profile_preferences,'/api/profile/history':profile_history,'/api/profile/import':profile_import,'/api/profile/export':profile_export,'/api/profile/restore':profile_restore,'/api/logout/all':logout_all,'/api/reminders/get':reminders_get,'/api/reminders/save':reminders_save,'/api/reminders/regenerate':reminders_regenerate,'/api/reminders/disable':reminders_disable}
+        '/api/profiles/list':perfiles.profiles_list,'/api/profile/create':perfiles.profile_create,'/api/profile/delete':perfiles.profile_delete,'/api/profile/load':perfiles.profile_load,'/api/profile/save':perfiles.profile_save,'/api/profile/preferences':perfiles.profile_preferences,'/api/profile/history':perfiles.profile_history,'/api/profile/import':perfiles.profile_import,'/api/profile/export':perfiles.profile_export,'/api/profile/restore':perfiles.profile_restore,'/api/logout/all':perfiles.logout_all,'/api/reminders/get':perfiles.reminders_get,'/api/reminders/save':perfiles.reminders_save,'/api/reminders/regenerate':perfiles.reminders_regenerate,'/api/reminders/disable':perfiles.reminders_disable}
 
 class Handler(BaseHTTPRequestHandler):
     def respond(self,status,content,mime='application/json; charset=utf-8',headers=()):
@@ -2239,7 +2140,7 @@ class Handler(BaseHTTPRequestHandler):
         value=hosting.cookie_value(self.headers.get('Cookie'),hosting.DEVICE_COOKIE)
         return hosting.parse_device_cookie(core.memory().device_secret(),value) if value else None
     def _authed(self):
-        return core.AUTH_MODE=='off' or request_session_ok(self.headers,self._cookie_name())
+        return core.AUTH_MODE=='off' or perfiles.request_session_ok(self.headers,self._cookie_name())
     def _login_required(self):
         self.respond(401,{'error':'Inicia sesión para continuar.','login_required':True})
     def _calendar(self,token):
@@ -2263,7 +2164,7 @@ class Handler(BaseHTTPRequestHandler):
             else:self.respond(200,HTML.replace('</title>','</title>'+hosting.HEAD_EXTRA,1),'text/html; charset=utf-8')
         elif path=='/api/health':
             if core.AUTH_MODE!='off' and not self._authed():self.respond(200,{'ok':True});return
-            self.respond(200,{'ok':True,'configured':bool(os.getenv('ANTHROPIC_API_KEY' if core.PROVIDER=='anthropic' else 'GEMINI_API_KEY')),'provider':core.PROVIDER,'model':core.active_model(),'daily_limit':core.LIMIT,'calls_today':core.CALLS[date.today().isoformat()],'tokens_today':_tokens_today()})
+            self.respond(200,{'ok':True,'configured':bool(os.getenv('ANTHROPIC_API_KEY' if core.PROVIDER=='anthropic' else 'GEMINI_API_KEY')),'provider':core.PROVIDER,'model':core.active_model(),'daily_limit':core.LIMIT,'calls_today':core.CALLS[date.today().isoformat()],'tokens_today':perfiles._tokens_today()})
         elif path=='/api/auth/status':self.respond(200,{'auth':core.AUTH_MODE,'logged_in':self._authed()})
         elif path=='/manifest.webmanifest':self.respond(200,hosting.MANIFEST_JSON,'application/manifest+json; charset=utf-8')
         elif path=='/icon.svg':self.respond(200,hosting.ICON_SVG,'image/svg+xml')
@@ -2283,7 +2184,7 @@ class Handler(BaseHTTPRequestHandler):
         if not core._VERIFY_SLOTS.acquire(timeout=3):
             core._LOGIN_LIMITER.release(ip,device);self.respond(429,{'error':'El servidor está ocupado; inténtalo de nuevo.'},headers=(('Retry-After','3'),));return
         try:
-            stored=auth_password_hash();password=payload.get('password')
+            stored=perfiles.auth_password_hash();password=payload.get('password')
             verified=bool(stored and isinstance(password,str) and hosting.verify_password(password,stored))
         finally:core._VERIFY_SLOTS.release()
         if not verified:
@@ -2400,11 +2301,11 @@ if __name__=='__main__':
             print(str(exc),file=sys.stderr,flush=True)
             raise SystemExit(2)
         try:
-            problem=hosting.startup_problem(core.HOST,core.AUTH_MODE,bool(auth_password_hash()),core.ALLOW_LAN_WITHOUT_AUTH)
+            problem=hosting.startup_problem(core.HOST,core.AUTH_MODE,bool(perfiles.auth_password_hash()),core.ALLOW_LAN_WITHOUT_AUTH)
             if problem:
                 print(problem,file=sys.stderr,flush=True)
                 raise SystemExit(2)
-            _seed_calls_from_memory()
+            perfiles._seed_calls_from_memory()
             print(f'Tutor en http://{core.HOST}:{core.PORT}; proveedor {core.PROVIDER}; modelo {core.active_model()}')
             warning=hosting.cleartext_warning(core.HOST,core.AUTH_MODE,core.cookie_secure_configured(),core.TRUST_PROXY)
             if warning:print(warning,file=sys.stderr,flush=True)
