@@ -22,10 +22,21 @@ la skill `learnscience-pedagogy`. Esta skill cubre el *cómo* técnico.
    Un documento de diseño **no prueba** que algo exista: verifica en el código y en sus tests.
 3. Mapa del repo y flujo de evidencia: `references/architecture.md`.
 
-Ruta activa: `app_legacy.py` (servidor HTTP + rutas + HTML con `app.js` insertado al arrancar) y
-`memory_store.py` (SQLite). Los módulos `*_service.py`, `schemas.py`, `gemini_client.py` se
-eliminaron en refactor_r1 (no estaban conectados); no los reintroduzcas sin plan aprobado.
+Ruta activa: `app_legacy.py` (fachada, servidor, `ROUTES` y el código que los tests leen como texto
+o AST) más el paquete `learnscience/` (refactor_r2): `core.py` (configuración, estado parcheable,
+proveedor Gemini/Anthropic, memoria), `comun.py` (helpers compartidos), y un módulo por área
+(`lecciones`, `reparacion`, `practica`, `diagnostico`, `ejemplos`, `autentico`, `mapa`, `fuentes`,
+`perfiles`, `criterio`). `memory_store.py` (SQLite) no cambió. Los módulos `*_service.py`, `schemas.py`,
+`gemini_client.py` se eliminaron en refactor_r1; no los reintroduzcas sin plan aprobado.
 Prefiere cambios acotados sobre la ruta activa.
+
+**Regla de referencias entre módulos (r2).** Un módulo de `learnscience/` nunca importa nombres
+sueltos de otro: usa `modulo.nombre` en tiempo de llamada (p. ej. `core.gemini(...)`, `comun.f()`).
+Así un parche de `app_legacy.X` (que la fachada reenvía al módulo dueño) llega a todos los usos.
+Cuando añadas código nuevo, pon la función en el área correspondiente y referencia lo ajeno con ese prefijo.
+Los módulos del paquete nunca importan `app_legacy.py`. Las funciones que llaman al modelo (`gemini`,
+`judge_gemini`, `audit_gemini`) y el código que los tests leen como texto siguen en `app_legacy.py`.
+Los límites de tamaño están en `tools/check_size.py`.
 
 ## 2. Invariantes que no se negocian
 
@@ -58,7 +69,7 @@ y pregunta en lugar de reinterpretarlo:
    opcionales) y validación en `validate_store`. Marca los eventos nuevos con un campo de
    versión para distinguirlos de los legacy sin inventarles valores.
 4. **Frontend**: edita `app.js`. Ya no hay copia incrustada ni paso de sincronización:
-   `app_legacy.py` lee `app.js` al arrancar y lo inserta en el HTML servido. Si `app.js`
+   `app_legacy.py` lee `app.js` al arrancar y lo inserta en el HTML servido (el HTML y `ROUTES` siguen en `app_legacy.py`). Si `app.js`
    falta, el arranque falla con «Falta app.js junto a app_legacy.py». El HTML de `HTML_TEMPLATE`
    solo contiene el marcador `@@APP_JS@@`; no lo edites para cambiar JS.
 5. **Tests** en `tests/`: `<area>.test.py` (backend, SQLite temporal, proveedor

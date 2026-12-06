@@ -7,6 +7,9 @@ Verifica contra el código si el repo avanzó; esto es un mapa, no la fuente de 
 | Archivo | Papel |
 |---|---|
 | `app_legacy.py` | Entrada activa. Servidor `ThreadingHTTPServer` en 127.0.0.1:8765, `ROUTES`, prompts a Gemini, validadores, `HTML` con el JS incrustado, `--self-test`. |
+| `learnscience/core.py` | Configuración y estado parcheable (`PROVIDER`, `MODEL`, `CONTENT_VERIFY`, límites), `memory()`, `gemini`/`judge_gemini`/`audit_gemini` (sin llamadas directas desde otros módulos), validación común. |
+| `learnscience/comun.py` | Helpers compartidos entre áreas (normalización de enunciados, similitud, calificación numérica). |
+| `learnscience/<area>.py` | Una área por módulo: `lecciones`, `reparacion`, `practica`, `diagnostico`, `ejemplos`, `autentico`, `mapa`, `fuentes`, `perfiles`, `criterio`. Cada uno referencia lo ajeno como `modulo.nombre`. |
 | `app.js` | Fuente editable del frontend. Se lee del disco al arrancar y se inserta en el HTML servido (`tests/served_html_app_js.test.py`); no hay copia incrustada que sincronizar. |
 | `memory_store.py` | `DurableMemory` (SQLite): perfiles, stores con revisión, intentos, imports, actividades/evaluaciones por criterio. `LocalDatabaseServerLock` impide dos servidores sobre la misma base. |
 | `docs/` | Contratos por área (`evidence_policy_v1.md` es la regla de suficiencia), `learning_science.md` (fundamento), `validation.md` (comandos). |
