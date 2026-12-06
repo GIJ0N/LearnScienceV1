@@ -10,4 +10,4 @@
 - Run every command in `.github/workflows/ci.yml`, relevant regressions, parity and `git diff --check`. Distinguish controlled providers from real model acceptance and browser tests from function tests.
 - Prefer bounded changes on the active path over framework migrations or activating disconnected modules. Preserve compatible data and document rollback limits.
 
-The original extended guidance remains in `docs/AGENTS.md.md`.
+The original extended guidance is in `docs/agents_long.md`.
