@@ -109,7 +109,7 @@ function findByType(node, type) {
   // 5. Guardia estatica: ninguna llamada directa a crypto.randomUUID( fuera de uuid().
   // refactor_r1: app_legacy.py ya no contiene una copia de app.js; se escanea lo que el servidor sirve.
   const root = path.join(__dirname, '..');
-  const served = execFileSync(process.env.PYTHON || 'python3', ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import app_legacy; sys.stdout.write(app_legacy.HTML)', root], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, maxBuffer: 64 * 1024 * 1024 });
+  const served = execFileSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import app_legacy; sys.stdout.write(app_legacy.HTML)', root], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, maxBuffer: 64 * 1024 * 1024 });
   for (const [file, text] of [['app.js', fs.readFileSync(path.join(root, 'app.js'), 'utf8')], ['HTML servido por app_legacy.py', served]]) {
     const start = text.indexOf('function uuid(){');
     assert.ok(start >= 0, file + ' debe definir uuid()');
