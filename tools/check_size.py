@@ -1,4 +1,4 @@
-"""Guardia de tamaño: los archivos grandes no pueden crecer más de 15 % sobre su tamaño tras refactor_r2.
+"""Guardia de tamaño: los archivos grandes no pueden crecer más de 15 % sobre su tamaño tras refactor_r2 (partes de web/: tras refactor_r3).
 
 Si una función nueva hace crecer uno de estos archivos por encima del límite, debe ir en otro módulo.
 """
@@ -27,6 +27,26 @@ LIMITS = {
     "learnscience/autentico.py": 40960,
     "app.js": 660510,
     "memory_store.py": 122763,
+    # refactor_r3: cada parte de web/ (app.js es su concatenación). Tamaño de la parte al dividir + 15 %, mínimo 40 KB.
+    "web/00-base.js": 40960,
+    "web/05-rich-math.js": 40960,
+    "web/07-explorar-expresiones.js": 64737,
+    "web/10-evidencia-pistas.js": 40960,
+    "web/20-entrada-prerrequisitos.js": 40960,
+    "web/30-lecciones-pasos-ejemplos.js": 40960,
+    "web/40-ensenanza-repaso.js": 40960,
+    "web/50-practica-contraste.js": 40960,
+    "web/55-produccion-retos.js": 40960,
+    "web/60-panel-experto.js": 40960,
+    "web/65-casos-mentor.js": 46395,
+    "web/70-mapa-plan-senales.js": 40960,
+    "web/75-transferencia.js": 40960,
+    "web/78-registro-reparacion.js": 52911,
+    "web/79-confirmacion.js": 40960,
+    "web/80-tutor-ruta.js": 55904,
+    "web/85-sesion-diaria.js": 40960,
+    "web/87-motivacion.js": 51986,
+    "web/90-cierre-hosting.js": 40960,
 }
 
 

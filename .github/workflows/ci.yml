@@ -238,6 +238,11 @@ jobs:
       - name: Test mobile navigation in a real browser
         run: node tests/browser_smoke.test.js
 
+      - name: Check that app.js is built from web parts
+        run: |
+          python tools/build_app_js.py --check
+          python tests/app_js_build.test.py
+
       - name: Check app.js syntax
         run: node --check app.js
 
