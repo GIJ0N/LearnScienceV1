@@ -68,7 +68,10 @@ y pregunta en lugar de reinterpretarlo:
    Para tablas nuevas, migraciones compatibles (`CREATE TABLE IF NOT EXISTS`, columnas
    opcionales) y validación en `validate_store`. Marca los eventos nuevos con un campo de
    versión para distinguirlos de los legacy sin inventarles valores.
-4. **Frontend**: edita `app.js`. Ya no hay copia incrustada ni paso de sincronización:
+4. **Frontend**: edita `web/NN-<area>.js` (la fuente, partes ordenadas por área) y luego reconstruye
+   con `python tools/build_app_js.py`. `app.js` es el resultado de concatenar `web/` en orden de nombre:
+   **nunca lo edites a mano**; `python tools/build_app_js.py --check` (en CI) falla si no coincide.
+   Para saber a qué parte va cada área, mira la cabecera de `web/` en `references/architecture.md`.
    `app_legacy.py` lee `app.js` al arrancar y lo inserta en el HTML servido (el HTML y `ROUTES` siguen en `app_legacy.py`). Si `app.js`
    falta, el arranque falla con «Falta app.js junto a app_legacy.py». El HTML de `HTML_TEMPLATE`
    solo contiene el marcador `@@APP_JS@@`; no lo edites para cambiar JS.

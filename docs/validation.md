@@ -78,6 +78,8 @@ node tests/repair_diagnosis_recovery.test.js
 python tests/repair_diagnosis_recovery_backend.test.py
 node tests/graded_hints.test.js
 python tests/graded_hints_backend.test.py
+python tools/build_app_js.py --check
+python tests/app_js_build.test.py
 node --check app.js
 python app_legacy.py --self-test
 python -m py_compile app_legacy.py
@@ -130,9 +132,11 @@ node tests/browser_smoke.test.js
 node tests/qa_round8.test.js
 ```
 
+`python tools/build_app_js.py --check` falla si `app.js` no es exactamente la concatenación de `web/NN-*.js` en orden de nombre, con el mensaje «app.js está desactualizado: edita web/ y corre python tools/build_app_js.py». `python tests/app_js_build.test.py` repite esa comprobación y verifica que cambiar una parte sin reconstruir hace fallar `--check` (mutación sobre copias en un directorio temporal). Las partes no añaden cabeceras ni separadores; `app.js` no cambia de bytes al dividirlo (refactor_r3).
+
 `python tests/served_html_app_js.test.py` comprueba que el HTML servido en `/` contiene exactamente una vez el contenido de `app.js`, leído del disco al arrancar: `app_legacy.py` ya no guarda una copia incrustada. Verifica además que falta de `app.js` produce el error «Falta app.js junto a app_legacy.py», que los finales CRLF/CR se canonicalizan a LF y que ninguna ruta nueva sirve `app.js`, `/static/app.js` ni `/index.html`.
 
-`python tools/check_size.py` falla si `app_legacy.py` (369865 bytes), `app.js` (660510 bytes) o `memory_store.py` (122763 bytes) superan su tamaño tras refactor_r1 más 15 %. El mensaje indica que la función nueva debe dividirse en otro módulo.
+`python tools/check_size.py` falla si `app_legacy.py` (369865 bytes), `app.js` (660510 bytes) o `memory_store.py` (122763 bytes) superan su tamaño tras refactor_r1 más 15 %. Cada parte de `web/` tiene su propio límite (tamaño al dividir en refactor_r3 más 15 %, mínimo 40 KB). El mensaje indica que la función nueva debe dividirse en otro módulo.
 
 Git almacena los archivos de este repositorio con LF, pero un checkout de Windows con `core.autocrlf=true` puede materializar `app.js` con CRLF. La canonicalización evita que ese detalle del checkout produzca un falso fallo de paridad. Una diferencia de contenido, incluso de un solo carácter, sigue terminando con código distinto de cero e informa las longitudes canónicas, el primer byte distinto y su contexto.
 
