@@ -82,6 +82,7 @@ node --check app.js
 python app_legacy.py --self-test
 python -m py_compile app_legacy.py
 python tests/served_html_app_js.test.py
+python tools/check_size.py
 python tests/evaluate_data_delimiters.test.py
 python tests/integration_novelty.test.py
 node tests/integration_novelty.test.js
@@ -130,6 +131,8 @@ node tests/qa_round8.test.js
 ```
 
 `python tests/served_html_app_js.test.py` comprueba que el HTML servido en `/` contiene exactamente una vez el contenido de `app.js`, leído del disco al arrancar: `app_legacy.py` ya no guarda una copia incrustada. Verifica además que falta de `app.js` produce el error «Falta app.js junto a app_legacy.py», que los finales CRLF/CR se canonicalizan a LF y que ninguna ruta nueva sirve `app.js`, `/static/app.js` ni `/index.html`.
+
+`python tools/check_size.py` falla si `app_legacy.py` (369865 bytes), `app.js` (660510 bytes) o `memory_store.py` (122763 bytes) superan su tamaño tras refactor_r1 más 15 %. El mensaje indica que la función nueva debe dividirse en otro módulo.
 
 Git almacena los archivos de este repositorio con LF, pero un checkout de Windows con `core.autocrlf=true` puede materializar `app.js` con CRLF. La canonicalización evita que ese detalle del checkout produzca un falso fallo de paridad. Una diferencia de contenido, incluso de un solo carácter, sigue terminando con código distinto de cero e informa las longitudes canónicas, el primer byte distinto y su contexto.
 
