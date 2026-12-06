@@ -7,6 +7,7 @@ FROM python:3.12-slim
 RUN useradd --system --create-home --uid 10001 ruta && mkdir /data && chown ruta /data
 WORKDIR /app
 COPY app_legacy.py app.js memory_store.py hosting.py backup.py explore_expr.py ./
+COPY learnscience ./learnscience
 
 ENV PYTHONUNBUFFERED=1 \
     PORT=8765 \
