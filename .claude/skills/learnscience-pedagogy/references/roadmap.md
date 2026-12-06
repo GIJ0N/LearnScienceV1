@@ -35,7 +35,7 @@ Infraestructura transversal (hacer en paralelo, pequeña):
 - Banco de evaluación de prompts con respuestas grabadas: para cada cambio de prompt,
   comparar salida validada en casos sintéticos (aprendiz novato, intermedio, con error
   conceptual) antes de gastar cuota de Gemini.
-- Mantener `sync_embedded_js.py` + `run_ci.py` (skill `learnscience-dev`) en el flujo.
+- Mantener `run_ci.py` (skill `learnscience-dev`) en el flujo.
 
 Cada paso: documento `docs/<area>_v1.md` primero, después código y tests, con decisión
 explícita sobre qué cuenta como evidencia.

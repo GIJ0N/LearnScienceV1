@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 
 // Contexto no seguro (HTTP en IP, p. ej. Tailscale): crypto existe pero sin randomUUID.
@@ -106,9 +107,10 @@ function findByType(node, type) {
   assert.equal(store.active, store.goals[0].id);
 
   // 5. Guardia estatica: ninguna llamada directa a crypto.randomUUID( fuera de uuid().
+  // refactor_r1: app_legacy.py ya no contiene una copia de app.js; se escanea lo que el servidor sirve.
   const root = path.join(__dirname, '..');
-  for (const file of ['app.js', 'app_legacy.py']) {
-    let text = fs.readFileSync(path.join(root, file), 'utf8');
+  const served = execFileSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import app_legacy; sys.stdout.write(app_legacy.HTML)', root], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, maxBuffer: 64 * 1024 * 1024 });
+  for (const [file, text] of [['app.js', fs.readFileSync(path.join(root, 'app.js'), 'utf8')], ['HTML servido por app_legacy.py', served]]) {
     const start = text.indexOf('function uuid(){');
     assert.ok(start >= 0, file + ' debe definir uuid()');
     const end = text.indexOf('function newId(', start);

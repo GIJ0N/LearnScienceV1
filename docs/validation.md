@@ -81,8 +81,8 @@ python tests/graded_hints_backend.test.py
 node --check app.js
 python app_legacy.py --self-test
 python -m py_compile app_legacy.py
-python tools/check_parity.py
-python tests/check_parity.test.py
+python tests/served_html_app_js.test.py
+python tools/check_size.py
 python tests/evaluate_data_delimiters.test.py
 python tests/integration_novelty.test.py
 node tests/integration_novelty.test.js
@@ -130,11 +130,13 @@ node tests/browser_smoke.test.js
 node tests/qa_round8.test.js
 ```
 
-`python tools/check_parity.py` extrae el valor de `HTML` con el parser AST de Python y exige una única pareja `<script>...</script>`. Compara `app.js` con ese bloque en una representación canónica LF: convierte únicamente `CRLF` y `CR` aislados en `LF`, sin ignorar espacios, tabulaciones, comillas, etiquetas ni ningún otro byte.
+`python tests/served_html_app_js.test.py` comprueba que el HTML servido en `/` contiene exactamente una vez el contenido de `app.js`, leído del disco al arrancar: `app_legacy.py` ya no guarda una copia incrustada. Verifica además que falta de `app.js` produce el error «Falta app.js junto a app_legacy.py», que los finales CRLF/CR se canonicalizan a LF y que ninguna ruta nueva sirve `app.js`, `/static/app.js` ni `/index.html`.
+
+`python tools/check_size.py` falla si `app_legacy.py` (369865 bytes), `app.js` (660510 bytes) o `memory_store.py` (122763 bytes) superan su tamaño tras refactor_r1 más 15 %. El mensaje indica que la función nueva debe dividirse en otro módulo.
 
 Git almacena los archivos de este repositorio con LF, pero un checkout de Windows con `core.autocrlf=true` puede materializar `app.js` con CRLF. La canonicalización evita que ese detalle del checkout produzca un falso fallo de paridad. Una diferencia de contenido, incluso de un solo carácter, sigue terminando con código distinto de cero e informa las longitudes canónicas, el primer byte distinto y su contexto.
 
-`python tests/check_parity.test.py` verifica los casos LF/CRLF, diferencias reales de caracteres o longitud, etiquetas ausentes o ambiguas y escapes UTF-8 decodificados por el literal Python.
+
 
 `python tests/reachable_dimensions.test.py` simula sin red el generador activo, normaliza mapa y microlección en el backend y entrega las preguntas a `app.js`. Verifica para `variables`, `units`, `equation_manipulation` y `method_selection` el recorrido contrato → evaluación simulada → evento → evidencia → cobertura, además de los casos negativos de familia, rol, ayuda, `UNKNOWN`, idempotencia, reparación hija y datos legacy. También fuerza contratos dirigidos incompatibles y comprueba que el rechazo deja la cobertura intacta, conserva `target_dimension` y ofrece un reintento explícito de una sola solicitud.
 
@@ -186,8 +188,7 @@ python app_legacy.py
 - No se evalúan respuestas reales de Gemini.
 - La detección de novedad de microtutoría es textual y conservadora; no afirma equivalencia semántica total.
 - La detección de copias en ejemplos y pistas también es textual. Una aceptación con Gemini debe revisar manualmente que el ejemplo no filtre la solución del padre ni de la actividad independiente.
-- Los servicios modulares extraídos todavía no son la ruta ejecutable principal.
-- `config.py` y `gemini_client.py` conservan errores de sintaxis legacy preexistentes en `main`; quedan fuera de esta validación y no se modifican.
+- Los servicios modulares extraídos (`*_service.py`, `schemas.py`, `gemini_client.py`, `common.py`, `config.py`) se eliminaron en refactor_r1 porque ningún módulo activo ni test los importaba.
 
 ## Lista previa a un merge
 

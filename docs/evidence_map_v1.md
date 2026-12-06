@@ -29,8 +29,7 @@ estado efímero de la vista.
 node tests/evidence_map.test.js
 python tests/visual_demo_seed.test.py
 node --check app.js
-python tools/check_parity.py
-python tests/check_parity.test.py
+python tests/served_html_app_js.test.py
 ```
 
 La suite comprueba paridad de la proyección con la política, ausencia de propagación,

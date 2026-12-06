@@ -22,9 +22,9 @@ la skill `learnscience-pedagogy`. Esta skill cubre el *cómo* técnico.
    Un documento de diseño **no prueba** que algo exista: verifica en el código y en sus tests.
 3. Mapa del repo y flujo de evidencia: `references/architecture.md`.
 
-Ruta activa: `app_legacy.py` (servidor HTTP + rutas + HTML con JS incrustado) y
-`memory_store.py` (SQLite). Los módulos `*_service.py`, `schemas.py`, `gemini_client.py`
-son una división mecánica **no conectada**; no los actives ni migres "de paso".
+Ruta activa: `app_legacy.py` (servidor HTTP + rutas + HTML con `app.js` insertado al arrancar) y
+`memory_store.py` (SQLite). Los módulos `*_service.py`, `schemas.py`, `gemini_client.py` se
+eliminaron en refactor_r1 (no estaban conectados); no los reintroduzcas sin plan aprobado.
 Prefiere cambios acotados sobre la ruta activa.
 
 ## 2. Invariantes que no se negocian
@@ -57,9 +57,10 @@ y pregunta en lugar de reinterpretarlo:
    Para tablas nuevas, migraciones compatibles (`CREATE TABLE IF NOT EXISTS`, columnas
    opcionales) y validación en `validate_store`. Marca los eventos nuevos con un campo de
    versión para distinguirlos de los legacy sin inventarles valores.
-4. **Frontend**: edita `app.js` (la fuente) y luego sincroniza:
-   `python <skill>/scripts/sync_embedded_js.py --repo .` — nunca edites a mano el literal
-   `HTML` gigante de la línea ~748.
+4. **Frontend**: edita `app.js`. Ya no hay copia incrustada ni paso de sincronización:
+   `app_legacy.py` lee `app.js` al arrancar y lo inserta en el HTML servido. Si `app.js`
+   falta, el arranque falla con «Falta app.js junto a app_legacy.py». El HTML de `HTML_TEMPLATE`
+   solo contiene el marcador `@@APP_JS@@`; no lo edites para cambiar JS.
 5. **Tests** en `tests/`: `<area>.test.py` (backend, SQLite temporal, proveedor
    controlado) y/o `<area>.test.js` (lógica de app.js en Node, sin navegador). Incluye
    casos negativos: ayuda usada, `UNKNOWN`, duplicado, otro perfil, datos legacy.
