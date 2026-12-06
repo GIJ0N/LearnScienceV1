@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-Tras el cambio, python tools/check_parity.py termina con código 0 (app.js y el JS incrustado en app_legacy.py son idénticos).
+Tras el cambio, python tests/served_html_app_js.test.py termina con código 0 (el HTML servido contiene exactamente app.js).

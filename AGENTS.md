@@ -1,6 +1,6 @@
 # Development rules
 
-- Active entry: `app_legacy.py`; persistence: `memory_store.py`. Keep `app.js` and the embedded JavaScript in parity.
+- Active entry: `app_legacy.py`; persistence: `memory_store.py`. `app.js` is the only copy of the frontend JavaScript: it is read at startup and inserted into the served HTML, so there is nothing to sync.
 - Inspect the current branch, worktrees and changes before editing. Preserve unrelated work and personal data.
 - Use `docs/evidence_policy_v1.md`, active contracts and their tests for evidence rules. Design documents are not proof of implementation.
 - Models propose content and evaluations; local contracts and policy decide admissibility. Unknown or invalid evaluations must not become positive evidence.
