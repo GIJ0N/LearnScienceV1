@@ -185,8 +185,7 @@ python app_legacy.py
 - No se evalúan respuestas reales de Gemini.
 - La detección de novedad de microtutoría es textual y conservadora; no afirma equivalencia semántica total.
 - La detección de copias en ejemplos y pistas también es textual. Una aceptación con Gemini debe revisar manualmente que el ejemplo no filtre la solución del padre ni de la actividad independiente.
-- Los servicios modulares extraídos todavía no son la ruta ejecutable principal.
-- `config.py` y `gemini_client.py` conservan errores de sintaxis legacy preexistentes en `main`; quedan fuera de esta validación y no se modifican.
+- Los servicios modulares extraídos (`*_service.py`, `schemas.py`, `gemini_client.py`, `common.py`, `config.py`) se eliminaron en refactor_r1 porque ningún módulo activo ni test los importaba.
 
 ## Lista previa a un merge
 

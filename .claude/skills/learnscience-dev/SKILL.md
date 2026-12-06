@@ -22,9 +22,9 @@ la skill `learnscience-pedagogy`. Esta skill cubre el *cómo* técnico.
    Un documento de diseño **no prueba** que algo exista: verifica en el código y en sus tests.
 3. Mapa del repo y flujo de evidencia: `references/architecture.md`.
 
-Ruta activa: `app_legacy.py` (servidor HTTP + rutas + HTML con JS incrustado) y
-`memory_store.py` (SQLite). Los módulos `*_service.py`, `schemas.py`, `gemini_client.py`
-son una división mecánica **no conectada**; no los actives ni migres "de paso".
+Ruta activa: `app_legacy.py` (servidor HTTP + rutas + HTML con `app.js` insertado al arrancar) y
+`memory_store.py` (SQLite). Los módulos `*_service.py`, `schemas.py`, `gemini_client.py` se
+eliminaron en refactor_r1 (no estaban conectados); no los reintroduzcas sin plan aprobado.
 Prefiere cambios acotados sobre la ruta activa.
 
 ## 2. Invariantes que no se negocian

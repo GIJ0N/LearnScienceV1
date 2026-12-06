@@ -1,6 +1,6 @@
 # LearnAnything modular
 
-This is a structural split for Git. `app_legacy.py` is the compatibility baseline and remains runnable while modules are migrated. The extracted service files are a first mechanical split; do not delete the legacy entry point until import tests and endpoint parity pass.
+`app_legacy.py` is the only entry point and `memory_store.py` holds persistence. The first mechanical split (`*_service.py`, `schemas.py`, `gemini_client.py`, `common.py`, `config.py`) was removed in refactor_r1 because nothing imported it.
 
 ## Baseline
 

@@ -9,7 +9,6 @@ Verifica contra el código si el repo avanzó; esto es un mapa, no la fuente de 
 | `app_legacy.py` | Entrada activa. Servidor `ThreadingHTTPServer` en 127.0.0.1:8765, `ROUTES`, prompts a Gemini, validadores, `HTML` con el JS incrustado, `--self-test`. |
 | `app.js` | Fuente editable del frontend. Se lee del disco al arrancar y se inserta en el HTML servido (`tests/served_html_app_js.test.py`); no hay copia incrustada que sincronizar. |
 | `memory_store.py` | `DurableMemory` (SQLite): perfiles, stores con revisión, intentos, imports, actividades/evaluaciones por criterio. `LocalDatabaseServerLock` impide dos servidores sobre la misma base. |
-| `*_service.py`, `schemas.py`, `gemini_client.py`, `config.py` | División mecánica no conectada. No activar sin plan aprobado. |
 | `docs/` | Contratos por área (`evidence_policy_v1.md` es la regla de suficiencia), `learning_science.md` (fundamento), `validation.md` (comandos). |
 | `tests/` | Python con SQLite temporal y proveedor controlado; Node para lógica de `app.js`. |
 | `tools/` | Paridad, benchmark de criterios, semillas de demo, aceptación acotada. |

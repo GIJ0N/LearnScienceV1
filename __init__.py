@@ -1,1 +1,0 @@
-"""Tutor adaptativo modularizado."""
