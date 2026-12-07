@@ -103,8 +103,8 @@ class AuditHardening(unittest.TestCase):
         self.assertEqual(prompt.count('<<<'), 1)
 
     def test_no_raw_fences_left_in_server_prompts(self):
-        from _src import backend_source
-        source = backend_source().split('\nHTML = ')[0]
+        from _src import backend_source_without_template
+        source = backend_source_without_template()
         self.assertEqual(source.count("'<<<'+"), 1, 'el único delimitador escrito a mano es el de _as_data')
         self.assertNotIn("<<<'+commit", source)
         self.assertEqual(source.count("<<<'+"), 1, 'todo texto libre pasa por _as_data, que elimina delimitadores incrustados')

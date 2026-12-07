@@ -14,3 +14,8 @@ def backend_files():
 
 def backend_source():
     return '\n'.join(path.read_text(encoding='utf-8') for path in backend_files())
+
+
+def backend_source_without_template():
+    """Texto del backend sin la plantilla HTML: el corte se hace archivo por archivo, así no depende del orden."""
+    return '\n'.join(path.read_text(encoding='utf-8').split('\nHTML = ')[0] for path in backend_files())

@@ -122,3 +122,38 @@ def _case_jaccard(a,b):
     """Similitud de Jaccard entre los tokens (de 4+ letras, normalizados) de dos textos."""
     x,y=_case_tokens(a),_case_tokens(b)
     return len(x&y)/len(x|y) if x and y else 0.0
+
+
+def clean_question(value, prompt_limit=600, reference_limit=800):
+    if not isinstance(value,dict):raise ValueError('Actividad incompleta.')
+    out={'prompt':core.compact_rich(value.get('prompt'),prompt_limit),
+         'reference':core.compact(value.get('reference'),reference_limit),
+         'kind':core.compact(value.get('kind'),40)}
+    if isinstance(value.get('observable_dimensions'),list):
+        raw_dimensions=[core.compact(item,40) for item in value['observable_dimensions']]
+        out['observable_dimensions']=list(dict.fromkeys(item for item in raw_dimensions if item in core.ALLOWED_DIMENSIONS))
+        if any(item not in core.ALLOWED_DIMENSIONS for item in raw_dimensions):out['_invalid_observable_dimensions']=True
+    if not out['prompt'] or not out['reference'] or not out['kind']:
+        raise ValueError('Actividad incompleta.')
+    return out
+
+
+def _as_data(text):
+    """evaluate_data_delimiters_v1: learner text is data. Strip delimiter lookalikes so it cannot close the fence."""
+    return '<<<'+str(text or '').replace('<<<','').replace('>>>','')+'>>>'
+
+
+def _ordering_steps(steps,min_steps):
+    """Pasos barajados (ids s1..) y orden correcto. worked_examples_v1 (L4b) reutiliza esta validación para el problema solo."""
+    if not isinstance(steps,list) or not min_steps<=len(steps)<=6:raise ValueError(f'El procedimiento debe tener de {min_steps} a 6 pasos.')
+    texts=[core.compact_rich(x,200) for x in steps]
+    if any(not 8<=len(x)<=160 for x in texts):raise ValueError('Cada paso debe medir de 8 a 160 caracteres.')
+    if len({_norm_statement(x) for x in texts})!=len(texts):raise ValueError('Los pasos no pueden repetirse.')
+    if any(re.match(r'\s*(\d|paso\b)',x,re.IGNORECASE) for x in texts):raise ValueError('Los pasos no deben ir numerados.')
+    correct=[{'id':f'c{i+1}','text':t} for i,t in enumerate(texts)]
+    shuffled=list(correct)
+    for _ in range(12):
+        _PLACEMENT_RANDOM.shuffle(shuffled)
+        if [x['id'] for x in shuffled]!=[x['id'] for x in correct]:break
+    relabel={x['id']:f's{i+1}' for i,x in enumerate(shuffled)}
+    return [{'id':relabel[x['id']],'text':x['text']} for x in shuffled],[relabel[x['id']] for x in correct]
