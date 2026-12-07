@@ -6,10 +6,12 @@ Verifica contra el código si el repo avanzó; esto es un mapa, no la fuente de 
 
 | Archivo | Papel |
 |---|---|
-| `app_legacy.py` | Entrada activa. Servidor `ThreadingHTTPServer` en 127.0.0.1:8765, `ROUTES`, prompts a Gemini, validadores, `HTML` con el JS incrustado, `--self-test`. |
-| `learnscience/core.py` | Configuración y estado parcheable (`PROVIDER`, `MODEL`, `CONTENT_VERIFY`, límites), `memory()`, `gemini`/`judge_gemini`/`audit_gemini` (sin llamadas directas desde otros módulos), validación común. |
-| `learnscience/comun.py` | Helpers compartidos entre áreas (normalización de enunciados, similitud, calificación numérica). |
-| `learnscience/<area>.py` | Una área por módulo: `lecciones`, `reparacion`, `practica`, `diagnostico`, `ejemplos`, `autentico`, `mapa`, `fuentes`, `perfiles`, `criterio`. Cada uno referencia lo ajeno como `modulo.nombre`. |
+| `app_legacy.py` | Fachada (~7 KB): reenvía atributos al módulo dueño, registra su espacio de nombres en `core`, `--self-test` y `--set-password`. Arranque con `python app_legacy.py`. |
+| `learnscience/servidor.py` | `ROUTES`, `Handler`, login, plantilla `HTML_TEMPLATE` y carga de `app.js` (desde la raíz del repo). |
+| `learnscience/proveedor.py` | `gemini`, `judge_gemini`, `audit_gemini`, reintentos/llamadas a Gemini y Anthropic, `SYSTEM` y `audit_content`. |
+| `learnscience/core.py` | Configuración y estado parcheable (`PROVIDER`, `MODEL`, `CONTENT_VERIFY`, límites), `memory()`, validación común, registro de fachadas (`register_facade`, `facade_patch`). |
+| `learnscience/comun.py` | Helpers compartidos entre áreas (`clean_question`, `_as_data`, `_ordering_steps`, `_sources_prompt`, similitud, calificación numérica). |
+| `learnscience/<area>.py` | Una área por módulo: `lecciones`, `reparacion`, `practica`, `diagnostico`, `ejemplos`, `autentico`, `casos`, `retos`, `mapa`, `fuentes`, `perfiles`, `criterio`. Cada uno referencia lo ajeno como `modulo.nombre`. |
 | `web/NN-<area>.js` | Fuente editable del frontend, en partes ordenadas por área (ver «Partes de `web/`» abajo). Se editan estas partes y se reconstruye con `python tools/build_app_js.py`. |
 | `app.js` | Resultado generado: concatenación exacta de `web/` en orden de nombre (sin cabeceras). Se lee del disco al arrancar y se inserta en el HTML servido (`tests/served_html_app_js.test.py`). Nunca se edita a mano; `tests/app_js_build.test.py` y `tools/build_app_js.py --check` lo verifican. |
 | `memory_store.py` | `DurableMemory` (SQLite): perfiles, stores con revisión, intentos, imports, actividades/evaluaciones por criterio. `LocalDatabaseServerLock` impide dos servidores sobre la misma base. |
