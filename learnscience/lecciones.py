@@ -3,7 +3,7 @@ import re
 import unicodedata
 from memory_store import normalize_hint_level
 from learnscience import core
-from learnscience import comun, diagnostico, fuentes, mapa, proveedor
+from learnscience import comun, diagnostico, dominios, fuentes, mapa, proveedor
 import json
 
 
@@ -122,7 +122,7 @@ def make_lesson(data):
     requested_band=practice_band(data)
     if target_dimension and target_dimension not in core.TARGETED_ACTIVITY_FAMILIES:
         raise ValueError('La dimensión pendiente no tiene una familia de actividad dirigida.')
-    target_instruction=mapa.start_line(data);memory_context='';memory_result={'reason':None,'sources':[],'attempts':[]}
+    target_instruction=mapa.start_line(data)+dominios.linea(data);memory_context='';memory_result={'reason':None,'sources':[],'attempts':[]}
     if target_dimension:
         target_kind=core.TARGETED_ACTIVITY_FAMILIES[target_dimension]
         target_instruction+=(f' La práctica GUIDED e INDEPENDENT debe evaluar específicamente {target_dimension}; '
@@ -267,7 +267,7 @@ def make_lesson_steps(data):
     adaptation_mode,_adaptation_reason,_lesson_depth=lesson_adaptation(memory_result.get('attempts',[]),target_dimension or None)
     if adaptation_mode=='consolidate' and not learner_requested:return {'code':'STEPS_NOT_NEEDED','steps':[]}
     material=' '.join(f'{label}: {core.compact(data.get(key),900)}.' for key,label in (('explanation','Explicación base'),('example','Ejemplo base'),('common_error','Error habitual')) if data.get(key))
-    raw=app_model_steps(goal,name,parent,material,mapa.start_line(data))
+    raw=app_model_steps(goal,name,parent,material,mapa.start_line(data)+dominios.linea(data))
     steps=raw.get('steps') if isinstance(raw,dict) else None
     if not isinstance(steps,list):raise ValueError('La lección por pasos no devolvió pasos.')
     out=[];saved=[]

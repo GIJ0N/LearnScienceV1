@@ -639,3 +639,11 @@ Límites de tamaño (`tools/check_size.py`). `app_legacy.py` pasa de 242 459 a 2
 Lo que no se movió. Los `if __name__` y las funciones `self_test` y `set_password_command` quedan en la fachada a propósito. Los parches de instancias cargadas aparte dependen del registro en `core` (`register_facade`): es el único cambio de lógica en código de producción, y fuera de pruebas no altera nada.
 
 Revisión del supervisor (r2b, segunda ronda). `proveedor.gemini(*args, **kwargs)` reenvía a un parche exactamente la llamada original; `core.facade_patch` busca de la copia más reciente a la más antigua. `tests/facade_patch_signature.test.py` cubre ambos casos (falla antes del arreglo con TypeError, y el orden inverso se mutó a directo y falló). `authentic_performance_backend` ahora busca `_service` en todo el backend (mutación: `Z='_service'` en casos.py → FAIL). Los espacios de nombres son diccionarios, que no admiten weakref: el registro es una lista fuerte, con búsqueda inversa.
+
+## domain_profiles_v1 (tipo de tema por meta)
+
+Contrato: `docs/domain_profiles_v1.md`. Base: informe «Aprendizaje eficiente por dominio», D1.
+
+- `node tests/domain_profiles.test.js` (cliente, sin navegador ni red): lista cerrada de ocho perfiles; el perfil del mapa se guarda y una entrada inválida cae a `general`; `DOMAIN_PROFILE_SET` se registra con `creates_evidence:false` y no cambia cobertura, evidencia, placement, lecciones ni sesión; un valor fuera de la lista se rechaza; el perfil solo se envía a las rutas de enseñanza y práctica de metas con perfil guardado (una meta antigua no cambia); el aviso «La app no puede comprobar» aparece para `motor`, `language` y `conceptual`.
+- `python tests/domain_profiles_backend.test.py` (Gemini simulado que captura prompts, SQLite temporal, sin red): el mapa devuelve `domain_profile` y `domain_secondary` validados (inválido, ausente o con texto extra → `general`); cada perfil llega con su pauta a lección, pasos, microtutoría, ejemplo resuelto, discriminación, producción y expansión de áreas; `general` no añade nada; el texto del aprendiz no activa ni cambia una pauta.
+- Alcance D1: solo pautas de prompt y etiqueta. No cambia evidencia, suficiencia, cobertura, `placementStatuses`, `teachingSupport` ni calendario. Los verificadores por dominio (D2–D5) no están incluidos.
