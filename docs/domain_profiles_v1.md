@@ -29,9 +29,11 @@ Tabla `DOMAIN_TEACHING` en `learnscience/dominios.py`. Cada perfil añade una pa
 - `make_lesson_steps` (pasos de la lección);
 - `micro_start` (microtutoría);
 - `make_worked_set` (ejemplo resuelto);
-- `make_discrimination_items` (práctica intercalada);
-- `make_production_item` (práctica de cálculo u orden);
-- `expand_area` (orden de los temas al abrir un área; recibe el perfil detectado en `make_area_map` o el guardado en `expand_map`).
+- `make_discrimination_items` (práctica intercalada, pauta breve);
+- `make_production_item` (práctica de cálculo u orden, pauta breve);
+- `expand_area` (orden de los temas al abrir un área, pauta breve; recibe el perfil detectado en `make_area_map` o el guardado en `expand_map`).
+
+Dos fases de pauta. «Completa» (`DOMAIN_TEACHING`) va a lección, pasos, microtutoría y ejemplo resuelto, que pueden enseñar, dar ejemplos y pistas. «Breve» (`DOMAIN_BRIEF`) va a los ítems sin ayuda (práctica intercalada, práctica de cálculo u orden) y a la expansión de áreas: solo restricciones del ítem, sin ejemplos ni pistas.
 
 `general` no añade nada. Los esquemas de salida no cambian. El texto del aprendiz entra como dato, pero no puede activar ni cambiar una pauta: el perfil solo sale de `domain_profile`, validado contra la lista.
 
@@ -58,4 +60,4 @@ Tabla `DOMAIN_VERIFY` del cliente (`web/22-dominio-meta.js`). Para `motor` (ejec
 
 - `node tests/domain_profiles.test.js` (cliente, sin red).
 - `python tests/domain_profiles_backend.test.py` (Gemini simulado, SQLite temporal).
-- Mutaciones verificadas (cada una debe hacer fallar el test): quitar la pauta de `code` (backend: 9 fallos); aceptar cualquier texto como perfil (backend: 2 fallos); que el cambio de perfil ponga cobertura en `MASTERED` (cliente: aserción de invariante).
+- Mutaciones verificadas (cada una debe hacer fallar el test): quitar la pauta de `code` (backend: 9 fallos); aceptar cualquier texto como perfil (backend: 2 fallos); que el cambio de perfil ponga cobertura en `MASTERED` (cliente: aserción de invariante); quitar `withDomainProfile` de `api()` (cliente: body de `/api/lesson`); creación de meta sin el perfil de `/api/map` y tarjeta quitada del panel (cliente: comprobaciones estructurales sobre `app.js`, no de comportamiento: ninguna prueba ejecuta la creación de meta del DOM).

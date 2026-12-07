@@ -188,5 +188,36 @@ class TeachingPromptsCarryTheProfile(Base):
         self.assertIn(marker('motor'), g.call_args_list[1].args[0])
 
 
+class FullVersusBriefPauta(Base):
+    """Lección, pasos, micro y ejemplo resuelto llevan la pauta completa; ítems sin ayuda y expansión llevan solo la breve."""
+    FULL_ROUTES = ('make_lesson', 'make_lesson_steps', 'micro_start', 'make_worked_set')
+    BRIEF_ROUTES = ('make_discrimination_items', 'make_production_item', 'expand_map')
+
+    def test_full_pauta_only_where_teaching_happens(self):
+        for profile in CLOSED[:-1]:
+            prompts = self.all_prompts(profile)
+            for name in self.FULL_ROUTES:
+                with self.subTest(profile=profile, route=name):
+                    self.assertIn(dominios.DOMAIN_TEACHING[profile], prompts[name])
+            for name in self.BRIEF_ROUTES:
+                with self.subTest(profile=profile, route=name):
+                    self.assertIn(dominios.DOMAIN_BRIEF[profile], prompts[name])
+                    self.assertNotIn(dominios.DOMAIN_TEACHING[profile], prompts[name])
+
+    def test_brief_pauta_has_no_examples_or_hints(self):
+        for profile in CLOSED[:-1]:
+            self.assertNotIn('ejemplo', dominios.DOMAIN_BRIEF[profile].lower(), profile)
+            self.assertIn('sin ayuda', dominios.DOMAIN_BRIEF[profile], profile)
+
+    def test_linea_rejects_unknown_phase(self):
+        with self.assertRaises(ValueError):
+            dominios.linea_de('math', 'con_pistas')
+
+    def test_wording_adjustments_reach_lesson_prompts(self):
+        self.assertIn('sin parámetros de una planta concreta', self.all_prompts('engineering')['make_lesson'])
+        self.assertIn('por bloques y luego variable', self.all_prompts('motor')['make_lesson'])
+        self.assertIn('nivel MCER solo si el aprendiz lo declara', self.all_prompts('language')['make_lesson'])
+
+
 if __name__ == '__main__':
     unittest.main()

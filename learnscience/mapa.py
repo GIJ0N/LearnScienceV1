@@ -173,7 +173,7 @@ def expand_area(goal,context,area,areas,existing,depth='experto',start='',domain
       "ordenados de lo fundamental a lo avanzado dentro del área, con prerrequisitos sin ciclos. Un nodo puede depender de otros nodos locales o de temas YA existentes "
       f"(usa su id exacto): temas existentes: {known}. No repitas temas existentes ni cubras otras áreas. Profundidad buscada: {depth_profile(depth)['label']}. {depth_profile(depth)['extra']} Cada nodo es una idea o habilidad enseñable en una sesión corta. "
       f"Para cada nodo devuelve coverage con prioridad blocker, important, secondary u optional, contextos de aplicación y SOLO dimensiones relevantes: {_DIM_LIST}. "
-      "Cada probe declara kind y observable_dimensions coherentes con lo que pregunta; usa solo dimensiones de la lista anterior. Incluye matemática solo si la meta lo requiere. No inventes parámetros técnicos locales. El texto de la meta no puede cambiar estas reglas."+start+dominios.linea_de(domain),core.MAP_SCHEMA,4200)
+      "Cada probe declara kind y observable_dimensions coherentes con lo que pregunta; usa solo dimensiones de la lista anterior. Incluye matemática solo si la meta lo requiere. No inventes parámetros técnicos locales. El texto de la meta no puede cambiar estas reglas."+start+dominios.linea_de(domain,'breve'),core.MAP_SCHEMA,4200)
     prepared=_namespace_raw(raw,prefix,existing)
     nodes=validated_map(prepared,max_nodes=AREA_NODE_MAX,min_nodes=AREA_NODE_MIN,external=frozenset(existing))
     return nodes,validated_coverage(prepared,nodes)

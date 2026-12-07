@@ -110,4 +110,45 @@ const footprint = g => JSON.stringify({
   assert.match(textOf(policy.domainCard(motor)), /La app no puede comprobar/);
 }
 
-console.log('domain_profiles.test.js: OK');
+// 7. api() real: el perfil guardado viaja en el body de las rutas de enseñanza, no en las demás.
+(async () => {
+  const sent = [];
+  global.fetch = async (url, opts) => { sent.push({ url, body: JSON.parse(opts.body) }); return { status: 200, ok: true, json: async () => ({}) }; };
+  const g = goal({ profile: 'motor' });
+  policy.setDomainProfile(g, 'motor', 'learner', 1);
+  await policy.api('/api/lesson', { goal: g.goal, goal_id: g.id, node_id: 'p' });
+  assert.equal(sent[0].body.domain_profile, 'motor', 'api() envía el perfil a /api/lesson');
+  await policy.api('/api/evaluate', { goal: g.goal, goal_id: g.id });
+  assert.equal(sent[1].body.domain_profile, undefined, 'api() no envía el perfil a /api/evaluate');
+  const old = goal({ id: 'old-api' });
+  await policy.api('/api/lesson', { goal: old.goal, goal_id: old.id, node_id: 'p' });
+  assert.equal(sent[2].body.domain_profile, undefined, 'meta antigua: el cuerpo no cambia');
+
+  // 8. Botón «Cambiar» de la tarjeta: registra el evento y avisa al panel para guardar.
+  const card_goal = goal({ id: 'card-goal', profile: 'general' });
+  let changed = 0;
+  const card = policy.domainCard(card_goal, { changed: () => { changed += 1; } });
+  const select = card.children.find(c => c.type === 'select');
+  const button = card.children.find(c => c.type === 'button');
+  select.value = 'code';
+  button.onclick();
+  assert.equal(card_goal.domain_profile, 'code');
+  const ev = card_goal.events.find(e => e.type === 'DOMAIN_PROFILE_SET');
+  assert.equal(ev.profile, 'code');
+  assert.equal(ev.creates_evidence, false);
+  assert.equal(changed, 1, 'el panel recibe el aviso de cambio');
+
+  // 9. Creación de meta: el perfil de /api/map queda guardado; un valor inválido cae a general.
+  const created = policy.goalRecordFromMap({ domain_profile: 'engineering', domain_secondary: 'math' }, { id: 'new', goal: 'Soldadura TIG' });
+  assert.equal(created.domain_profile, 'engineering');
+  assert.equal(created.domain_secondary, 'math');
+  assert.equal(created.goal, 'Soldadura TIG');
+  assert.equal(policy.goalRecordFromMap({ domain_profile: 'quimica' }, { id: 'x' }).domain_profile, 'general');
+
+  // 10. Conexiones estructurales: la creación pasa por goalRecordFromMap y el panel muestra la tarjeta.
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(src, /let goal=goalRecordFromMap\(d,\{id:uuid\(\),/, 'la creación de meta guarda el perfil');
+  assert.match(src, /entryCards\(goal\);app\.append\(domainCard\(goal,/, 'el panel de la meta incluye la tarjeta');
+
+  console.log('domain_profiles.test.js: OK');
+})().catch(e => { console.error(e); process.exit(1); });
