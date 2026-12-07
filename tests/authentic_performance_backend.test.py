@@ -1177,7 +1177,8 @@ class Classification(unittest.TestCase):
         self.assertNotIn('gemini(', inspect.getsource(app.mentor_register))
 
     def test_no_service_module_is_activated(self):
-        self.assertNotIn('_service', Path(ROOT / 'learnscience' / 'servidor.py').read_text(encoding='utf-8').split('ROUTES=')[0].split('import explore_expr')[0])  # refactor_r2b: ROUTES vive en servidor.py
+        from _src import backend_source
+        self.assertNotIn('_service', backend_source())  # refactor_r2b: todo el backend, no solo un archivo
 
 
 if __name__ == '__main__':

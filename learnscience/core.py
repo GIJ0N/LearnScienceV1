@@ -128,8 +128,11 @@ def register_facade(namespace):
 
 
 def facade_patch(name):
-    """(True, valor) si una fachada registrada tiene `name` en su espacio de nombres (parche de prueba); (False, None) si no."""
-    for namespace in _FACADE_NAMESPACES:
+    """(True, valor) si una fachada registrada tiene `name` en su espacio de nombres (parche de prueba); (False, None) si no.
+
+    Se busca de la copia más reciente a la más antigua: un parche sin restaurar de una copia vieja no tapa a las posteriores.
+    """
+    for namespace in reversed(_FACADE_NAMESPACES):
         if name in namespace:
             return True, namespace[name]
     return False, None

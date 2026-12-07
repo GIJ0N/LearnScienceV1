@@ -65,12 +65,16 @@ def audit_gemini(*args, **kwargs):
     try:return gemini(*args,**kwargs)
     finally:core._ROLE.role=prev
 
-def gemini(prompt, schema, max_tokens=2000, images=None, role=None):
-    """Entrada única para toda llamada al modelo; el resultado pasa por repair_latex_escapes."""
+def gemini(*args, **kwargs):
+    """Entrada única para toda llamada al modelo; el resultado pasa por repair_latex_escapes.
+
+    Firma pública: gemini(prompt, schema, max_tokens=2000, images=None, role=None). Se reenvían tal cual
+    *args y **kwargs, así que un parche de prueba recibe exactamente los argumentos de la llamada original.
+    """
     found, fake = core.facade_patch('gemini')
     if found:
-        return fake(prompt, schema, max_tokens, images, role)
-    return core.repair_latex_escapes(_model_call(prompt,schema,max_tokens,images,role))
+        return fake(*args, **kwargs)
+    return core.repair_latex_escapes(_model_call(*args, **kwargs))
 
 def _model_call(prompt, schema, max_tokens=2000, images=None, role=None):
     """Single entry point for every model call. Provider is chosen by LLM_PROVIDER.
