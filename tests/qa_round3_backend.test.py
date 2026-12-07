@@ -27,7 +27,8 @@ class Round3(unittest.TestCase):
         prompt = g.call_args[0][0]
         self.assertIn('debe estar en materials', prompt)
         self.assertIn('superficie', prompt)
-        src = Path(app.__file__).read_text(encoding='utf-8')
+        from _src import backend_source
+        src = backend_source()
         self.assertIn('físicamente inverosímiles', src)
 
 

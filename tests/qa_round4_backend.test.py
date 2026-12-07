@@ -29,7 +29,8 @@ class Round4(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app._challenge_attempt('Meta', 'Tema', '')
         self.assertIn('papel y lápiz', g.call_args[0][0])
-        src = Path(app.__file__).read_text(encoding='utf-8')
+        from _src import backend_source
+        src = backend_source()
         self.assertIn('compara los números explícitamente', src)
         self.assertIn('segunda persona (tú)', src)
         self.assertEqual(app.CHAL_MIN_NUMERIC, 1)
