@@ -120,7 +120,7 @@ const KEYA = 'ls-draft:profile-A:act-1', KEYB = 'ls-draft:profile-B:act-1';
   assert.ok(m, 'existe el bloque móvil de 600 px');
   assert.ok(/min-height:44px;min-width:44px/.test(m[1]), 'objetivos táctiles de 44 px de alto y ancho');
   assert.ok(/input,textarea,select[^{]*\{font-size:16px\}/.test(m[1]), 'campos a 16 px');
-  const py = fs.readFileSync(path.join(__dirname, '..', 'app_legacy.py'), 'utf8');
+  const py = [path.join(__dirname, '..', 'app_legacy.py'), ...fs.readdirSync(path.join(__dirname, '..', 'learnscience')).filter((f) => f.endsWith('.py')).sort().map((f) => path.join(__dirname, '..', 'learnscience', f))].map((p) => fs.readFileSync(p, 'utf8')).join('\n');  // refactor_r2b: backend completo
   assert.ok(py.includes('viewport-fit=cover'), 'viewport-fit=cover en el documento principal');
 
   console.log('mobile_polish OK');
