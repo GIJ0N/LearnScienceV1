@@ -117,6 +117,24 @@ _EVALUATION_OWNER = uuid.uuid4().hex
 _SERVER_DB_LOCK = None
 _TEST_MEMORY = False
 
+# Fachadas cargadas fuera de sys.modules (los tests las cargan con importlib): sus parches se leen aquí.
+_FACADE_NAMESPACES = []
+
+
+def register_facade(namespace):
+    """Registra el espacio de nombres de una fachada para que un parche sobre esa instancia llegue al proveedor."""
+    if not any(ns is namespace for ns in _FACADE_NAMESPACES):
+        _FACADE_NAMESPACES.append(namespace)
+
+
+def facade_patch(name):
+    """(True, valor) si una fachada registrada tiene `name` en su espacio de nombres (parche de prueba); (False, None) si no."""
+    for namespace in _FACADE_NAMESPACES:
+        if name in namespace:
+            return True, namespace[name]
+    return False, None
+
+
 def memory():
     global _MEMORY
     if _MEMORY is None:_MEMORY=DurableMemory()
