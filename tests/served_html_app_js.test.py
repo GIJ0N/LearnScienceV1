@@ -46,7 +46,8 @@ class ServedHtmlAppJsTest(unittest.TestCase):
 
     def test_no_static_route_for_app_js(self):
         # El HTML solo cambia dentro de "/": ningún archivo del disco se sirve en rutas nuevas.
-        source = (ROOT / 'app_legacy.py').read_text(encoding='utf-8')
+        from _src import backend_source
+        source = backend_source()
         for route in ('/app.js', '/static/app.js', '/index.html'):
             self.assertNotIn("'" + route + "'", source)
 
