@@ -12,7 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 # Bytes tras refactor_r2 más 15 % (mínimo 40 KB por módulo). La fachada app_legacy.py conserva el
 # código fijado por los tests (ver AGENTS.md); cada módulo de learnscience/ vigila su propio límite.
 LIMITS = {
-    "app_legacy.py": 242459,
+    # refactor_r2b: la fachada queda en ~6.7 KB; límite = tamaño + 15 %, mínimo 20 KB.
+    "app_legacy.py": 20480,
+    # refactor_r2b: módulos nuevos del backend, vigilados con el mínimo de 40 KB.
+    "learnscience/proveedor.py": 40960,
+    "learnscience/servidor.py": 40960,
+    "learnscience/casos.py": 40960,
+    "learnscience/retos.py": 40960,
     "learnscience/core.py": 40960,
     "learnscience/comun.py": 40960,
     "learnscience/criterio.py": 40960,

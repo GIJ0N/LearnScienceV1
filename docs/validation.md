@@ -594,3 +594,48 @@ Sin validar: aceptación con Gemini real (las pruebas usan respuestas controlada
 - `python tests/entry_level_backend.test.py` (Gemini simulado que captura prompts, SQLite temporal): el nivel llega a los prompts de áreas y de expansión, a lección y a microtutoría; nivel inválido se ignora; meta de hasta 600 caracteres llega completa y se corta después; `split` válido se devuelve y uno inválido se descarta sin romper el mapa; `SYSTEM` contiene la regla de jerga; microtutoría recibe como máximo tres `recent_errors`; `validate_store` fuerza `creates_evidence=false` en los eventos de la oferta y rechaza un destino fuera del perfil.
 - Decisión de alcance: `PREREQ_REVIEW_MIN_FAILURES` sigue en 2 y la «Regla única» de `c4c7fdd` no cambia. La oferta `prereqHint` es independiente y no toca `placementStatuses`.
 - Sin validar: Gemini real, navegador real y móvil, y si el nivel de partida mejora el mapa con uso real.
+
+## refactor_r2b: vaciado de app_legacy.py
+
+Estado: `app_legacy.py` queda como fachada (≈6,7 KB, límite 20 KB en `tools/check_size.py`). El código de las áreas, el proveedor del modelo, `ROUTES`, `Handler` y la plantilla HTML viven en `learnscience/`. Módulos nuevos: `proveedor.py`, `servidor.py`, `casos.py` (casos largos, perfil experto y composición) y `retos.py` (`challenge_*`). `autentico.py` conserva su tamaño original porque el resto se separó en `casos.py` y `retos.py`.
+
+Adaptaciones de pruebas. Solo cambia la fuente que se lee; las aserciones quedan iguales, salvo lo indicado en `judge_model`.
+
+| Prueba | Antes | Después | Por qué |
+|---|---|---|---|
+| `judge_model.test.py` (AST de llamadas al modelo) | `app_legacy.py` | todos los archivos de `tests/_src.backend_files()`; además cuenta `modulo.gemini(...)` | Tras el movimiento el modelo se llama como atributo. Es el único cambio de lógica del test: el recuento de llamadas por función es el mismo. |
+| `evaluate_data_delimiters.test.py` | texto de `app_legacy.py` antes de `HTML =` | `backend_source_without_template()` (corte por archivo) | `_as_data` ya no está en `app_legacy.py`; el corte por archivo no depende del orden. |
+| `hosting_ready.test.py` (contraseña) | `app_legacy.py` | `backend_source()` | `set_password_command` sigue en la fachada; el resto del texto también cuenta. |
+| `rich_content_backend.test.py` (lista cerrada de `compact_rich(`) | `app_legacy.py` | `backend_source()` | La lista de 34 líneas se conserva exacta. |
+| `served_html_app_js.test.py` (sin ruta estática para app.js) | `app_legacy.py` | `backend_source()` | La prueba busca rutas en todo el backend. |
+| `qa_round3_backend.test.py`, `qa_round4_backend.test.py` | `Path(app.__file__)` | `backend_source()` | `app.__file__` ya no contiene el código de las áreas. |
+| `authentic_performance_backend.test.py` (ROUTES) | `app_legacy.py` | `learnscience/servidor.py` | `ROUTES` vive en `servidor.py`. |
+| `qa_round1.test.js`, `qa_round3.test.js`, `mobile_polish.test.js` | `app_legacy.py` | `app_legacy.py` + `learnscience/*.py` | Mismo motivo: las frases buscadas (margen de tokens, CSS y viewport de la plantilla) están en los módulos. |
+
+Pruebas de mutación. Cada prueba adaptada falla cuando se introduce lo que prohíbe, o cuando se quita lo que exige, en un lugar real del paquete. Después se restaura el archivo con git.
+
+| Prueba | Mutación | Resultado |
+|---|---|---|
+| `judge_model` | `def _mut_probe(x): return gemini(x, {})` en `core.py` | FAIL (clasificación de llamadas) |
+| `rich_content_backend` | `_MUT_RICH = lambda reasoning: compact_rich(reasoning)` en `core.py` | FAIL (35 != 34) |
+| `evaluate_data_delimiters` | `_MUT_DELIM = "'<<<'+"` en `core.py` | FAIL (2 != 1) |
+| `hosting_ready` | `os.getenv('LEARNSCIENCE_PASSWORD')` en `core.py` | FAIL |
+| `served_html_app_js` | `'/app.js'` en `core.py` | FAIL |
+| `qa_round4_backend` | «segunda persona (tú)» → «(usted)» en `criterio.py` | FAIL |
+| `qa_round3_backend` | «físicamente inverosímiles» → «físicamente posibles» en `retos.py` | FAIL |
+| `qa_round1.test.js` | `min(16384,max_tokens*GEMINI_OUTPUT_MARGIN)` → `min(16384,max_tokens)` en `proveedor.py` | FAIL |
+| `qa_round3.test.js` | `item-prompt{white-space:pre-line}` → `normal` en `servidor.py` | FAIL |
+| `mobile_polish.test.js` | `viewport-fit=cover` → `auto` en `servidor.py` | FAIL |
+| `authentic_performance_backend` | `_service_probe = 1` antes de `ROUTES=` en `servidor.py` | FAIL |
+
+Comparación AST normalizada (`c535b46` contra `HEAD`, prefijos `modulo.` retirados). Ningún nombre de nivel módulo falta. Las diferencias son intencionales: `APP_JS_PATH` (raíz del repo), `_FX_MODS` (lista de módulos), `gemini` (consulta `core.facade_patch`) y tres funciones nuevas de `core` (`register_facade`, `facade_patch`, `_FACADE_NAMESPACES`). `MICRO_SCHEMA` y `REPAIR_SCHEMA` aparecen dos veces en `reparacion.py` desde antes de r2b; no se tocaron.
+
+Parches sobre la fachada. `app_legacy.gemini = fake` llega a `make_lesson`, `make_map`, `make_hint`, `review_question`, `micro_start`, `make_faded_example` y `evaluate` (judge). Una instancia cargada con importlib bajo otro nombre (como `reachable_dimensions`) también recibe el parche. Las demás llamadas al modelo (44 en total) se comprobaron estáticamente: todas se buscan en tiempo de llamada como `proveedor.<nombre>`, o dentro de `proveedor.py`.
+
+Prueba de humo. `main` (c535b46) y la rama arrancan en puertos libres con BD temporal. `/` (576 509 bytes) y `/api/health` son idénticos byte a byte; la primera línea del arranque también coincide. Ambos procesos se cierran al terminar.
+
+Límites de tamaño (`tools/check_size.py`). `app_legacy.py` pasa de 242 459 a 20 480 bytes. Se añaden `proveedor.py`, `servidor.py`, `casos.py` y `retos.py` con el mínimo de 40 KB. Los límites de las áreas no cambian.
+
+Lo que no se movió. Los `if __name__` y las funciones `self_test` y `set_password_command` quedan en la fachada a propósito. Los parches de instancias cargadas aparte dependen del registro en `core` (`register_facade`): es el único cambio de lógica en código de producción, y fuera de pruebas no altera nada.
+
+Revisión del supervisor (r2b, segunda ronda). `proveedor.gemini(*args, **kwargs)` reenvía a un parche exactamente la llamada original; `core.facade_patch` busca de la copia más reciente a la más antigua. `tests/facade_patch_signature.test.py` cubre ambos casos (falla antes del arreglo con TypeError, y el orden inverso se mutó a directo y falló). `authentic_performance_backend` ahora busca `_service` en todo el backend (mutación: `Z='_service'` en casos.py → FAIL). Los espacios de nombres son diccionarios, que no admiten weakref: el registro es una lista fuerte, con búsqueda inversa.

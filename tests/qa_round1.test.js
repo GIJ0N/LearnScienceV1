@@ -38,7 +38,9 @@ assert.ok(policy.stepsUnavailable instanceof Set);
 }
 
 // Código fuente: margen de tokens para modelos con razonamiento, y guardas de redacción en el prompt.
-const py = fs.readFileSync(__dirname + '/../app_legacy.py', 'utf8');
+// refactor_r2b: el backend vive en app_legacy.py y en learnscience/*.py; se leen todos.
+const pyFiles = [__dirname + '/../app_legacy.py', ...fs.readdirSync(__dirname + '/../learnscience').filter((f) => f.endsWith('.py')).sort().map((f) => __dirname + '/../learnscience/' + f)];
+const py = pyFiles.map((p) => fs.readFileSync(p, 'utf8')).join('\n');
 assert.ok(py.includes("min(16384,max_tokens*GEMINI_OUTPUT_MARGIN)"), 'maxOutputTokens debe absorber los tokens de razonamiento');
 assert.ok(py.includes('acentos y ñ'), 'El prompt exige español con acentos');
 assert.ok(!/l\.steps_failed=true/.test(fs.readFileSync(__dirname + '/../app.js', 'utf8')), 'steps_failed ya no se guarda');

@@ -305,5 +305,8 @@ jobs:
       - name: Check that the served HTML embeds app.js
         run: python tests/served_html_app_js.test.py
 
+      - name: Check facade patches reach the provider (signature and registry order)
+        run: python tests/facade_patch_signature.test.py
+
       - name: Check file size guard
         run: python tools/check_size.py

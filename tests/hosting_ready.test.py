@@ -288,7 +288,8 @@ class PasswordTests(unittest.TestCase):
     def test_password_is_read_with_getpass_never_argv_or_env(self):
         import getpass
         self.assertIs(app.set_password_command.__defaults__[0], getpass.getpass)
-        source = (ROOT / 'app_legacy.py').read_text(encoding='utf-8')
+        from _src import backend_source
+        source = backend_source()
         self.assertNotIn("os.getenv('LEARNSCIENCE_PASSWORD", source)
         self.assertNotIn("argv[", source[source.index('def set_password_command'):source.index("if __name__=='__main__':")])
 

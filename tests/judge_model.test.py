@@ -142,7 +142,7 @@ class Roles(Base):
 
     def test_every_model_call_site_is_classified(self):
         import ast
-        tree = ast.parse((ROOT / 'app_legacy.py').read_text(encoding='utf-8'))
+        from _src import backend_files
         found = {}
 
         def walk(node, fn):
@@ -150,10 +150,18 @@ class Roles(Base):
                 name = fn
                 if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     name = child.name if fn is None else fn + '.' + child.name
-                if isinstance(child, ast.Call) and isinstance(child.func, ast.Name) and child.func.id in ('gemini', 'judge_gemini', 'audit_gemini'):
-                    found.setdefault(child.func.id, set()).add(name)
+                # refactor_r2b: fuera de app_legacy.py el modelo se llama como modulo.gemini(...); cuenta igual que gemini(...).
+                callee = None
+                if isinstance(child, ast.Call):
+                    if isinstance(child.func, ast.Name):
+                        callee = child.func.id
+                    elif isinstance(child.func, ast.Attribute) and isinstance(child.func.value, ast.Name):
+                        callee = child.func.attr
+                if callee in ('gemini', 'judge_gemini', 'audit_gemini'):
+                    found.setdefault(callee, set()).add(name)
                 walk(child, name)
-        walk(tree, None)
+        for path in backend_files():
+            walk(ast.parse(path.read_text(encoding='utf-8')), None)
         # Si una función nueva llama al modelo, este test obliga a clasificarla (juez / auditor / generación) y a revisar si califica algo del aprendiz.
         JUDGE = {'evaluate', 'evaluate_criterion_activity', 'grade_error_fix', 'challenge_report', 'beto_turn', 'grade_case_stage', '_grade_placement_production'}
         AUDIT = {'audit_content'}

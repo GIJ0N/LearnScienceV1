@@ -6,7 +6,10 @@ global.localStorage = { getItem: () => null, setItem: () => {} };
 const p = require('../app.js');
 const fs = require('node:fs'), path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-const legacy = fs.readFileSync(path.join(__dirname, '..', 'app_legacy.py'), 'utf8');
+// refactor_r2b: el backend vive en app_legacy.py y en learnscience/*.py; se leen todos.
+const backendFiles = [path.join(__dirname, '..', 'app_legacy.py'), ...fs.readdirSync(path.join(__dirname, '..', 'learnscience')).filter((f) => f.endsWith('.py')).sort().map((f) => path.join(__dirname, '..', 'learnscience', f))];
+const backendSource = () => backendFiles.map((p) => fs.readFileSync(p, 'utf8')).join('\n');
+const legacy = backendSource();
 
 // 1. El enunciado de una pregunta conserva sus saltos de línea («Paso 1:», «Paso 2:»…).
 const box = element();
