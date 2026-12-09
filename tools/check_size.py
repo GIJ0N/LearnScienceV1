@@ -33,6 +33,8 @@ LIMITS = {
     "learnscience/autentico.py": 40960,
     # domain_profiles_v1: módulo nuevo con las pautas por tipo de tema (mínimo 40 KB).
     "learnscience/dominios.py": 40960,
+    # case_log_v1: bitácora de casos y debrief (módulo nuevo, mínimo 40 KB).
+    "learnscience/bitacora.py": 40960,
     "app.js": 660510,
     "memory_store.py": 122763,
     # refactor_r3: cada parte de web/ (app.js es su concatenación). Tamaño de la parte al dividir + 15 %, mínimo 40 KB.
@@ -56,6 +58,8 @@ LIMITS = {
     "web/85-sesion-diaria.js": 40960,
     "web/87-motivacion.js": 51986,
     "web/90-cierre-hosting.js": 40960,
+    # case_log_v1: parte nueva de la bitácora de casos (mínimo 40 KB).
+    "web/95-bitacora.js": 40960,
 }
 
 

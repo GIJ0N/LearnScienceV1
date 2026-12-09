@@ -410,6 +410,82 @@ def _check_case_evidence(event, goal_id, info):
     event["case_unverified"] = False
 
 
+# case_log_v1: bitácora de casos reales del aprendiz. Es texto del aprendiz y su calendario de repaso; nunca evidencia.
+CASE_LOG_VERSION = "case_log_v1"
+CASE_LOG_MAX = 60
+CASE_LOG_NODES_MAX = 5
+CASE_LOG_LIMITS = {"title": 120, "symptom": 1000, "context": 600, "expected": 600, "hypotheses": 600,
+                   "tests": 1000, "root_cause": 600, "action": 600, "would_change": 600}
+CASE_DEBRIEF_LIMITS = {"question": 200, "answer": 600, "lesson": 160}
+CASE_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _clean_case_debrief(raw):
+    if not isinstance(raw, dict):
+        return None
+
+    def texts(key, limit, max_items):
+        values = raw.get(key) if isinstance(raw.get(key), list) else []
+        return [str(value or "").strip()[:limit] for value in values[:max_items] if isinstance(value, str)]
+
+    return {"questions": texts("questions", CASE_DEBRIEF_LIMITS["question"], 3),
+            "answers": texts("answers", CASE_DEBRIEF_LIMITS["answer"], 3),
+            "lessons": texts("lessons", CASE_DEBRIEF_LIMITS["lesson"], 4),
+            "closed": raw.get("closed") is True}
+
+
+def _clean_case_review(raw):
+    if not isinstance(raw, dict):
+        return None
+    done = raw.get("done")
+    if not isinstance(done, int) or isinstance(done, bool) or not 0 <= done <= 3:
+        return None
+    registered, due = raw.get("registered"), raw.get("due")
+    if not isinstance(registered, str) or not CASE_DATE_RE.fullmatch(registered):
+        return None
+    if due is not None and not (isinstance(due, str) and CASE_DATE_RE.fullmatch(due)):
+        return None
+    return {"registered": registered, "done": done, "due": due, "retired": raw.get("retired") is True}
+
+
+def _sanitize_case_log(goal, allowed_nodes):
+    """case_log_v1: los eventos CASE_* nunca crean evidencia; los node_ids que no existen se descartan; más de 60 casos se rechaza."""
+    events = goal.get("events") if isinstance(goal.get("events"), list) else []
+    for event in events:
+        if isinstance(event, dict) and str(event.get("type") or "").startswith("CASE_"):
+            event["creates_evidence"] = False
+    raw = goal.get("case_log")
+    if raw is None:
+        return
+    if not isinstance(raw, list):
+        raise ValueError("La bitácora de casos es inválida.")
+    if len(raw) > CASE_LOG_MAX:
+        raise ValueError("La meta tiene más de 60 casos registrados; borra alguno antes de guardar.")
+    clean = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        case_id = str(item.get("id") or "").strip()[:100]
+        if not case_id:
+            continue
+        rec = {"id": case_id}
+        for key in ("created_at", "updated_at"):
+            value = item.get(key)
+            rec[key] = value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+        for key, limit in CASE_LOG_LIMITS.items():
+            rec[key] = str(item.get(key) or "").strip()[:limit]
+        rec["root_cause_unknown"] = item.get("root_cause_unknown") is True
+        ids = []
+        for node_id in item.get("node_ids") if isinstance(item.get("node_ids"), list) else []:
+            if isinstance(node_id, str) and node_id in allowed_nodes and node_id not in ids:
+                ids.append(node_id)
+        rec["node_ids"] = ids[:CASE_LOG_NODES_MAX]
+        rec["debrief"] = _clean_case_debrief(item.get("debrief"))
+        rec["review"] = _clean_case_review(item.get("review"))
+        clean.append(rec)
+    goal["case_log"] = clean
+
+
 def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
     """Validate relations and add ownership metadata without inventing evidence."""
     profile_id = _profile_id(profile_id)
@@ -467,6 +543,7 @@ def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
             raise ValueError("Los repasos contienen referencias de nodo inválidas.")
         for review in reviews:
             _sanitize_review_schedule(review)  # adaptive_schedule_v1: metadatos de calendario; lo malformado se descarta sin rechazar la meta
+        _sanitize_case_log(goal, allowed_nodes)  # case_log_v1: bitácora de casos; nunca crea evidencia
         session = goal.get("session")
         if not isinstance(session, dict):
             session = {"mode": "DIAGNOSTIC", "node": None, "stack": [], "stage": "teach", "tries": 0}
