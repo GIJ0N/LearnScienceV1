@@ -486,6 +486,12 @@ def _sanitize_case_log(goal, allowed_nodes):
     goal["case_log"] = clean
 
 
+def _sanitize_system_model(goal):
+    """system_model_v1: lo malformado se descarta sin rechazar la meta. Import perezoso: learnscience importa este módulo."""
+    from learnscience import modelo_sistema
+    modelo_sistema.sanitize_goal(goal)
+
+
 def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
     """Validate relations and add ownership metadata without inventing evidence."""
     profile_id = _profile_id(profile_id)
@@ -544,6 +550,7 @@ def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
         for review in reviews:
             _sanitize_review_schedule(review)  # adaptive_schedule_v1: metadatos de calendario; lo malformado se descarta sin rechazar la meta
         _sanitize_case_log(goal, allowed_nodes)  # case_log_v1: bitácora de casos; nunca crea evidencia
+        _sanitize_system_model(goal)  # system_model_v1: modelo causal y predicciones; nunca crea evidencia
         session = goal.get("session")
         if not isinstance(session, dict):
             session = {"mode": "DIAGNOSTIC", "node": None, "stack": [], "stage": "teach", "tries": 0}
