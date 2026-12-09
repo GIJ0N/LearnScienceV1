@@ -2638,7 +2638,7 @@ if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{ap
 // case_log_v1 (cliente): bitácora de casos reales por meta, repaso espaciado del propio caso y debrief guiado.
 // Todo es formativo: nada de esto crea EVIDENCE, cobertura, placementStatuses, lecciones ni cambia el calendario de temas.
 // Los mutadores no guardan ni pintan: la pantalla llama a save() y render() después.
-const CASE_LOG_VERSION='case_log_v1',CASE_LOG_MAX=60,CASE_LOG_NODES_MAX=5;
+const CASE_LOG_VERSION='case_log_v1',CASE_LOG_MAX=60,CASE_LOG_HARD_MAX=200,CASE_ARCHIVE_BATCH=10,CASE_LOG_NODES_MAX=5;
 const CASE_LOG_LIMITS=Object.freeze({title:120,symptom:1000,context:600,expected:600,hypotheses:600,tests:1000,root_cause:600,action:600,would_change:600});
 const CASE_DEBRIEF_LIMITS=Object.freeze({question:200,answer:600,lesson:160});
 const CASE_REVIEW_OFFSETS=Object.freeze([3,10,30]),CASE_REVIEW_NO_DAYS=3;
@@ -2649,6 +2649,9 @@ const CASE_FIELD_LABELS=Object.freeze([['title','Título del caso'],['symptom','
 let bitacoraUI=null;
 
 function caseLogList(goal){return Array.isArray(goal?.case_log)?goal.case_log:[]}
+// Activos: los que cuentan para el límite de 60 y entran en repaso. Archivados: fuera del límite y del repaso, pero visibles.
+function caseLogActive(goal){return caseLogList(goal).filter(r=>r&&!r.archived)}
+function caseLogArchived(goal){return caseLogList(goal).filter(r=>r&&r.archived)}
 function caseLogDay(at){return dailyDate(at)}
 // Suma días a una fecha local YYYY-MM-DD sin pasar por la hora del día (sin saltos por cambio de horario).
 function caseDateAdd(day,n){let [y,m,d]=day.split('-').map(Number),t=new Date(Date.UTC(y,m-1,d+n));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')}
@@ -2676,9 +2679,9 @@ function caseLogClean(input,goal){
 // Repaso: solo si hay causa raíz registrada. Primer repaso a los 3 días del registro.
 function caseReviewStart(fields,at){return fields.root_cause?{registered:caseLogDay(at),done:0,due:caseDateAdd(caseLogDay(at),CASE_REVIEW_OFFSETS[0]),retired:false}:null}
 function caseLogAdd(goal,input,at=now()){
-  if(caseLogList(goal).length>=CASE_LOG_MAX)throw Error(`Esta meta ya tiene ${CASE_LOG_MAX} casos; borra alguno antes de registrar otro.`);
+  if(caseLogActive(goal).length>=CASE_LOG_MAX)throw Error(`Esta meta ya tiene ${CASE_LOG_MAX} casos activos; usa «Archivar casos antiguos» o borra alguno antes de registrar otro.`);
   const fields=caseLogClean(input,goal);
-  const rec={id:newId('case'),created_at:at,updated_at:at,...fields,debrief:null,review:caseReviewStart(fields,at)};
+  const rec={id:newId('case'),created_at:at,updated_at:at,...fields,archived:false,archived_at:null,debrief:null,review:caseReviewStart(fields,at)};
   goal.case_log=[...caseLogList(goal),rec];
   caseLogEvent(goal,'CASE_LOGGED',{case_id:rec.id},at);
   return rec;
@@ -2698,20 +2701,35 @@ function caseLogDelete(goal,id,opts={},at=now()){
   caseLogEvent(goal,'CASE_DELETED',{case_id:id},at);
   return true;
 }
-function caseRelatedCount(goal,nodeId){return caseLogList(goal).filter(r=>Array.isArray(r.node_ids)&&r.node_ids.includes(nodeId)).length}
+function caseRelatedCount(goal,nodeId){return caseLogActive(goal).filter(r=>Array.isArray(r.node_ids)&&r.node_ids.includes(nodeId)).length}
+// Archivar: marca los activos más antiguos (por fecha de registro). Restaurar exige hueco en el límite de activos.
+function caseLogArchiveOld(goal,at=now(),count=CASE_ARCHIVE_BATCH){
+  let victims=caseLogActive(goal).sort((a,b)=>(a.created_at||0)-(b.created_at||0)).slice(0,count);
+  if(!victims.length)throw Error('No hay casos activos que archivar.');
+  for(let v of victims){v.archived=true;v.archived_at=at;v.updated_at=at;caseLogEvent(goal,'CASE_ARCHIVED',{case_id:v.id},at)}
+  return victims.map(v=>v.id);
+}
+function caseLogRestore(goal,id,at=now()){
+  let rec=caseFind(goal,id);
+  if(!rec.archived)throw Error('Ese caso no está archivado.');
+  if(caseLogActive(goal).length>=CASE_LOG_MAX)throw Error(`Ya tienes ${CASE_LOG_MAX} casos activos; archiva alguno antes de restaurar este.`);
+  rec.archived=false;rec.archived_at=null;rec.updated_at=at;
+  caseLogEvent(goal,'CASE_RESTORED',{case_id:id},at);
+  return rec;
+}
 function caseReviewedToday(goal,at=now()){let day=caseLogDay(at);return (goal?.events||[]).some(e=>e&&e.type==='CASE_REVIEWED'&&caseLogDay(Number(e.at))===day)}
 function caseReviewAnsweredToday(goal,caseId,at=now()){let day=caseLogDay(at);return (goal?.events||[]).some(e=>e&&e.type==='CASE_REVIEWED'&&e.case_id===caseId&&caseLogDay(Number(e.at))===day)}
-function caseReviewPending(goal,caseId,at=now()){let rec=caseLogList(goal).find(r=>r.id===caseId),r=rec?.review;return Boolean(r&&!r.retired&&r.due&&r.due<=caseLogDay(at))}
+function caseReviewPending(goal,caseId,at=now()){let rec=caseLogList(goal).find(r=>r.id===caseId),r=rec?.review;return Boolean(r&&!rec.archived&&!r.retired&&r.due&&r.due<=caseLogDay(at))}
 // Como máximo un repaso de caso por día (local). Devuelve la lista con a lo sumo un caso.
 function caseReviewDue(goal,at=now()){
   if(caseReviewedToday(goal,at))return [];
   let today=caseLogDay(at);
-  return caseLogList(goal).filter(r=>r.review&&!r.review.retired&&r.review.due&&r.review.due<=today).sort((a,b)=>a.review.due<b.review.due?-1:a.review.due>b.review.due?1:0).slice(0,1);
+  return caseLogActive(goal).filter(r=>r.review&&!r.review.retired&&r.review.due&&r.review.due<=today).sort((a,b)=>a.review.due<b.review.due?-1:a.review.due>b.review.due?1:0).slice(0,1);
 }
 // Autoevaluación: «Lo recordé» y «Parcial» avanzan el calendario; «No» vuelve a +3 días; tras 3 repasos se retira.
 function caseReviewAnswer(goal,id,result,at=now()){
   const rec=caseFind(goal,id),r=rec.review;
-  if(!r||r.retired||!r.due||r.due>caseLogDay(at))throw Error('Este caso no tiene repaso pendiente.');
+  if(!r||rec.archived||r.retired||!r.due||r.due>caseLogDay(at))throw Error('Este caso no tiene repaso pendiente.');
   if(!Object.prototype.hasOwnProperty.call(CASE_REVIEW_RESULTS,result))throw Error('Resultado de repaso no válido.');
   if(caseReviewedToday(goal,at))throw Error('Ya hiciste un repaso de caso hoy.');
   let today=caseLogDay(at);
@@ -2767,7 +2785,7 @@ function caseLogGoal(){return store.goals.find(x=>x&&x.id===bitacoraUI?.goalId)|
 function caseLogGoto(p,ui={}){bitacoraUI={...(bitacoraUI||{}),...ui};page=p;render()}
 function caseLogCard(goal){
   let box=E('section');box.className='box';
-  box.append(E('p',`Mis casos reales: ${caseLogList(goal).length}`));
+  box.append(E('p',`Mis casos reales: ${caseLogActive(goal).length}`));
   if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))box.append(E('small','Recomendado para tu tipo de tema: registra los incidentes reales que vivas.'));
   box.append(B('Mis casos',()=>caseLogGoto('bitacora',{goalId:goal.id,node:null,query:''}),true),B('Registrar un caso real',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null}),true));
   return box;
@@ -2791,9 +2809,9 @@ function bitacoraView(){
   let draw=()=>{
     list.replaceChildren();
     let text=q.value.trim().toLowerCase(),node=sel.value;
-    let rows=caseLogList(goal).filter(r=>(!node||(r.node_ids||[]).includes(node))&&(!text||`${r.title} ${r.symptom} ${r.root_cause}`.toLowerCase().includes(text)))
+    let rows=caseLogActive(goal).filter(r=>(!node||(r.node_ids||[]).includes(node))&&(!text||`${r.title} ${r.symptom} ${r.root_cause}`.toLowerCase().includes(text)))
       .sort((a,b)=>(b.created_at||0)-(a.created_at||0));
-    if(!rows.length)list.append(E('p',caseLogList(goal).length?'Ningún caso coincide con el filtro.':'Aún no tienes casos registrados.'));
+    if(!rows.length)list.append(E('p',caseLogActive(goal).length?'Ningún caso coincide con el filtro.':'Aún no tienes casos activos.'));
     for(let r of rows){
       let row=E('p',`${caseLogDay(r.created_at)} · ${r.title}${r.review&&!r.review.retired?' · repaso: '+r.review.due:''}`);
       list.append(row,B('Abrir',()=>caseLogGoto('bitacora_view',{goalId:goal.id,caseId:r.id})));
@@ -2802,6 +2820,13 @@ function bitacoraView(){
   q.addEventListener('input',()=>{bitacoraUI={...bitacoraUI,query:q.value};draw()});
   sel.addEventListener('change',()=>{bitacoraUI={...bitacoraUI,node:sel.value||null};draw()});
   box.append(q,sel,list);draw();
+  if(caseLogActive(goal).length>=CASE_LOG_MAX)box.append(E('p',`Tienes ${CASE_LOG_MAX} casos activos, el máximo.`),B('Archivar casos antiguos',()=>{try{caseLogArchiveOld(goal,now());save();render()}catch(e){note(e.message||String(e),true)}}));
+  let trimmed=(goal.events||[]).filter(e=>e&&e.type==='CASE_TRIMMED').reduce((n,e)=>n+Number(e.removed||0),0);
+  if(trimmed)box.append(E('small',`Se recortaron ${trimmed} casos archivados antiguos para respetar el total de ${CASE_LOG_HARD_MAX}.`));
+  let archived=caseLogArchived(goal).sort((a,b)=>(b.created_at||0)-(a.created_at||0));
+  box.append(E('p',`Archivados (${archived.length})`));
+  if(!archived.length)box.append(E('small','No tienes casos archivados.'));
+  for(let r of archived)box.append(E('small',`${caseLogDay(r.created_at)} · ${r.title}`),B('Abrir',()=>caseLogGoto('bitacora_view',{goalId:goal.id,caseId:r.id}),true),B('Restaurar',()=>{try{caseLogRestore(goal,r.id,now());save();render()}catch(e){note(e.message||String(e),true)}},true));
 }
 function bitacoraFormView(){
   let goal=caseLogGoal();if(!goal){page='home';render();return}
@@ -2890,4 +2915,4 @@ function caseReviewView(){
 }
 
 function setBitacoraUIForTests(value){bitacoraUI=value;return bitacoraUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{CASE_LOG_VERSION,CASE_LOG_MAX,CASE_LOG_LIMITS,CASE_DEBRIEF_LIMITS,CASE_REVIEW_OFFSETS,CASE_REVIEW_RESULTS,caseLogList,caseLogClean,caseLogAdd,caseLogEdit,caseLogDelete,caseRelatedCount,caseReviewDue,caseReviewAnswer,caseReviewedToday,caseReviewAnsweredToday,caseReviewPending,caseDebriefQuestions,caseDebriefAnswers,caseDebriefLessons,caseDebriefRequest,caseCloseRequest,caseLogPayload,caseLogCard,caseRelatedLine,buildDailyPlan,ensureDaily,dailySync,dailyRun,dailyDate,bitacoraView,bitacoraFormView,bitacoraDetailView,caseReviewView,setBitacoraUIForTests});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{CASE_LOG_VERSION,CASE_LOG_MAX,CASE_LOG_LIMITS,CASE_DEBRIEF_LIMITS,CASE_REVIEW_OFFSETS,CASE_REVIEW_RESULTS,caseLogList,caseLogActive,caseLogArchived,caseLogArchiveOld,caseLogRestore,caseLogClean,caseLogAdd,caseLogEdit,caseLogDelete,caseRelatedCount,caseReviewDue,caseReviewAnswer,caseReviewedToday,caseReviewAnsweredToday,caseReviewPending,caseDebriefQuestions,caseDebriefAnswers,caseDebriefLessons,caseDebriefRequest,caseCloseRequest,caseLogPayload,caseLogCard,caseRelatedLine,buildDailyPlan,ensureDaily,dailySync,dailyRun,dailyDate,bitacoraView,bitacoraFormView,bitacoraDetailView,caseReviewView,setBitacoraUIForTests});}
