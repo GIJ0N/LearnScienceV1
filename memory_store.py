@@ -412,7 +412,8 @@ def _check_case_evidence(event, goal_id, info):
 
 # case_log_v1: bitácora de casos reales del aprendiz. Es texto del aprendiz y su calendario de repaso; nunca evidencia.
 CASE_LOG_VERSION = "case_log_v1"
-CASE_LOG_MAX = 60
+CASE_LOG_MAX = 60  # casos activos (no archivados) por meta
+CASE_LOG_HARD_MAX = 200  # total por meta, archivados incluidos; por encima se recortan archivados antiguos
 CASE_LOG_NODES_MAX = 5
 CASE_LOG_LIMITS = {"title": 120, "symptom": 1000, "context": 600, "expected": 600, "hypotheses": 600,
                    "tests": 1000, "root_cause": 600, "action": 600, "would_change": 600}
@@ -459,8 +460,6 @@ def _sanitize_case_log(goal, allowed_nodes):
         return
     if not isinstance(raw, list):
         raise ValueError("La bitácora de casos es inválida.")
-    if len(raw) > CASE_LOG_MAX:
-        raise ValueError("La meta tiene más de 60 casos registrados; borra alguno antes de guardar.")
     clean = []
     for item in raw:
         if not isinstance(item, dict):
@@ -482,7 +481,24 @@ def _sanitize_case_log(goal, allowed_nodes):
         rec["node_ids"] = ids[:CASE_LOG_NODES_MAX]
         rec["debrief"] = _clean_case_debrief(item.get("debrief"))
         rec["review"] = _clean_case_review(item.get("review"))
+        rec["archived"] = item.get("archived") is True
+        archived_at = item.get("archived_at")
+        rec["archived_at"] = archived_at if isinstance(archived_at, (int, float)) and not isinstance(archived_at, bool) else None
         clean.append(rec)
+    if sum(1 for rec in clean if not rec["archived"]) > CASE_LOG_MAX:
+        raise ValueError("La meta tiene más de 60 casos activos; archiva alguno antes de guardar.")
+    if len(clean) > CASE_LOG_HARD_MAX:
+        # Recorte: sobran casos archivados, nunca activos. Se quitan los archivados más antiguos y queda un aviso (evento CASE_TRIMMED).
+        excess = len(clean) - CASE_LOG_HARD_MAX
+        oldest = sorted((rec for rec in clean if rec["archived"]), key=lambda rec: rec.get("created_at") or 0)[:excess]
+        drop = {id(rec) for rec in oldest}
+        clean = [rec for rec in clean if id(rec) not in drop]
+        trim_event = {"type": "CASE_TRIMMED", "version": CASE_LOG_VERSION, "removed": len(drop),
+                      "creates_evidence": False, "at": int(time.time() * 1000)}
+        if isinstance(goal.get("events"), list):
+            goal["events"].append(trim_event)
+        else:
+            goal["events"] = [trim_event]
     goal["case_log"] = clean
 
 

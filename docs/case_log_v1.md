@@ -50,14 +50,15 @@ Cuota: cada llamada consume cuota como cualquier otra (`proveedor.gemini` → `_
 
 - Un caso nunca crea evidencia, cobertura, `placementStatuses`, lecciones, sesión ni calendario de temas. `tests/case_log.test.js` compara antes y después de añadir, editar, repasar, debrief y cerrar, sobre cobertura, `placementStatuses`, evidencia, lecciones, sesión, `reviews` y eventos no `CASE_*`.
 - El servidor fuerza `creates_evidence: false` en todo evento `CASE_*` al guardar (`validate_store` → `_sanitize_case_log`).
-- Más de 60 casos en una meta se rechaza al guardar; la pantalla lo impide antes.
+- Más de 60 casos activos en una meta se rechaza al guardar. Los archivados no cuentan para ese límite.
+- Total duro de 200 casos por meta (archivados incluidos): al guardar, si sobran, se recortan los archivados más antiguos y se registra un evento `CASE_TRIMMED` con `removed`; los activos nunca se recortan.
 - `node_ids` que no existen en la meta se descartan sin rechazar la meta.
 - Textos recortados a sus longitudes al guardar.
 - Un perfil o una meta ajenos se rechazan antes de cualquier llamada al modelo.
 
 ## Decisiones y límites
 
-- Límite de 60: al llegar a 60 la pantalla pide borrar un caso. No hay archivo: la v1 no define una función de archivo, así que no se inventó.
+- Límite de 60 activos: al llegar a 60 la pantalla ofrece «Archivar casos antiguos» (archiva un lote de 10, los más antiguos por fecha de registro; evento `CASE_ARCHIVED`). Un archivado no cuenta para el límite, no entra en repaso y aparece en la sección «Archivados», donde se restaura (`CASE_RESTORED`) si hay hueco. El tamaño del lote (10) es decisión de implementación, no de la especificación.
 - Plan diario: el repaso se añade siempre que esté vencido y no se haya hecho ya hoy. El texto de la especificación («solo si hay otras actividades o la sesión está vacía») se leyó como una condición que siempre se cumple, porque la ruta siempre añade su paso; queda por confirmar con el dueño.
 - La respuesta del repaso («Parcial», «Lo recordé») no se guarda como texto: solo el resultado del evento.
 - Los flujos paralelos (lección, reparación, criterios, repaso de reparación) no reciben nada de esta bitácora; quedan fuera de alcance.

@@ -285,6 +285,46 @@ async function requests() {
   });
 }
 
+// 14b. Archivar: al llegar a 60 activos se ofrece archivar; los archivados no cuentan para el límite,
+// no entran en repaso y se pueden restaurar si hay hueco. Nada de esto crea evidencia.
+function archive() {
+  const g = goal();
+  for (let i = 0; i < 60; i++) policy.caseLogAdd(g, input({ title: 'Caso ' + i }), D0 + i * 60000);
+  const before = footprint(g);
+  assert.throws(() => policy.caseLogAdd(g, input(), D0), /Archivar/);
+  const ids = policy.caseLogArchiveOld(g, D0 + DAY);
+  assert.equal(ids.length, 10, 'archiva un lote de los más antiguos');
+  assert.equal(policy.caseLogActive(g).length, 50);
+  assert.equal(policy.caseLogArchived(g).length, 10);
+  assert.ok(g.events.filter(e => e.type === 'CASE_ARCHIVED').every(e => e.creates_evidence === false));
+  assert.equal(footprint(g), before, 'archivar no mueve progreso ni calendario de temas');
+  assert.ok(policy.caseLogAdd(g, input({ title: 'Nuevo' }), D0 + DAY), 'con hueco en el límite se puede registrar');
+  // Un archivado no entra en repaso, aunque esté vencido.
+  const g2 = goal();
+  const due = policy.caseLogAdd(g2, input({ title: 'Vencido' }), D0);
+  policy.caseLogArchiveOld(g2, D0, 1);
+  assert.equal(g2.case_log[0].archived, true);
+  assert.deepEqual(policy.caseReviewDue(g2, D0 + 3 * DAY), []);
+  assert.equal(policy.caseReviewPending(g2, due.id, D0 + 3 * DAY), false);
+  assert.throws(() => policy.caseReviewAnswer(g2, due.id, 'lo_recorde', D0 + 3 * DAY), /repaso/i);
+  // Restaurar: solo con hueco en el límite de activos.
+  for (let i = 0; i < 9; i++) policy.caseLogAdd(g, input({ title: 'C' + i }), D0 + DAY);
+  assert.equal(policy.caseLogActive(g).length, 60);
+  assert.throws(() => policy.caseLogRestore(g, policy.caseLogArchived(g)[0].id, D0), /activos/);
+  const freed = policy.caseLogArchived(g)[0].id;
+  policy.caseLogDelete(g, policy.caseLogActive(g)[0].id, { confirmed: true }, D0);
+  policy.caseLogRestore(g, freed, D0 + DAY);
+  assert.equal(policy.caseLogArchived(g).some(r => r.id === freed), false);
+  assert.ok(g.events.some(e => e.type === 'CASE_RESTORED' && e.creates_evidence === false));
+  // Con 60 activos y 5 archivados, el límite cuenta solo los activos.
+  const g3 = goal();
+  for (let i = 0; i < 60; i++) policy.caseLogAdd(g3, input({ title: 'A' + i }), D0);
+  policy.caseLogArchiveOld(g3, D0, 5);
+  assert.equal(policy.caseLogActive(g3).length, 55);
+  for (let i = 0; i < 5; i++) policy.caseLogAdd(g3, input({ title: 'B' + i }), D0);
+  assert.throws(() => policy.caseLogAdd(g3, input(), D0), /60/);
+}
+
 // 15a. Pantallas: cada vista se pinta sin error, con un caso con debrief cerrado y con repaso vencido.
 function screens() {
   const g = goal();
@@ -292,6 +332,7 @@ function screens() {
   policy.caseDebriefQuestions(g, rec.id, ['¿Qué señal veías antes?', '¿Qué revisarías primero?'], D0);
   policy.caseDebriefAnswers(g, rec.id, ['Vi humedad.', ''], D0);
   policy.caseDebriefLessons(g, rec.id, ['Revisa el gas antes que el metal base.', 'Posible causa: fuga.'], D0);
+  policy.caseLogArchiveOld(g, D0, 1);
   const cases = [
     ['bitacoraView', { goalId: g.id, node: null, query: '' }],
     ['bitacoraView', { goalId: g.id, node: 'n1', query: 'poros' }],
@@ -316,6 +357,7 @@ function legacy() {
   assert.equal(policy.caseRelatedCount(old, 'n1'), 0);
 }
 
+archive();
 legacy();
 screens();
 requests().then(() => console.log('OK: bitácora de casos, repaso espaciado, sesión diaria y debrief (cliente).'), e => { console.error(e); process.exit(1); });
