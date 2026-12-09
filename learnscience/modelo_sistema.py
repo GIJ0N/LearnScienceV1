@@ -75,7 +75,8 @@ def validated_model(raw):
         if (src, dst) in pairs:
             raise ValueError('Hay una relación duplicada.')
         pairs.add((src, dst))
-        sign = SYS_SIGNS.get(item.get('sign'))
+        raw_sign = item.get('sign')
+        sign = SYS_SIGNS.get(raw_sign) if isinstance(raw_sign, str) else None  # solo texto: listas u objetos no son signo
         if sign is None:
             raise ValueError('El signo de una relación debe ser + o -.')
         delay = item.get('delay')
@@ -127,7 +128,7 @@ def make_system_model(data):
     if not profile_id or not goal_id:
         raise ValueError('Falta perfil o meta para el modelo del sistema.')
     goal = comun._case_goal(profile_id, goal_id)  # perfil o meta ajenos: rechazo antes de cualquier llamada al modelo
-    profile = dominios.perfil(data.get('domain_profile'))
+    profile = dominios.perfil(goal.get('domain_profile'))  # el perfil lo fija la meta del servidor, no el cliente
     prompt = ('Modelo causal general del proceso o sistema de la meta del aprendiz. Propón de 6 a 14 variables '
               '(id corto, name de máximo 40 caracteres, unit opcional, type: entrada, proceso, resultado, calidad o costo) '
               'y de 6 a 24 relaciones (from y to son ids de variable; sign + o -; delay inmediato o lento; note de máximo 120 '
@@ -151,7 +152,7 @@ def sanitize_goal(goal):
             if not isinstance(raw, dict) or raw.get('schema_version') != SYSTEM_MODEL_VERSION:
                 raise ValueError('versión')
             clean = validated_model(raw)
-        except ValueError:
+        except (ValueError, TypeError):  # TypeError: estructuras no esperadas; el almacén nunca se rompe por el modelo
             goal.pop('system_model', None)
         else:
             keys = {(r['from'], r['to']) for r in clean['relations']}

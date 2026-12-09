@@ -20,7 +20,7 @@ function sysIsResult(v){return v&&(v.type==='resultado'||v.type==='calidad')}
 // Cadenas dirigidas de 1 a SYS_CHAIN_MAX relaciones no marcadas, sin repetir variables.
 // sign es el producto de los signos de todas las relaciones de la cadena: un signo intermedio cuenta.
 function sysChains(model,fromId){
-  let rels=sysActiveRelations(model),out=[];
+  let rels=sysActiveRelations(model).filter(r=>r.incierta!==true),out=[];  // inciertas: nunca entran en una pregunta
   function walk(vars,chainRels){
     if(chainRels.length>0)out.push({vars:[...vars],rels:[...chainRels],sign:chainRels.reduce((s,r)=>s*(r.sign==='-'?-1:1),1)>0?'+':'-'});
     if(chainRels.length>=SYS_CHAIN_MAX)return;
@@ -42,18 +42,23 @@ function sysQuestionFor(model,sourceId,targetId){
   if(!chains.length)return null;
   let signs=new Set(chains.map(c=>c.sign));
   let key=signs.size>1?'depende':chains[0].sign==='+'?'sube':'baja';
-  return {source:{id:source.id,name:source.name},target:{id:target.id,name:target.name},chains,key,options:[...SYS_OPTIONS],
+  let id=`${sourceId}>${targetId}|`+chains.map(c=>c.rels.map(sysRelKey).join('+')).join(',');
+  return {id,source:{id:source.id,name:source.name},target:{id:target.id,name:target.name},chains,key,options:[...SYS_OPTIONS],
     prompt:`Si ${source.name} sube, ¿qué pasa con ${target.name}?`,
     explanation:chains.map(c=>c.vars.map(id=>sysVar(model,id)?.name||id).join(' → ')+' · '+c.rels.map(r=>r.note).join(' · ')).join(' || ')};
 }
 
 // Primera pregunta disponible en orden del modelo; pick elige otro origen o destino de forma determinista.
-function sysQuestion(model,pick=0){
+function sysAllQuestions(model){
   let sources=(model?.variables||[]).filter(v=>v.type==='entrada'||v.type==='proceso');
-  let pairs=[];
-  for(let s of sources)for(let t of (model?.variables||[]).filter(sysIsResult)){let q=sysQuestionFor(model,s.id,t.id);if(q)pairs.push(q)}
-  if(!pairs.length)return null;
-  return pairs[((pick%pairs.length)+pairs.length)%pairs.length];
+  let out=[];
+  for(let s of sources)for(let t of (model?.variables||[]).filter(sysIsResult)){let q=sysQuestionFor(model,s.id,t.id);if(q)out.push(q)}
+  return out;
+}
+function sysQuestion(model,pick=0){
+  let all=sysAllQuestions(model);
+  if(!all.length)return null;
+  return all[((pick%all.length)+all.length)%all.length];
 }
 
 // Diagnóstico: un síntoma de un modo de falla y cuatro variables. Una es del modo (la clave); las otras tres no.
@@ -67,7 +72,7 @@ function sysDiagnosticQuestion(model,modeIndex,pick=0){
   let start=((pick%outside.length)+outside.length)%outside.length;
   let distract=[0,1,2].map(i=>outside[(start+i)%outside.length]);
   let ids=[...distract];ids.splice(((pick%4)+4)%4,0,correct);
-  return {mode:mode.name,symptom:mode.symptom,options:ids.map(id=>({id,name:sysVar(model,id).name})),key:correct};
+  return {id:`diag:${modeIndex}:${ids.join(',')}`,mode:mode.name,symptom:mode.symptom,options:ids.map(id=>({id,name:sysVar(model,id).name})),key:correct};
 }
 
 // Vista agrupada por tipo, en orden fijo. Siempre devuelve los cinco tipos.
@@ -107,25 +112,39 @@ function sysSetModel(goal,model,at=now()){
   return goal.system_model;
 }
 
-// Registra una respuesta a «¿qué pasa si…?». ui lleva el contador de la sesión (máximo 8).
-function sysRecordPrediction(goal,question,answer,ui,at=now()){
+// Límite de 8 preguntas por día local, contado desde los eventos guardados (reentrar en la pantalla no lo reinicia).
+function sysPredictionsToday(goal,at=now()){
+  let day=dailyDate(at);
+  return (goal?.events||[]).filter(e=>e&&e.type==='SYSTEM_PREDICTION'&&dailyDate(Number(e.at))===day).length;
+}
+function sysCanAsk(goal,at=now()){return sysPredictionsToday(goal,at)<SYS_MAX_PREDICTIONS}
+// Una pregunta respondida hoy no se responde otra vez ni cuenta dos veces.
+function sysAnsweredToday(goal,question,at=now()){
+  let day=dailyDate(at);
+  return (goal?.events||[]).some(e=>e&&e.type==='SYSTEM_PREDICTION'&&e.question_id===question?.id&&dailyDate(Number(e.at))===day);
+}
+function sysCheckAnswer(goal,question,answer,at){
   if(!question)throw Error('Falta la pregunta.');
+  if(!question.options.some(o=>o===answer||o.id===answer))throw Error('Esa opción no existe en la pregunta.');
+  if(sysAnsweredToday(goal,question,at))throw Error('Ya respondiste esta pregunta hoy.');
+  if(!sysCanAsk(goal,at))throw Error(`Ya hiciste ${SYS_MAX_PREDICTIONS} preguntas hoy.`);
+}
+
+// Registra una respuesta a «¿qué pasa si…?». Cuenta una vez por pregunta y día.
+function sysRecordPrediction(goal,question,answer,at=now()){
   if(!SYS_OPTIONS.includes(answer))throw Error('Esa opción no existe en la pregunta.');
-  if((ui.predictions||0)>=SYS_MAX_PREDICTIONS)throw Error(`Ya hiciste ${SYS_MAX_PREDICTIONS} preguntas en esta sesión.`);
+  sysCheckAnswer(goal,question,answer,at);
   let first=question.chains[0];
-  sysEvent(goal,'SYSTEM_PREDICTION',{source:question.source.id,target:question.target.id,chain:first.rels.map(sysRelKey),
+  sysEvent(goal,'SYSTEM_PREDICTION',{question_id:question.id,source:question.source.id,target:question.target.id,chain:first.rels.map(sysRelKey),
     answer,key:question.key,correct:answer===question.key},at);
-  ui.predictions=(ui.predictions||0)+1;
   return goal.events.at(-1);
 }
 
 // Diagnóstico registrado: misma regla que las predicciones (no crea evidencia).
-function sysDiagnosticEvent(goal,question,answerId,ui,at=now()){
+function sysDiagnosticEvent(goal,question,answerId,at=now()){
   if(!question)throw Error('Falta la pregunta.');
-  if(!question.options.some(o=>o.id===answerId))throw Error('Esa opción no existe en la pregunta.');
-  if((ui.predictions||0)>=SYS_MAX_PREDICTIONS)throw Error(`Ya hiciste ${SYS_MAX_PREDICTIONS} preguntas en esta sesión.`);
-  sysEvent(goal,'SYSTEM_PREDICTION',{mode:question.mode,answer:answerId,key:question.key,correct:answerId===question.key},at);
-  ui.predictions=(ui.predictions||0)+1;
+  sysCheckAnswer(goal,question,answerId,at);
+  sysEvent(goal,'SYSTEM_PREDICTION',{question_id:question.id,mode:question.mode,answer:answerId,key:question.key,correct:answerId===question.key},at);
   return goal.events.at(-1);
 }
 
@@ -135,7 +154,7 @@ function sysModelCard(goal){
   let box=E('section');box.className='box';
   let m=sysModel(goal);
   box.append(E('p',m?`Modelo del sistema: ${m.variables.length} variables, ${m.relations.length} relaciones`:'Modelo del sistema: aún no generado'));
-  box.append(B('Ver modelo del sistema',()=>{sysUI={goalId:goal.id,predictions:0,question:null,answered:false};page='sistema';render()},true));
+  box.append(B('Ver modelo del sistema',()=>{sysUI={goalId:goal.id,question:null,diag:null};page='sistema';render()},true));
   return box;
 }
 function sysRelationLine(model,rel){
@@ -149,12 +168,13 @@ function sysRelationLine(model,rel){
 function sysModelView(){
   let goal=sysGoal();
   if(!goal){page='home';render();return}
-  if(!sysUI||sysUI.goalId!==goal.id)sysUI={goalId:goal.id,predictions:0,question:null,answered:false};
+  if(!sysUI||sysUI.goalId!==goal.id)sysUI={goalId:goal.id,question:null,diag:null};
   app.replaceChildren();nav();
   let box=block('Modelo del sistema · '+goal.goal);
   box.append(E('small',SYS_NOTICE));
   let model=sysModel(goal);
   let acc=sysAccuracy(goal);
+  let canAsk=sysCanAsk(goal);
   if(acc.total)box.append(E('small',`${SYS_PRACTICE_NOTICE} Aciertos: ${acc.correct} de ${acc.total}.`));
   if(!model){
     box.append(B('Generar modelo del sistema',async()=>{
@@ -189,27 +209,34 @@ function sysModelView(){
     box.append(E('h3','Modos de falla'));
     for(let f of model.failure_modes)box.append(E('p',`${f.name}: ${f.symptom}`));
   }
-  box.append(B('¿Qué pasa si…?',()=>{sysUI={...sysUI,question:sysQuestion(model,sysUI.predictions||0),answered:false};render()}));
+  let askBtn=B('¿Qué pasa si…?',()=>{sysUI={...sysUI,question:sysQuestion(model,sysPredictionsToday(goal)),diag:null};render()});askBtn.disabled=!canAsk;box.append(askBtn);
   if(sysUI.question){
     let q=sysUI.question;
     box.append(E('p',q.prompt));
-    if(sysUI.answered){box.append(E('p',sysUI.lastFeedback||''));box.append(E('small',q.explanation))}
+    if(sysAnsweredToday(goal,q)){box.append(E('p','Ya respondiste esta pregunta hoy. Respuesta: '+q.key+'.'));box.append(E('small',q.explanation))}
+    else if(!canAsk)box.append(E('small',`Llegaste al máximo de ${SYS_MAX_PREDICTIONS} preguntas hoy.`));
     else for(let o of q.options)box.append(B(o,()=>{
-      try{sysRecordPrediction(goal,q,o,sysUI);save();sysUI={...sysUI,answered:true,lastFeedback:goal.events.at(-1).correct?'Acertaste.':`La respuesta era: ${q.key}.`};render()}
+      try{let ev=sysRecordPrediction(goal,q,o);save();sysUI={...sysUI,lastFeedback:ev.correct?'Acertaste.':`La respuesta era: ${q.key}.`};render()}
       catch(e){note(e.message,true)}
     },true));
+    if(sysUI.lastFeedback&&sysAnsweredToday(goal,q))box.append(E('p',sysUI.lastFeedback));
   }
-  for(let i=0;i<(model.failure_modes||[]).length;i++)box.append(B(`Diagnosticar: ${model.failure_modes[i].name}`,()=>{sysUI={...sysUI,diag:{index:i,question:sysDiagnosticQuestion(model,i,sysUI.predictions||0)},diagAnswered:false};render()},true));
-  if(sysUI.diag?.question){
-    let dq=sysUI.diag.question;
+  for(let i=0;i<(model.failure_modes||[]).length;i++){
+    let db=B(`Diagnosticar: ${model.failure_modes[i].name}`,()=>{sysUI={...sysUI,diag:sysDiagnosticQuestion(model,i,sysPredictionsToday(goal)),question:null,lastFeedback:null};render()},true);
+    db.disabled=!canAsk;box.append(db);
+  }
+  if(sysUI.diag){
+    let dq=sysUI.diag;
     box.append(E('p',`Síntoma: ${dq.symptom}. ¿Qué variable revisarías primero?`));
-    if(sysUI.diagAnswered)box.append(E('p',sysUI.diagFeedback||''));
+    if(sysAnsweredToday(goal,dq))box.append(E('p','Ya respondiste este diagnóstico hoy.'));
+    else if(!canAsk)box.append(E('small',`Llegaste al máximo de ${SYS_MAX_PREDICTIONS} preguntas hoy.`));
     else for(let o of dq.options)box.append(B(o.name,()=>{
-      try{let ev=sysDiagnosticEvent(goal,dq,o.id,sysUI);save();sysUI={...sysUI,diagAnswered:true,diagFeedback:ev.correct?'Esa variable pertenece al modo de falla.':'Esa variable no pertenece a este modo de falla.'};render()}
+      try{let ev=sysDiagnosticEvent(goal,dq,o.id);save();sysUI={...sysUI,lastFeedback:ev.correct?'Esa variable pertenece al modo de falla.':'Esa variable no pertenece a este modo de falla.'};render()}
       catch(e){note(e.message,true)}
     },true));
+    if(sysUI.lastFeedback&&sysAnsweredToday(goal,dq))box.append(E('p',sysUI.lastFeedback));
   }
-  if(sysUI.predictions>=SYS_MAX_PREDICTIONS)box.append(E('small',`Llegaste al máximo de ${SYS_MAX_PREDICTIONS} preguntas en esta sesión.`));
+  box.append(E('small',`Preguntas de hoy: ${sysPredictionsToday(goal)} de ${SYS_MAX_PREDICTIONS}.`));
   box.append(B('Regenerar modelo',()=>{
     if(!confirm('Regenerar reemplaza el modelo actual y descarta las marcas. ¿Continuar?'))return;
     api('/api/system-model',{goal_id:goal.id,profile_id:activeProfile?.profile_id}).then(m=>{sysSetModel(goal,m);save();render()}).catch(e=>note(e.message||String(e),true));
@@ -218,4 +245,4 @@ function sysModelView(){
   app.append(box);
 }
 
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{SYSTEM_MODEL_VERSION,SYS_MAX_PREDICTIONS,SYS_CHAIN_MAX,SYS_OPTIONS,SYS_TYPE_ORDER,sysModel,sysChains,sysQuestionFor,sysQuestion,sysDiagnosticQuestion,sysDiagnosticEvent,sysColumns,sysAccuracy,sysFlagRelation,sysSetModel,sysRecordPrediction,sysActiveRelations,sysModelCard,sysModelView});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{SYSTEM_MODEL_VERSION,SYS_MAX_PREDICTIONS,SYS_CHAIN_MAX,SYS_OPTIONS,SYS_TYPE_ORDER,sysModel,sysChains,sysQuestionFor,sysQuestion,sysDiagnosticQuestion,sysDiagnosticEvent,sysColumns,sysAccuracy,sysFlagRelation,sysSetModel,sysRecordPrediction,sysActiveRelations,sysModelCard,sysModelView,sysAllQuestions,sysPredictionsToday,sysCanAsk,sysAnsweredToday});}

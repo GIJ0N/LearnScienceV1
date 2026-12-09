@@ -96,6 +96,9 @@ const footprint = g => JSON.stringify({
   assert.equal(policy.sysQuestionFor(m, 'v1', 'v7').key, 'baja', 'dos relaciones con signos opuestos');
   assert.equal(policy.sysQuestionFor(m, 'v2', 'v7').key, 'sube', 'tres relaciones');
   assert.equal(policy.sysQuestionFor(m, 'v4', 'v5').key, 'sube');
+  // El destino debe ser resultado o calidad: una entrada (v1) nunca es destino.
+  assert.equal(policy.sysQuestionFor(m, 'v2', 'v1'), null);
+  assert.equal(policy.sysQuestionFor(m, 'v4', 'v3'), null);
   for (const [s, t] of [['v1', 'v4'], ['v1', 'v7'], ['v2', 'v7'], ['v4', 'v5']]) {
     const q = policy.sysQuestionFor(m, s, t);
     assert.notEqual(q.key, 'no cambia');
@@ -151,10 +154,9 @@ const footprint = g => JSON.stringify({
 {
   const g = goal();
   const before = footprint(g);
-  const ui = { predictions: 0 };
   const q = policy.sysQuestionFor(g.system_model, 'v1', 'v7');
   const wrong = q.options.find(o => o !== q.key && o !== 'no cambia');
-  const event = policy.sysRecordPrediction(g, q, wrong, ui, D0);
+  const event = policy.sysRecordPrediction(g, q, wrong, D0);
   assert.equal(event.type, 'SYSTEM_PREDICTION');
   assert.equal(event.creates_evidence, false);
   assert.equal(event.correct, false);
@@ -164,6 +166,7 @@ const footprint = g => JSON.stringify({
   assert.equal(evidenceCount(g), 0);
   assert.equal(footprint(g), before);
   assert.equal(policy.sysAccuracy(g).total, 1);
+  assert.equal(policy.sysPredictionsToday(g, D0), 1);
   assert.equal(policy.sysAccuracy(g).correct, 0);
 }
 
@@ -171,28 +174,61 @@ const footprint = g => JSON.stringify({
 {
   const g = goal();
   const q = policy.sysQuestionFor(g.system_model, 'v1', 'v4');
-  const event = policy.sysRecordPrediction(g, q, 'sube', { predictions: 0 }, D0);
+  const event = policy.sysRecordPrediction(g, q, 'sube', D0);
   assert.equal(event.correct, true);
   assert.equal(policy.sysAccuracy(g).correct, 1);
   assert.equal(evidenceCount(g), 0);
 }
 
-// 9. Máximo 8 preguntas por sesión.
+// 9. Máximo 8 preguntas por día (cuenta desde los eventos, no desde la pantalla).
 {
   const g = goal();
-  const ui = { predictions: 0 };
-  const q = policy.sysQuestionFor(g.system_model, 'v1', 'v4');
-  for (let i = 0; i < 8; i++) policy.sysRecordPrediction(g, q, 'sube', ui, D0 + i);
-  assert.equal(ui.predictions, 8);
-  assert.throws(() => policy.sysRecordPrediction(g, q, 'sube', ui, D0 + 9), /8/);
+  const qs = policy.sysAllQuestions(g.system_model);
+  assert.ok(qs.length >= 9, 'el modelo de prueba ofrece al menos nueve preguntas distintas');
+  assert.equal(new Set(qs.map(q => q.id)).size, qs.length, 'cada pregunta tiene id distinto');
+  for (let i = 0; i < 8; i++) policy.sysRecordPrediction(g, qs[i], qs[i].key, D0 + i);
+  assert.equal(policy.sysPredictionsToday(g, D0), 8);
+  assert.equal(policy.sysCanAsk(g, D0), false);
+  assert.throws(() => policy.sysRecordPrediction(g, qs[8], qs[8].key, D0 + 9), /8/);
   assert.equal(g.events.filter(e => e.type === 'SYSTEM_PREDICTION').length, 8);
+  // Reentrar en la pantalla no reinicia el contador: sigue contando los eventos del día.
+  policy.sysModelCard(g);
+  assert.equal(policy.sysPredictionsToday(g, D0), 8);
+  // Al día siguiente vuelve a haber cupo.
+  assert.equal(policy.sysCanAsk(g, D0 + DAY), true);
+  policy.sysRecordPrediction(g, qs[8], qs[8].key, D0 + DAY);
+  assert.equal(policy.sysPredictionsToday(g, D0 + DAY), 1);
+}
+
+// 9b. Una pregunta ya respondida el mismo día no se responde ni cuenta dos veces; el día siguiente sí.
+{
+  const g = goal();
+  const q = policy.sysAllQuestions(g.system_model)[0];
+  policy.sysRecordPrediction(g, q, q.key, D0);
+  assert.equal(policy.sysAnsweredToday(g, q, D0), true);
+  assert.throws(() => policy.sysRecordPrediction(g, q, 'sube', D0 + 1000), /ya/i);
+  assert.equal(policy.sysPredictionsToday(g, D0), 1, 'no cuenta dos veces');
+  assert.equal(policy.sysAnsweredToday(g, q, D0 + DAY), false);
+  policy.sysRecordPrediction(g, q, q.key, D0 + DAY);
+  assert.equal(policy.sysPredictionsToday(g, D0 + DAY), 1);
+}
+
+// 9c. Relaciones inciertas no entran en cadenas ni en preguntas.
+{
+  const m = model();
+  m.relations = m.relations.map(r => (r.from === 'v1' && r.to === 'v4' ? { ...r, incierta: true } : r));
+  assert.equal(policy.sysQuestionFor(m, 'v1', 'v4'), null);
+  assert.equal(policy.sysQuestionFor(m, 'v1', 'v7'), null, 'la cadena pasa por la relación incierta');
+  assert.equal(policy.sysQuestionFor(m, 'v2', 'v7'), null);
+  assert.ok(policy.sysChains(m, 'v1').every(c => c.rels.every(r => r.incierta !== true)));
+  assert.equal(policy.sysQuestionFor(m, 'v4', 'v5').key, 'sube', 'lo que no pasa por la incierta sigue');
 }
 
 // 10. Opción fuera de la lista o pregunta de otro modelo: rechazo.
 {
   const g = goal();
   const q = policy.sysQuestionFor(g.system_model, 'v1', 'v4');
-  assert.throws(() => policy.sysRecordPrediction(g, q, 'quizás', { predictions: 0 }, D0), /opción/i);
+  assert.throws(() => policy.sysRecordPrediction(g, q, 'quizás', D0), /opción/i);
 }
 
 // 11. Diagnóstico: 4 variables, una del modo de falla y tres ajenas al modo.
@@ -228,9 +264,8 @@ const footprint = g => JSON.stringify({
 {
   const g = goal();
   const before = footprint(g);
-  const ui = { predictions: 0 };
   const q = policy.sysQuestionFor(g.system_model, 'v2', 'v7');
-  policy.sysRecordPrediction(g, q, q.key, ui, D0);
+  policy.sysRecordPrediction(g, q, q.key, D0);
   policy.sysFlagRelation(g, 'v2', 'v1', 'Aquí el aire no enfría', D0 + 1);
   assert.equal(evidenceCount(g), 0);
   assert.equal(JSON.stringify(g.coverage), JSON.stringify(JSON.parse(before).coverage));

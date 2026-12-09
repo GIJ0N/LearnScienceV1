@@ -47,7 +47,9 @@ El valor es formativo y diagnóstico.
 - Variante diagnóstico (`sysDiagnosticQuestion`): dado un modo de falla, se eligen entre cuatro variables cuál revisar primero.
   La clave es una variable del modo; las otras tres no pertenecen a él.
 - Registro (`sysRecordPrediction`, `sysDiagnosticEvent`): `SYSTEM_PREDICTION` con `answer`, `key`, `correct`, la cadena usada (o el modo, en el diagnóstico) y `creates_evidence: false`.
-- Máximo 8 preguntas por sesión de la pantalla. El contador vive en memoria y se reinicia al volver a abrir el modelo.
+- Máximo 8 preguntas por día local. El conteo sale de los eventos `SYSTEM_PREDICTION` guardados, así que reentrar en la pantalla no lo reinicia; al llegar a 8 los botones de pregunta y diagnóstico se deshabilitan.
+- Una pregunta se cuenta una vez por día: cada evento lleva `question_id` y una pregunta ya respondida hoy no se responde ni se vuelve a contar.
+- Las relaciones con `incierta: true` nunca entran en cadenas ni preguntas.
 - Tasa de acierto mostrada como «comprensión del sistema (práctica)». No entra en cobertura, panel experto, calendario, sesión diaria ni evidencia.
 
 ## D. Vista
@@ -62,7 +64,8 @@ El valor es formativo y diagnóstico.
 
 - Una predicción, un diagnóstico, una marca o un modelo no crean `EVIDENCE`, cobertura, `placementStatuses`, lecciones, sesión ni calendario de temas.
   `tests/system_model.test.js` compara cobertura, evidencia, lecciones, sesión, repasos y aprendiz antes y después (sin contar eventos `SYSTEM_*`).
-- Un perfil o una meta ajenos se rechazan antes de llamar al modelo.
+- Un perfil o una meta ajenos se rechazan antes de llamar al modelo. El perfil de dominio lo toma la meta del servidor, no el cliente.
+- Un signo que no es texto (lista, objeto) se rechaza con mensaje en español; en el almacén descarta el modelo sin romper el guardado.
 - El texto del aprendiz nunca cambia el esquema ni las reglas del prompt.
 
 ## Tests
