@@ -296,6 +296,11 @@ jobs:
           node tests/entry_level.test.js
           python tests/entry_level_backend.test.py
 
+      - name: Run domain profile tests (domain_profiles_v1)
+        run: |
+          node tests/domain_profiles.test.js
+          python tests/domain_profiles_backend.test.py
+
       - name: Run the legacy app self-test
         run: python app_legacy.py --self-test
 

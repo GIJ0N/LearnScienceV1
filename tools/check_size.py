@@ -31,6 +31,8 @@ LIMITS = {
     "learnscience/practica.py": 40960,
     "learnscience/ejemplos.py": 40960,
     "learnscience/autentico.py": 40960,
+    # domain_profiles_v1: módulo nuevo con las pautas por tipo de tema (mínimo 40 KB).
+    "learnscience/dominios.py": 40960,
     "app.js": 660510,
     "memory_store.py": 122763,
     # refactor_r3: cada parte de web/ (app.js es su concatenación). Tamaño de la parte al dividir + 15 %, mínimo 40 KB.
@@ -39,6 +41,7 @@ LIMITS = {
     "web/07-explorar-expresiones.js": 64737,
     "web/10-evidencia-pistas.js": 40960,
     "web/20-entrada-prerrequisitos.js": 40960,
+    "web/22-dominio-meta.js": 40960,
     "web/30-lecciones-pasos-ejemplos.js": 40960,
     "web/40-ensenanza-repaso.js": 40960,
     "web/50-practica-contraste.js": 40960,
