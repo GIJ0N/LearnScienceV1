@@ -60,6 +60,9 @@ LIMITS = {
     "web/90-cierre-hosting.js": 40960,
     # case_log_v1: parte nueva de la bitácora de casos (mínimo 40 KB).
     "web/95-bitacora.js": 40960,
+    # system_model_v1: módulo nuevo del modelo causal (mínimo 40 KB) y su parte de web/ (mínimo 40 KB).
+    "learnscience/modelo_sistema.py": 40960,
+    "web/96-modelo-sistema.js": 40960,
 }
 
 

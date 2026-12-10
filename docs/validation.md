@@ -659,3 +659,13 @@ Contrato: `docs/case_log_v1.md`. Base: informe «Aprendizaje eficiente por domin
 - Mutaciones verificadas (cada una hace fallar su prueba): que un caso cree `EVIDENCE` (cliente); quitar el delimitador del texto del aprendiz (servidor); permitir dos repasos el mismo día (cliente); aceptar una sola pregunta de debrief (servidor).
 - Mutación adicional: quitar el delimitador de las respuestas del cierre (servidor) hace fallar la prueba.
 - Sin verificar: modelo real (Gemini) y debrief con respuestas reales; el flujo de pantalla completo en navegador (solo la prueba de humo de navegación existente).
+
+## system_model_v1 (modelo causal del sistema y «¿qué pasa si…?», D2b)
+
+Contrato: `docs/system_model_v1.md`. Base: informe «Aprendizaje eficiente por dominio», D2b.
+
+- `node tests/system_model.test.js` (cliente, sin red: modelo sintético de un horno de curado): claves por producto de signos con cadenas de 1, 2 y 3 relaciones, con un signo intermedio negativo; «depende» con cadenas de signos opuestos; relaciones marcadas fuera de cadenas y preguntas; nota de la marca obligatoria y de máximo 200; una predicción no crea `EVIDENCE` ni cambia cobertura, lecciones, sesión, repasos o aprendiz; máximo 8 preguntas por sesión; diagnóstico con cuatro variables y una del modo de falla; vista por tipo; regenerar descarta marcas.
+- `python tests/system_model_backend.test.py` (Gemini simulado, SQLite temporal, sin red): validador de variables (6 a 14, ids únicos, al menos dos de resultado o calidad), relaciones (6 a 24, sin autorrelaciones, sin duplicados, signo válido, extremos existentes) y modos de falla (0 a 6, variables existentes); el texto del aprendiz va entre `<<<` y `>>>`; respuesta inválida del modelo se rechaza con mensaje y sin guardar; perfil o meta ajenos se rechazan sin llamar al modelo; `validate_store` descarta modelos malformados y marcas huérfanas, y fuerza `creates_evidence: false` en los eventos `SYSTEM_*`.
+- `tests/judge_model.test.py` registra `make_system_model` como sitio de generación.
+- Mutaciones verificadas (cada una hace fallar su prueba): ignorar el signo intermedio de una cadena (cliente); usar relaciones marcadas (cliente); que una predicción cree `EVIDENCE` (cliente); aceptar autorrelaciones (servidor); no forzar `creates_evidence: false` al guardar (servidor); destino que no es resultado o calidad (cliente); relaciones inciertas en cadenas (cliente); permitir duplicar una pregunta el mismo día (cliente); signo no textual que rompe el guardado (servidor); perfil tomado del cliente (servidor).
+- Sin verificar: modelo real (Gemini) y generación con respuestas reales; el diagrama de nodos y flechas en pantallas anchas (fuera de esta versión); el flujo completo en navegador.
