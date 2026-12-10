@@ -669,3 +669,13 @@ Contrato: `docs/system_model_v1.md`. Base: informe «Aprendizaje eficiente por d
 - `tests/judge_model.test.py` registra `make_system_model` como sitio de generación.
 - Mutaciones verificadas (cada una hace fallar su prueba): ignorar el signo intermedio de una cadena (cliente); usar relaciones marcadas (cliente); que una predicción cree `EVIDENCE` (cliente); aceptar autorrelaciones (servidor); no forzar `creates_evidence: false` al guardar (servidor); destino que no es resultado o calidad (cliente); relaciones inciertas en cadenas (cliente); permitir duplicar una pregunta el mismo día (cliente); signo no textual que rompe el guardado (servidor); perfil tomado del cliente (servidor).
 - Sin verificar: modelo real (Gemini) y generación con respuestas reales; el diagrama de nodos y flechas en pantallas anchas (fuera de esta versión); el flujo completo en navegador.
+
+## language_practice_v1 (idiomas)
+
+- `node tests/language_practice.test.js` y `python tests/language_practice_backend.test.py` (CI: «Run language practice tests»).
+- Cubre: calificación determinista y «casi» por acento, alternativas, Leitner, dominio (2 días, ≥7 días), límite de 3000 palabras,
+  dictado palabra por palabra, actividad oculta sin voz, paso 1 de retroalimentación sin forma correcta, paso 2 solo para lo no
+  resuelto, validadores de lote y de errores (fragmento no literal descartado), perfil ajeno rechazado antes del modelo, y que
+  ningún evento LANG_* cambie cobertura ni evidencia.
+- Mutaciones (cada una debe hacer fallar una prueba): aceptar «casi» como acierto; revelar la forma correcta en el paso 1; aceptar
+  un fragmento que no es literal.
