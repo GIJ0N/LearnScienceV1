@@ -70,6 +70,10 @@ LIMITS = {
     # motor_practice_v1: módulo nuevo del plan y registro de práctica manual, y su parte de web/ (mínimo 40 KB cada una).
     "learnscience/motor.py": 40960,
     "web/97-motor.js": 40960,
+    # code_practice_v1: módulos nuevos (mínimo 40 KB cada uno) y su parte de web/.
+    "learnscience/sandbox.py": 40960,
+    "learnscience/codigo.py": 40960,
+    "web/97-codigo.js": 40960,
 }
 
 

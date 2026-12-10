@@ -325,6 +325,13 @@ jobs:
         run: |
           node tests/motor_practice.test.js
           python tests/motor_practice_backend.test.py
+      - name: Run code practice tests (code_practice_v1)
+        run: |
+          node tests/code_practice.test.js
+          node tests/code_delayed.test.js
+          python tests/code_practice_sandbox.test.py
+          python tests/code_practice_backend.test.py
+          python tests/code_practice_mutations.test.py
 
       - name: Run the legacy app self-test
         run: python app_legacy.py --self-test

@@ -108,7 +108,7 @@ const FUTURE_MARGIN_MS=5*60000; // C6: un instante más de unos minutos adelanta
 function eventTime(e){let t=Number(e&&(e.timestamp??e.at));return Number.isFinite(t)&&t>0&&t<=now()+FUTURE_MARGIN_MS?t:null}
 // Solo la producción escrita calificada localmente confirma lo diferido: ni la clave de colocación ni el modelo.
 // R2 (D2): solo una producción escrita numeric, u ordering de al menos 4 pasos, confirma lo diferido. Sin esos campos (legado) no confirma.
-function writtenDeterministic(e){return e.evaluator_trust==='deterministic'&&/^local-production/.test(String(e.evaluator_version||''))&&(e.production_kind==='numeric'||(e.production_kind==='ordering'&&Number(e.ordering_steps)>=4))}
+function writtenDeterministic(e){return e.evaluator_trust==='deterministic'&&((/^local-production/.test(String(e.evaluator_version||''))&&(e.production_kind==='numeric'||(e.production_kind==='ordering'&&Number(e.ordering_steps)>=4)))||(e.production_kind==='code_tests'&&e.evaluator_version==='code-tests-v1'&&Number(e.code_cases)>=4))}
 // Referencia de un acierto: la última exposición de enseñanza anterior a él; si no hay ninguna, la evidencia más antigua del tema (sin TRUST).
 function delayedReference(c,events,at){
  let ref=null;

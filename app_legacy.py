@@ -7,7 +7,7 @@ import sys
 import types
 from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:sys.path.insert(0,str(Path(__file__).resolve().parent))
-from learnscience import autentico, bitacora, casos, comun, core, criterio, diagnostico, ejemplos, fuentes, idiomas, lecciones, mapa, modelo_sistema, motor, perfiles, practica, proveedor, reparacion, retos, servidor
+from learnscience import autentico, bitacora, casos, codigo, comun, core, criterio, diagnostico, ejemplos, fuentes, idiomas, lecciones, mapa, modelo_sistema, motor, perfiles, practica, proveedor, reparacion, retos, servidor
 from http.server import ThreadingHTTPServer
 from memory_store import LocalDatabaseServerLock
 from memory_store import database_path
@@ -18,7 +18,7 @@ import json
 import os
 import urllib.error
 import urllib.request
-_FX_MODS = (autentico, bitacora, casos, comun, core, criterio, diagnostico, ejemplos, fuentes, idiomas, lecciones, mapa, modelo_sistema, motor, perfiles, practica, proveedor, reparacion, retos, servidor,)
+_FX_MODS = (autentico, bitacora, casos, codigo, comun, core, criterio, diagnostico, ejemplos, fuentes, idiomas, lecciones, mapa, modelo_sistema, motor, perfiles, practica, proveedor, reparacion, retos, servidor,)
 _FX_OWN = {}
 
 
