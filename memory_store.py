@@ -508,6 +508,12 @@ def _sanitize_language_practice(goal):
     idiomas.sanitize_goal(goal)
 
 
+def _sanitize_motor(goal, allowed_nodes):
+    """motor_practice_v1: planes, registro y recordatorio de práctica manual; lo malformado se descarta y nunca crea evidencia."""
+    from learnscience import motor
+    motor.sanitize_goal(goal, allowed_nodes)
+
+
 def _sanitize_system_model(goal):
     """system_model_v1: lo malformado se descarta sin rechazar la meta. Import perezoso: learnscience importa este módulo."""
     from learnscience import modelo_sistema
@@ -574,6 +580,7 @@ def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
         _sanitize_case_log(goal, allowed_nodes)  # case_log_v1: bitácora de casos; nunca crea evidencia
         _sanitize_language_practice(goal)  # language_practice_v1: vocabulario y ajustes de idioma; LANG_* nunca crea evidencia
         _sanitize_system_model(goal)  # system_model_v1: modelo causal y predicciones; nunca crea evidencia
+        _sanitize_motor(goal, allowed_nodes)  # motor_practice_v1: planes y registro autodeclarado; nunca crea evidencia
         session = goal.get("session")
         if not isinstance(session, dict):
             session = {"mode": "DIAGNOSTIC", "node": None, "stack": [], "stage": "teach", "tries": 0}
