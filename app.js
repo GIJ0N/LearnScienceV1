@@ -2254,7 +2254,7 @@ function dailyRun(goal){
 }
 function dailyPanel(box,goal,opts={}){
  const d=dailyToday(goal);if(!d)return false;
- box.append(E('small',streakText(streak(store,now(),dailyTarget()))));
+ box.append(E('small',streakText(streak(store,now(),dailyTarget()))));const motorDue=motorReminderDue(goal,now());if(motorDue&&motorReminderShown(goal,now()))box.append(E('small','Sugerencia: una habilidad manual retenida lleva 30 días sin práctica; una prueba en frío la confirma (autodeclarado).'));
  if(d.low_quota)box.append(E('p','Hoy queda poca cuota: solo repasos guardados y lectura.'));
  d.plan.forEach((b,i)=>{const mark=b.status==='done'?'✓':b.status==='skipped'?'↷':i===d.index?'→':'○';box.append(E('p',`${mark} ${DAILY_LABELS[b.kind]||b.kind}${b.variant?' ('+humanLabel(b.variant)+')':''}`))});
  const b=dailyCurrent(goal);
@@ -2268,7 +2268,7 @@ function dailyHero(actions,goal,activeRepair,blocked,primary=true){
  const head=rest.slice(0,1),tail=rest.slice(1),more=E('details');if(!primary)for(const x of tail)if(x.type==='button'&&!x.className)x.className='quiet';more.className='more-practice';if(tail.length)more.append(E('summary','Más práctica'),...tail);
  actions.replaceChildren(btn,...head);return tail.length?more:null
 }
-function dashboard(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];app.replaceChildren();nav();entryCards(goal);app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(caseLogCard(goal));app.append(sysModelCard(goal));let b=block(goal.goal,'goal-hero'),rq=reviewQueue(goal,Date.now()),due=rq.ordered.map(id=>goal.reviews.find(r=>r.id===id)),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),copy=E('div'),stats=E('div'),actions=E('div');copy.className='hero-copy';stats.className='goal-stats';actions.className='action-row';copy.append(E('p',blockedByOther?`La reparación pendiente de «${blocker.goal}» se conserva. Puedes explorar este mapa, pero debes volver a ella antes de iniciar otra práctica.`:activeRepair?'Hay una reparación activa. La siguiente acción continúa ese contexto antes de abrir otra práctica.':'Tu mapa combina estructura del objetivo y evidencia individual sin inferir dominio por cercanía.'));{let notice=policyNoticeView(goal);if(notice)copy.append(notice)}for(let [value,label] of [[due.length,'repasos pendientes'],[masteredCount(goal),'habilidades con evidencia inicial suficiente'],[goal.nodes.length,'habilidades en el mapa']]){let stat=E('div');stat.className='stat';stat.append(E('strong',String(value)),E('span',label));stats.append(stat)}let continueButton=blockedByOther?B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id)):B(activeRepair?'Continuar reparación':'Seguir aprendiendo',()=>{page='session';activeRepair?render():chooseNext(goal)});actions.append(continueButton);{let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(activeRepair&&!blockedByOther&&ep&&!ep.closed_at)actions.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}if(!activeRepair&&!blockedByOther){actions.append(B('Tengo siete minutos',()=>startBrief(goal)));if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)actions.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));if(goal.criterion_draft?.activity)actions.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')){actions.append(B('Continuar la práctica en curso',()=>{page='session';render()}));let wait=E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).');actions.append(wait)}if(compositionAvailable(goal))actions.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));if(mixedAvailable(goal))actions.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));if(errorHuntAvailable(goal))actions.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));if(betoAvailable(goal))actions.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));if(challengeAvailable(goal))actions.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));if(caseAvailable(goal))actions.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));if(productionAvailable(goal))actions.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));if(goal.challenge&&goal.challenge.status==='active')actions.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));actions.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()}))}else{let message=E('p',blockedByOther?'La exploración no cambió la reparación pendiente ni el borrador de esta meta.':'Para proteger el contexto activo, las nuevas prácticas y repasos están disponibles después de pausar o cerrar la reparación.');message.className='feedback-note';copy.append(message)}const plan=studyPlan(goal,now()),pathPrimary=Boolean(!blockedByOther&&!activeRepair&&plan.next&&plan.groups.some(x=>x.topics.some(t=>t.node_id===plan.next.node_id)));if(pathPrimary&&continueButton.className!=='quiet')continueButton.className='quiet';const more=dailyHero(actions,goal,activeRepair,blockedByOther,!pathPrimary);copy.append(actions);b.append(copy);if(dailySync(goal))save();if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);dailyGoalPanel(block('Tu constancia'));if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);{const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,!pathPrimary);pathView(box,plan,goal,!blockedByOther,pathPrimary);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}if(more){const holder=E('section');holder.className='box';holder.append(more);app.append(holder)}{const holder=E('section');holder.className='box';holder.append(stats);app.append(holder)}if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);let list=block('Cobertura del objetivo');for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}app.append(B('Guardar respaldo',()=>task('Preparando respaldo…',backup),true))}
+function dashboard(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];app.replaceChildren();nav();entryCards(goal);app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(caseLogCard(goal));app.append(sysModelCard(goal));app.append(motorCard(goal));let b=block(goal.goal,'goal-hero'),rq=reviewQueue(goal,Date.now()),due=rq.ordered.map(id=>goal.reviews.find(r=>r.id===id)),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),copy=E('div'),stats=E('div'),actions=E('div');copy.className='hero-copy';stats.className='goal-stats';actions.className='action-row';copy.append(E('p',blockedByOther?`La reparación pendiente de «${blocker.goal}» se conserva. Puedes explorar este mapa, pero debes volver a ella antes de iniciar otra práctica.`:activeRepair?'Hay una reparación activa. La siguiente acción continúa ese contexto antes de abrir otra práctica.':'Tu mapa combina estructura del objetivo y evidencia individual sin inferir dominio por cercanía.'));{let notice=policyNoticeView(goal);if(notice)copy.append(notice)}for(let [value,label] of [[due.length,'repasos pendientes'],[masteredCount(goal),'habilidades con evidencia inicial suficiente'],[goal.nodes.length,'habilidades en el mapa']]){let stat=E('div');stat.className='stat';stat.append(E('strong',String(value)),E('span',label));stats.append(stat)}let continueButton=blockedByOther?B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id)):B(activeRepair?'Continuar reparación':'Seguir aprendiendo',()=>{page='session';activeRepair?render():chooseNext(goal)});actions.append(continueButton);{let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(activeRepair&&!blockedByOther&&ep&&!ep.closed_at)actions.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}if(!activeRepair&&!blockedByOther){actions.append(B('Tengo siete minutos',()=>startBrief(goal)));if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)actions.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));if(goal.criterion_draft?.activity)actions.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')){actions.append(B('Continuar la práctica en curso',()=>{page='session';render()}));let wait=E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).');actions.append(wait)}if(compositionAvailable(goal))actions.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));if(mixedAvailable(goal))actions.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));if(errorHuntAvailable(goal))actions.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));if(betoAvailable(goal))actions.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));if(challengeAvailable(goal))actions.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));if(caseAvailable(goal))actions.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));if(productionAvailable(goal))actions.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));if(goal.challenge&&goal.challenge.status==='active')actions.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));actions.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()}))}else{let message=E('p',blockedByOther?'La exploración no cambió la reparación pendiente ni el borrador de esta meta.':'Para proteger el contexto activo, las nuevas prácticas y repasos están disponibles después de pausar o cerrar la reparación.');message.className='feedback-note';copy.append(message)}const plan=studyPlan(goal,now()),pathPrimary=Boolean(!blockedByOther&&!activeRepair&&plan.next&&plan.groups.some(x=>x.topics.some(t=>t.node_id===plan.next.node_id)));if(pathPrimary&&continueButton.className!=='quiet')continueButton.className='quiet';const more=dailyHero(actions,goal,activeRepair,blockedByOther,!pathPrimary);copy.append(actions);b.append(copy);if(dailySync(goal))save();if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);dailyGoalPanel(block('Tu constancia'));if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);{const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,!pathPrimary);pathView(box,plan,goal,!blockedByOther,pathPrimary);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}if(more){const holder=E('section');holder.className='box';holder.append(more);app.append(holder)}{const holder=E('section');holder.className='box';holder.append(stats);app.append(holder)}if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);let list=block('Cobertura del objetivo');for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}app.append(B('Guardar respaldo',()=>task('Preparando respaldo…',backup),true))}
 async function session(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);let s=goal.session;if(goal.placement?.summary_pending&&!topContext(goal)){placementSummaryView(goal);return}if(goal.placement&&PLACEMENT_ACTIVE_STATES.has(goal.placement.status)&&!topContext(goal)){await placementSession(goal);return}if(goal.challenge&&goal.challenge.status&&!topContext(goal)){await challengeSession(goal);return}if(goal.beto&&goal.beto.status&&!topContext(goal)){await betoSession(goal);return}if(goal.production&&goal.production.status&&!topContext(goal)){await productionSession(goal);return}if(goal.mixed&&goal.mixed.status&&!topContext(goal)){await mixedSession(goal);return}if(s.mode==='DIAGNOSTIC'&&(!s.tutor_decision||s.tutor_decision.node_id!==s.node)){chooseNext(goal,{reselect:true});return}app.replaceChildren();nav();topicHintCard(goal);let b=block(goal.goal,'activity-panel'),action=nextLearningAction(goal),kicker=E('p',topContext(goal)?'Reparación activa':'Actividad principal');kicker.className='activity-kicker';b.prepend?.(kicker);if((milestoneActive(goal)||closureActive(goal))&&!topContext(goal)){topicClosureScreen(b,goal);return}let why=E('details'),attachWhy=()=>{if(why.children.length>1&&!why.attached){why.attached=true;b.append(why)}};why.className='why';why.append(E('summary','Por qué esta actividad'));if(s.brief_mode)b.append(E('p','Sesión breve: '+(s.brief_reason||'continuar el punto pendiente de mayor prioridad.')),B('Pausar y volver a la ruta',()=>pauseBrief(goal),true));
 if(pendingRepairDiagnosisPanel(b,goal))return;
 tutorExplanation(why,goal);if(s.node&&!topContext(goal)&&s.mode!=='CONFIRMATION')b.append(B('Continuar con pendientes',()=>continuePending(goal),true));
@@ -2580,7 +2580,7 @@ function topicClosurePage(){
 }
 // topic_closure_v1 END
 const RESTORABLE_PAGES=new Set(['session','dashboard','plan','expert','learning','criteria','report','sources','case','mentor']);
-function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
+function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(page==='motor')motorPracticeView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
 function setClockForTests(fn){clock=typeof fn==='function'?fn:()=>Date.now();return clock}
 function setStoreForTests(value){store=value;page='session';return store}
 function setProfileForTests(value,currentRevision=1){activeProfile=value;revision=currentRevision;return activeProfile}
@@ -3164,3 +3164,356 @@ function sysModelView(){
 }
 
 if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{SYSTEM_MODEL_VERSION,SYS_MAX_PREDICTIONS,SYS_CHAIN_MAX,SYS_OPTIONS,SYS_TYPE_ORDER,sysModel,sysChains,sysQuestionFor,sysQuestion,sysDiagnosticQuestion,sysDiagnosticEvent,sysColumns,sysAccuracy,sysFlagRelation,sysSetModel,sysRecordPrediction,sysActiveRelations,sysModelCard,sysModelView,sysAllQuestions,sysPredictionsToday,sysCanAsk,sysAnsweredToday});}
+// motor_practice_v1 (cliente): práctica de habilidades manuales. Todo es autodeclarado: la app no puede ver la ejecución.
+// Nada de esto crea EVIDENCE, cobertura, ancla, placementStatuses, lecciones ni calendario de temas.
+// Las funciones puras no guardan ni pintan: la pantalla llama a save() y render() después.
+const MOTOR_VERSION='motor_practice_v1',MOTOR_LOG_MAX=1000,MOTOR_NOTE_MAX=400,MOTOR_SAFETY_MIN=20,MOTOR_SAFETY_MAX=400;
+const MOTOR_CHECK_MIN=3,MOTOR_CHECK_MAX=6,MOTOR_PLAN_MAX=4,MOTOR_SUMMARY_EVERY=3,MOTOR_COLD_DAYS=2,MOTOR_RETAIN_DAYS=30,MOTOR_PHOTO_MAX_BYTES=1000000;
+const MOTOR_METRICS=Object.freeze(['bpm','repeticiones','tiempo','precision','mm','si_no']);
+const MOTOR_METRIC_LABEL=Object.freeze({bpm:'ritmo (bpm)',repeticiones:'repeticiones limpias',tiempo:'tiempo (s)',precision:'precisión (%)',mm:'error (mm)',si_no:'sí o no'});
+// Dirección: en bpm, repeticiones y precisión se mejora al subir; en tiempo y mm, al bajar; en si_no la meta es «si».
+const MOTOR_METRIC_DIRECTION=Object.freeze({bpm:'max',repeticiones:'max',precision:'max',tiempo:'min',mm:'min',si_no:'si'});
+const MOTOR_SELF_VALUES=Object.freeze(['si','a_veces','no']);
+const MOTOR_SELF_LABEL=Object.freeze({si:'Sí',a_veces:'A veces',no:'No'});
+const MOTOR_MODES=Object.freeze(['bloque','variable']);
+const MOTOR_PHOTO_TYPES=Object.freeze(['image/jpeg','image/png','image/webp']);
+// Palabras clave de riesgo sobre texto normalizado (minúsculas, sin acentos). Idéntica a MOTOR_DANGER_RE de learnscience/motor.py.
+const MOTOR_DANGER_RE=/sierr|soldad|electri|quim|acido|altura|andamio|esmeril|taladr|rectificad|cortador|horno|pistola de calor|inflamab|\bgas\b/;
+const MOTOR_NOTICE='La app no puede comprobar la ejecución física. Lo que registras aquí es autodeclarado y no cuenta como dominio verificado.';
+let motorUI={nodeId:null,exId:null,form:null,assess:[],draft:{},photo:null,comment:null,error:'',acked:null};
+
+function motorFold(text){return String(text??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
+function motorDangerous(...texts){return MOTOR_DANGER_RE.test(texts.map(motorFold).join(' '))}
+function motorDaysBetween(a,b){const p=d=>{let [y,m,x]=d.split('-').map(Number);return Date.UTC(y,m-1,x)};return Math.round((p(b)-p(a))/86400000)}
+function motorTarget(metric,value){
+  if(metric==='si_no'){if(value!=='si')throw Error('La meta de sí o no debe ser «si».');return 'si'}
+  if(typeof value==='boolean')throw Error('La meta numérica debe ser positiva.');
+  const n=typeof value==='string'?Number(value.trim().replace(',','.')):typeof value==='number'?value:NaN;
+  if(!Number.isFinite(n)||n<=0)throw Error('La meta numérica debe ser positiva.');
+  return n;
+}
+function motorChecklist(raw){
+  if(!Array.isArray(raw)||raw.length<MOTOR_CHECK_MIN||raw.length>MOTOR_CHECK_MAX)throw Error('La lista de verificación debe tener de 3 a 6 puntos.');
+  const items=raw.map(x=>typeof x==='string'?x.trim():'');
+  if(items.some(x=>x.length<8||x.length>140))throw Error('Cada punto de la lista debe medir de 8 a 140 caracteres.');
+  if(new Set(items.map(motorFold)).size!==items.length)throw Error('Los puntos de la lista no pueden repetirse.');
+  return items;
+}
+function motorSigns(raw){
+  if(raw==null||(Array.isArray(raw)&&raw.length===0))return [];
+  if(!Array.isArray(raw)||raw.length>4||raw.some(x=>typeof x!=='string'||x.trim().length<3||x.trim().length>120))throw Error('Las señales de error deben ser de 0 a 4 textos de máximo 120 caracteres.');
+  return raw.map(x=>x.trim());
+}
+// Validador de un ejercicio editado por el aprendiz. Las mismas reglas que el servidor; el tema sirve para detectar riesgo.
+function motorExerciseClean(input,{topic=''}={}){
+  const name=String(input?.name??'').trim();
+  if(name.length<3||name.length>80)throw Error('El nombre del ejercicio debe tener de 3 a 80 caracteres.');
+  const metric=input?.goal?.metric;
+  if(!MOTOR_METRICS.includes(metric))throw Error('La métrica debe ser una de: '+MOTOR_METRICS.join(', ')+'.');
+  const target=motorTarget(metric,input.goal.target);
+  const checklist=motorChecklist(input.checklist),signs=motorSigns(input.error_signs);
+  const safety=input.safety==null?'':String(input.safety).trim();
+  if(safety.length>MOTOR_SAFETY_MAX)throw Error('La nota de seguridad es demasiado larga (máximo 400 caracteres).');
+  const dangerous=motorDangerous(topic,name,...checklist);
+  if(dangerous&&safety.length<MOTOR_SAFETY_MIN)throw Error('Este tema tiene riesgo: la nota de seguridad es obligatoria (mínimo 20 caracteres).');
+  return {id:String(input.id||newId('mx')).slice(0,40),name,goal:{metric,target},checklist,error_signs:signs,safety,dangerous};
+}
+// Cumple la meta según la dirección de la métrica. Un valor ausente nunca cumple.
+function motorMet(exercise,value){
+  const metric=exercise.goal.metric;
+  if(metric==='si_no')return value==='si';
+  if(value==null||!Number.isFinite(Number(value)))return false;
+  return MOTOR_METRIC_DIRECTION[metric]==='max'?Number(value)>=exercise.goal.target:Number(value)<=exercise.goal.target;
+}
+function motorScore(exercise,value){
+  if(exercise.goal.metric==='si_no')return value==='si'?1:0;
+  return Number(value);
+}
+function motorPlanSet(goal,nodeId,exercises,at=now(),topic=''){
+  if(!Array.isArray(exercises)||exercises.length<1||exercises.length>MOTOR_PLAN_MAX)throw Error('El plan debe tener de 1 a 4 ejercicios.');
+  const node=(goal.nodes||[]).find(n=>n.id===nodeId);
+  const clean=exercises.map(x=>motorExerciseClean(x,{topic:topic||node?.name||''}));
+  goal.motor_plans=(Array.isArray(goal.motor_plans)?goal.motor_plans:[]).filter(p=>p.node_id!==nodeId);
+  goal.motor_plans.push({node_id:nodeId,exercises:clean,created_at:at});
+  goal.events=Array.isArray(goal.events)?goal.events:[];
+  goal.events.push({type:'MOTOR_PLAN_SAVED',version:MOTOR_VERSION,node_id:nodeId,exercise_ids:clean.map(x=>x.id),creates_evidence:false,at});
+  return clean;
+}
+function motorPlanFor(goal,nodeId){return (goal.motor_plans||[]).find(p=>p.node_id===nodeId)?.exercises||[]}
+function motorFind(goal,exId){
+  for(const p of goal.motor_plans||[]){const ex=(p.exercises||[]).find(x=>x.id===exId);if(ex)return {exercise:ex,node_id:p.node_id}}
+  throw Error('Ese ejercicio ya no existe en esta meta.');
+}
+function motorTrimLog(goal){if(Array.isArray(goal.motor_log)&&goal.motor_log.length>MOTOR_LOG_MAX)goal.motor_log=goal.motor_log.slice(-MOTOR_LOG_MAX)}
+function motorAppend(goal,entry){goal.motor_log=[...(Array.isArray(goal.motor_log)?goal.motor_log:[]),entry];motorTrimLog(goal);return entry}
+function motorEvent(goal,fields,at){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({version:MOTOR_VERSION,...fields,creates_evidence:false,at})}
+function motorLogFor(goal,exId){return (Array.isArray(goal.motor_log)?goal.motor_log:[]).filter(e=>e&&e.exercise_id===exId).sort((a,b)=>a.at-b.at)}
+function motorSessions(goal,exId){return motorLogFor(goal,exId).filter(e=>!e.cold)}
+function motorLastEntry(goal,exId){const all=motorLogFor(goal,exId);return all.length?all[all.length-1]:null}
+function motorMetricValue(exercise,raw){
+  if(exercise.goal.metric==='si_no'){if(raw!=='si'&&raw!=='no')throw Error('Marca si lo lograste (sí) o no (no).');return raw}
+  const n=typeof raw==='string'?Number(raw.trim().replace(',','.')):raw;
+  if(typeof raw==='boolean'||raw===''||raw==null||!Number.isFinite(n)||n<0)throw Error('Escribe el valor de la métrica como número.');
+  return n;
+}
+function motorMinutes(raw){const n=Number(raw);if(!Number.isInteger(n)||n<1||n>600)throw Error('Los minutos deben ser un número entero de 1 a 600.');return n}
+function motorAssessment(exercise,raw){
+  if(!Array.isArray(raw)||raw.length!==exercise.checklist.length)throw Error('Marca cada punto de la lista antes de ver el resumen.');
+  if(raw.some(v=>!MOTOR_SELF_VALUES.includes(v)))throw Error('Cada punto se marca como sí, a veces o no.');
+  return [...raw];
+}
+// Sesión de bloque o variable. La autoevaluación es obligatoria y se guarda antes de cualquier resumen.
+function motorRecordSession(goal,exId,input,at=now()){
+  const {exercise,node_id}=motorFind(goal,exId);
+  const minutes=motorMinutes(input?.minutes);
+  if(!MOTOR_MODES.includes(input?.mode))throw Error('El modo debe ser bloque o variable.');
+  const value=motorMetricValue(exercise,input?.metric_value);
+  const self=motorAssessment(exercise,input?.self_assessment);
+  const entry={id:newId('mot'),exercise_id:exId,node_id,date:dailyDate(at),at,mode:input.mode,cold:false,minutes,metric_value:value,self_assessment:self,notes:String(input.notes||'').trim().slice(0,MOTOR_NOTE_MAX)};
+  motorAppend(goal,entry);
+  motorEvent(goal,{type:'MOTOR_SESSION',exercise_id:exId,node_id,mode:input.mode},at);
+  return entry;
+}
+// Prueba en frío: al menos dos días naturales desde la última entrada del ejercicio; una sola ejecución.
+function motorColdAvailable(goal,exId,at=now()){
+  const last=motorLastEntry(goal,exId);
+  return Boolean(last)&&motorDaysBetween(dailyDate(last.at),dailyDate(at))>=MOTOR_COLD_DAYS;
+}
+function motorRecordCold(goal,exId,input,at=now()){
+  const {exercise,node_id}=motorFind(goal,exId);
+  if(!motorColdAvailable(goal,exId,at))throw Error('Aún no pasan dos días desde la última sesión de este ejercicio.');
+  const value=motorMetricValue(exercise,input?.metric_value);
+  const entry={id:newId('mot'),exercise_id:exId,node_id,date:dailyDate(at),at,mode:'frio',cold:true,minutes:null,metric_value:value,self_assessment:[],notes:''};
+  motorAppend(goal,entry);
+  motorEvent(goal,{type:'MOTOR_COLD_TEST',exercise_id:exId,node_id},at);
+  return entry;
+}
+function motorRetention(goal,exId){
+  const colds=motorLogFor(goal,exId).filter(e=>e.cold);
+  if(!colds.length)return null;
+  const {exercise}=motorFind(goal,exId);
+  return motorMet(exercise,colds[colds.length-1].metric_value)?'retenido':'no_retenido';
+}
+// Sugerencia de progresión sin modelo: se basa solo en la métrica y en el modo de las últimas sesiones.
+function motorSuggest(goal,exId){
+  const sessions=motorSessions(goal,exId);
+  if(!sessions.length)return null;
+  const {exercise}=motorFind(goal,exId);
+  const last=sessions[sessions.length-1].mode;
+  const met=e=>motorMet(exercise,e.metric_value);
+  if(last==='bloque'){
+    const tail=sessions.slice(-3);
+    return tail.length===3&&tail.every(e=>e.mode==='bloque'&&met(e))?{action:'variable'}:null;
+  }
+  const tail3=sessions.slice(-3),tail2=sessions.slice(-2);
+  if(tail3.length===3&&tail3.every(e=>e.mode==='variable'&&met(e)))return {action:'subir_meta'};
+  if(tail2.length===2&&tail2.every(e=>e.mode==='variable'&&!met(e)))return {action:'bloque'};
+  return null;
+}
+// Resumen cada 3 sesiones de un ejercicio. Solo aparece después de guardar la sesión (la autoevaluación ya está).
+function motorSummary(goal,exId){
+  const sessions=motorSessions(goal,exId),n=sessions.length;
+  if(!n||n%MOTOR_SUMMARY_EVERY!==0)return null;
+  const {exercise}=motorFind(goal,exId);
+  const scores=sessions.map(e=>motorScore(exercise,e.metric_value));
+  const avg=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
+  const last3=scores.slice(-3),prev3=scores.slice(-6,-3);
+  let trend='sin_base';
+  if(prev3.length===3){
+    const diff=avg(last3)-avg(prev3);
+    trend=Math.abs(diff)<1e-9?'estable':(MOTOR_METRIC_DIRECTION[exercise.goal.metric]==='min'?diff<0:diff>0)?'mejora':'empeora';
+  }
+  const tail=sessions.slice(-3);
+  const unmet=exercise.checklist.map((_,i)=>i).filter(i=>tail.filter(e=>e.self_assessment[i]==='no').length>=2);
+  return {count:n,trend,unmet,suggestion:motorSuggest(goal,exId)};
+}
+// Recordatorio: un ejercicio retenido con 30 días o más sin práctica. Como máximo uno por día local.
+function motorReminderDue(goal,at=now()){
+  const today=dailyDate(at);
+  if(goal.motor_reminded===today)return null;
+  for(const p of goal.motor_plans||[])for(const ex of p.exercises||[]){
+    if(motorRetention(goal,ex.id)!=='retenido')continue;
+    const last=motorLastEntry(goal,ex.id);
+    if(last&&motorDaysBetween(dailyDate(last.at),today)>=MOTOR_RETAIN_DAYS)return ex.id;
+  }
+  return null;
+}
+function motorReminderShown(goal,at=now()){
+  const exId=motorReminderDue(goal,at);
+  if(!exId)return false;
+  goal.motor_reminded=dailyDate(at);
+  motorEvent(goal,{type:'MOTOR_REMINDER',exercise_id:exId},at);
+  return true;
+}
+// La nota de seguridad se confirma antes de empezar cuando el ejercicio es de riesgo.
+function motorStartAllowed(exercise,acknowledged){
+  if(exercise.dangerous&&(!acknowledged||!exercise.safety))return false;
+  return true;
+}
+// Solo la huella sha256 de la foto llega al almacén. Los bytes nunca se guardan.
+function motorPhotoRecorded(goal,exId,shaList,at=now()){
+  const {node_id}=motorFind(goal,exId);
+  if(!Array.isArray(shaList)||shaList.length<1||shaList.length>2)throw Error('Adjunta una foto para registrar su huella.');
+  if(shaList.some(h=>typeof h!=='string'||!/^[a-f0-9]{64}$/.test(h)))throw Error('La huella de la foto no es válida.');
+  const event={type:'MOTOR_PHOTO',version:MOTOR_VERSION,exercise_id:exId,node_id,photo_sha256:[...shaList],creates_evidence:false,at};
+  goal.events=Array.isArray(goal.events)?goal.events:[];
+  goal.events.push(event);
+  return event;
+}
+function motorPhotoAllowed(mime,size){return MOTOR_PHOTO_TYPES.includes(mime)&&size>0&&size<=MOTOR_PHOTO_MAX_BYTES}
+
+// Pantalla: un tema, sus ejercicios, la sesión, la prueba en frío y el comentario de foto.
+// El borrador de un formulario vive en motorUI: así sobrevive a los re-renders de los botones de la lista.
+function motorGoto(nodeId=null,exId=null,form=null){motorUI={nodeId,exId,form,assess:[],draft:{},photo:null,comment:null,error:'',acked:null};page='motor';render()}
+function motorStatusText(goal,exId){
+  const r=motorRetention(goal,exId);
+  if(r==='retenido')return 'Retenido (autodeclarado)';
+  if(r==='no_retenido')return 'No retenido (autodeclarado)';
+  return 'Sin prueba en frío';
+}
+function motorChart(exercise,sessions){
+  if(typeof document?.createElementNS!=='function'||sessions.length<2)return null;
+  const NS='http://www.w3.org/2000/svg',W=320,H=120,pad=12,svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('width',String(W));svg.setAttribute('height',String(H));
+  const vals=sessions.map(e=>motorScore(exercise,e.metric_value));
+  const lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1;
+  const pts=vals.map((v,i)=>[pad+i*((W-2*pad)/(vals.length-1)),H-pad-((v-lo)/span)*(H-2*pad)]);
+  const line=document.createElementNS(NS,'polyline');
+  line.setAttribute('points',pts.map(p=>p.map(x=>x.toFixed(1)).join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#7fb3ff');
+  svg.append(line);
+  return svg;
+}
+function motorExerciseCard(goal,ex){
+  const box=E('section');box.className='box';
+  box.append(E('h2',ex.name));
+  box.append(E('p',`Meta: ${MOTOR_METRIC_LABEL[ex.goal.metric]} ${ex.goal.metric==='si_no'?'sí':ex.goal.target}`));
+  if(ex.safety){const s=E('p',`Seguridad: ${ex.safety}`);s.className='notice';box.append(s)}
+  box.append(E('small','Lista de verificación:'));
+  for(const item of ex.checklist)box.append(E('p',`• ${item}`));
+  if(ex.error_signs.length)box.append(E('small','Señales de error: '+ex.error_signs.join('; ')));
+  box.append(E('p',motorStatusText(goal,ex.id)));
+  const sessions=motorSessions(goal,ex.id);
+  box.append(E('small',`Sesiones registradas: ${sessions.length}`));
+  const chart=motorChart(ex,sessions);if(chart)box.append(chart);
+  const sum=motorSummary(goal,ex.id);
+  if(sum){
+    const trendText={mejora:'mejora',empeora:'empeora',estable:'estable',sin_base:'sin base de comparación'}[sum.trend];
+    box.append(E('p',`Resumen: tendencia ${trendText}.`));
+    if(sum.unmet.length)box.append(E('small','Puntos que suelen fallar: '+sum.unmet.map(i=>ex.checklist[i]).join('; ')));
+    if(sum.suggestion)box.append(E('small',({variable:'Sugerencia: pasar a práctica variable.',subir_meta:'Sugerencia: subir la meta.',bloque:'Sugerencia: volver a práctica por bloques.'})[sum.suggestion.action]));
+  }
+  if(motorUI.exId===ex.id&&motorUI.form){motorFormBlock(box,goal,ex);return box}
+  if(!motorStartAllowed(ex,motorUI.acked===ex.id)){
+    box.append(B('Leí la nota de seguridad',()=>{motorUI={...motorUI,acked:ex.id};render()}));
+  }else{
+    box.append(B('Registrar sesión',()=>motorGoto(motorUI.nodeId,ex.id,'session'),true));
+  }
+  const coldBtn=B('Prueba en frío',()=>motorGoto(motorUI.nodeId,ex.id,'cold'),true);
+  coldBtn.disabled=!motorColdAvailable(goal,ex.id,now());
+  box.append(coldBtn);
+  if(coldBtn.disabled)box.append(E('small','La prueba en frío se habilita dos días después de la última sesión.'));
+  box.append(B('Pedir comentario de foto',()=>motorGoto(motorUI.nodeId,ex.id,'photo'),true));
+  box.append(B('Editar',()=>motorGoto(motorUI.nodeId,ex.id,'edit'),true));
+  return box;
+}
+function motorFormBlock(box,goal,ex){
+  const f=motorUI.form,d=motorUI.draft||{};
+  const field=(tag,value,placeholder)=>{const el=E(tag);if(tag==='input')el.type='text';el.value=value??'';el.placeholder=placeholder||'';return el};
+  if(f==='session'){
+    const min=field('input',d.minutes??'15','Minutos');min.type='number';
+    const mode=E('select');for(const m of MOTOR_MODES){const o=E('option',m);o.value=m;if(d.mode===m)o.selected=true;mode.append(o)}
+    const val=field('input',d.metric_value??'',ex.goal.metric==='si_no'?'si o no':MOTOR_METRIC_LABEL[ex.goal.metric]);
+    if(ex.goal.metric!=='si_no')val.type='number';
+    const notes=E('textarea');notes.value=d.notes??'';notes.placeholder='Notas (opcional)';
+    const keep=()=>({minutes:min.value,mode:mode.value,metric_value:val.value,notes:notes.value});
+    box.append(E('small','Minutos'),min,E('small','Modo'),mode,E('small','Valor de la métrica'),val,notes);
+    box.append(E('p','Antes de ver el resumen, marca cada punto de la lista:'));
+    ex.checklist.forEach((item,i)=>{
+      box.append(E('p',item));
+      for(const v of MOTOR_SELF_VALUES)box.append(B(MOTOR_SELF_LABEL[v]+(motorUI.assess[i]===v?' ✓':''),()=>{motorUI.draft=keep();motorUI.assess[i]=v;render()},motorUI.assess[i]!==v));
+    });
+    box.append(B('Guardar sesión',()=>{
+      try{motorRecordSession(goal,ex.id,{...keep(),self_assessment:motorUI.assess},now());save();motorUI={...motorUI,form:null,assess:[],draft:{},error:''};render()}
+      catch(e){motorUI={...motorUI,draft:keep(),error:e.message||String(e)};render()}
+    }));
+  }else if(f==='cold'){
+    const val=field('input',d.metric_value??'',MOTOR_METRIC_LABEL[ex.goal.metric]);
+    if(ex.goal.metric!=='si_no')val.type='number';
+    box.append(E('p','Una sola ejecución, sin calentamiento.'),val);
+    box.append(B('Registrar prueba en frío',()=>{try{motorRecordCold(goal,ex.id,{metric_value:val.value},now());save();motorUI={...motorUI,form:null,error:''};render()}catch(e){motorUI={...motorUI,error:e.message||String(e)};render()}}));
+  }else if(f==='photo'){
+    const file=E('input');file.type='file';file.accept=MOTOR_PHOTO_TYPES.join(',');
+    file.addEventListener('change',()=>{
+      const chosen=file.files&&file.files[0];
+      if(!chosen||!motorPhotoAllowed(chosen.type,chosen.size)){motorUI={...motorUI,photo:null,error:'Elige una foto JPEG, PNG o WEBP de máximo 1 MB.'};render();return}
+      const reader=new FileReader();
+      reader.onload=()=>{const url=String(reader.result||'');motorUI={...motorUI,photo:{mime:chosen.type,data:url.slice(url.indexOf(',')+1)},error:''};render()};
+      reader.readAsDataURL(chosen);
+    });
+    box.append(E('small','La foto se envía solo al pulsar «Pedir comentario». No se guarda; solo queda su huella.'),file);
+    box.append(B('Pedir comentario',()=>{
+      if(!motorUI.photo){motorUI={...motorUI,error:'Elige una foto antes de pedir el comentario.'};render();return}
+      const photo=motorUI.photo;motorUI={...motorUI,photo:null};
+      api('/api/motor/photo',{goal_id:goal.id,exercise:{name:ex.name,checklist:ex.checklist},photos:[photo]}).then(out=>{
+        motorPhotoRecorded(goal,ex.id,out.photo_sha256,now());save();motorUI={...motorUI,comment:out,error:''};render();
+      }).catch(e=>{motorUI={...motorUI,error:e.message||String(e)};render()});
+    }));
+    if(motorUI.comment){box.append(E('p',motorUI.comment.comment));box.append(E('small','No se puede juzgar por foto: '+motorUI.comment.cannot_judge))}
+  }else if(f==='edit'){
+    const name=field('input',ex.name,'Nombre');
+    const target=field('input',String(ex.goal.target),'Meta');
+    const checks=E('textarea');checks.value=ex.checklist.join('\n');
+    const safety=E('textarea');safety.value=ex.safety||'';
+    box.append(E('small','Nombre'),name,E('small','Meta'),target,E('small','Lista (un punto por línea)'),checks,E('small','Nota de seguridad'),safety);
+    box.append(B('Guardar cambios',()=>{
+      try{
+        const edited={id:ex.id,name:name.value,goal:{metric:ex.goal.metric,target:ex.goal.metric==='si_no'?'si':target.value},checklist:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),error_signs:ex.error_signs,safety:safety.value};
+        const plan=motorPlanFor(goal,motorUI.nodeId).map(x=>x.id===ex.id?edited:x);
+        motorPlanSet(goal,motorUI.nodeId,plan,now());save();motorUI={...motorUI,form:null,error:''};render();
+      }catch(e){motorUI={...motorUI,error:e.message||String(e)};render()}
+    }));
+  }
+  if(motorUI.error)box.append(E('p',motorUI.error));
+  box.append(B('Cancelar',()=>{motorUI={...motorUI,form:null,assess:[],draft:{},photo:null,error:''};render()},true));
+}
+function motorPracticeView(){
+  const goal=g();
+  if(!goal){page='home';render();return}
+  app.replaceChildren();nav();
+  const head=block('Práctica de habilidades manuales');
+  head.append(E('p',goal.goal));
+  head.append(E('p',MOTOR_NOTICE));
+  if(!motorUI.nodeId){
+    const pick=block('Elige un tema');
+    for(const n of goal.nodes||[])pick.append(B(`${n.name}${motorPlanFor(goal,n.id).length?' · plan guardado':''}`,()=>motorGoto(n.id,null,null),true));
+    pick.append(B('Volver',()=>{page='dashboard';render()},true));
+    return;
+  }
+  const node=(goal.nodes||[]).find(n=>n.id===motorUI.nodeId);
+  if(!node){motorGoto(null);return}
+  const box=block(`Tema: ${node.name}`);
+  const exercises=motorPlanFor(goal,node.id);
+  if(!exercises.length){
+    box.append(E('p','Aún no hay plan para este tema.'));
+    box.append(B('Crear plan de práctica',()=>{
+      api('/api/motor/plan',{goal_id:goal.id,node_id:node.id,domain_profile:goal.domain_profile||'general'}).then(out=>{
+        motorPlanSet(goal,node.id,out.exercises,now(),node.name);save();render();
+      }).catch(e=>{motorUI={...motorUI,error:e.message||String(e)};render()});
+    }));
+  }
+  if(motorUI.error&&!motorUI.form)box.append(E('p',motorUI.error));
+  for(const ex of exercises)app.append(motorExerciseCard(goal,ex));
+  const nav2=block('Volver');
+  nav2.append(B('Otro tema',()=>motorGoto(null,null,null),true));
+  nav2.append(B('Volver al panel',()=>{page='dashboard';render()},true));
+}
+// Tarjeta de entrada en el panel de la meta: siempre disponible, con el aviso de lo que la app no puede comprobar.
+function motorCard(goal){
+  const box=E('section');box.className='box';
+  box.append(E('p','Práctica de habilidades manuales'));
+  box.append(E('small',MOTOR_NOTICE));
+  box.append(B('Practicar una habilidad',()=>motorGoto(null,null,null),true));
+  return box;
+}
+
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{MOTOR_VERSION,MOTOR_LOG_MAX,MOTOR_METRICS,MOTOR_METRIC_DIRECTION,motorDangerous,motorExerciseClean,motorPlanSet,motorPlanFor,motorMet,motorRecordSession,motorRecordCold,motorColdAvailable,motorSummary,motorSuggest,motorRetention,motorReminderDue,motorReminderShown,motorStartAllowed,motorPhotoRecorded,motorPhotoAllowed,motorTrimLog,motorDaysBetween,motorPracticeView,motorCard,motorStatusText});}
