@@ -48,7 +48,7 @@ function motorExerciseClean(input,{topic=''}={}){
   const checklist=motorChecklist(input.checklist),signs=motorSigns(input.error_signs);
   const safety=input.safety==null?'':String(input.safety).trim();
   if(safety.length>MOTOR_SAFETY_MAX)throw Error('La nota de seguridad es demasiado larga (máximo 400 caracteres).');
-  const dangerous=motorDangerous(topic,name,...checklist);
+  const dangerous=input.dangerous===true||motorDangerous(topic,name,...checklist);
   if(dangerous&&safety.length<MOTOR_SAFETY_MIN)throw Error('Este tema tiene riesgo: la nota de seguridad es obligatoria (mínimo 20 caracteres).');
   return {id:String(input.id||newId('mx')).slice(0,40),name,goal:{metric,target},checklist,error_signs:signs,safety,dangerous};
 }
@@ -172,12 +172,14 @@ function motorReminderDue(goal,at=now()){
   }
   return null;
 }
-function motorReminderShown(goal,at=now()){
+// Registrar el recordatorio solo tras una acción explícita («Hacer prueba en frío» o «Descartar»). Pintar nunca lo registra.
+function motorReminderAct(goal,at=now(),action='dismiss'){
   const exId=motorReminderDue(goal,at);
-  if(!exId)return false;
+  if(!exId)throw Error('No hay recordatorio pendiente para hoy.');
+  if(!['cold','dismiss'].includes(action))throw Error('Acción de recordatorio desconocida.');
   goal.motor_reminded=dailyDate(at);
-  motorEvent(goal,{type:'MOTOR_REMINDER',exercise_id:exId},at);
-  return true;
+  motorEvent(goal,{type:'MOTOR_REMINDER',exercise_id:exId,action},at);
+  return exId;
 }
 // La nota de seguridad se confirma antes de empezar cuando el ejercicio es de riesgo.
 function motorStartAllowed(exercise,acknowledged){
@@ -207,14 +209,20 @@ function motorStatusText(goal,exId){
 }
 function motorChart(exercise,sessions){
   if(typeof document?.createElementNS!=='function'||sessions.length<2)return null;
-  const NS='http://www.w3.org/2000/svg',W=320,H=120,pad=12,svg=document.createElementNS(NS,'svg');
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('width',String(W));svg.setAttribute('height',String(H));
+  const NS='http://www.w3.org/2000/svg',W=320,H=160,L=44,R=12,T=12,BOT=28;
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.setAttribute('style','max-width:100%;height:auto');
   const vals=sessions.map(e=>motorScore(exercise,e.metric_value));
   const lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1;
-  const pts=vals.map((v,i)=>[pad+i*((W-2*pad)/(vals.length-1)),H-pad-((v-lo)/span)*(H-2*pad)]);
-  const line=document.createElementNS(NS,'polyline');
-  line.setAttribute('points',pts.map(p=>p.map(x=>x.toFixed(1)).join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#7fb3ff');
-  svg.append(line);
+  const x=i=>L+i*((W-L-R)/Math.max(1,vals.length-1));
+  const y=v=>T+(H-T-BOT)*(1-(v-lo)/span);
+  const el=(tag,attrs)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n};
+  const label=(tx,ty,str,anchor='start')=>{const t=el('text',{x:tx,y:ty,'font-size':10,fill:'#c5d1e0','text-anchor':anchor});t.textContent=str;return t};
+  svg.append(el('line',{x1:L,y1:T,x2:L,y2:H-BOT,stroke:'#617591'}),el('line',{x1:L,y1:H-BOT,x2:W-R,y2:H-BOT,stroke:'#617591'}));
+  svg.append(label(L-4,T+8,String(hi),'end'),label(L-4,H-BOT,String(lo),'end'));
+  svg.append(label(L,H-8,sessions[0].date),label(W-R,H-8,sessions[sessions.length-1].date,'end'));
+  svg.append(el('polyline',{points:vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' '),fill:'none',stroke:'#7fb3ff'}));
   return svg;
 }
 function motorExerciseCard(goal,ex){
@@ -227,7 +235,8 @@ function motorExerciseCard(goal,ex){
   if(ex.error_signs.length)box.append(E('small','Señales de error: '+ex.error_signs.join('; ')));
   box.append(E('p',motorStatusText(goal,ex.id)));
   const sessions=motorSessions(goal,ex.id);
-  box.append(E('small',`Sesiones registradas: ${sessions.length}`));
+  const minutes=sessions.reduce((a,e)=>a+(Number(e.minutes)||0),0);
+  box.append(E('small',`Práctica registrada: ${sessions.length} sesiones · ${minutes} min (autodeclarado)`));
   const chart=motorChart(ex,sessions);if(chart)box.append(chart);
   const sum=motorSummary(goal,ex.id);
   if(sum){
@@ -236,12 +245,13 @@ function motorExerciseCard(goal,ex){
     if(sum.unmet.length)box.append(E('small','Puntos que suelen fallar: '+sum.unmet.map(i=>ex.checklist[i]).join('; ')));
     if(sum.suggestion)box.append(E('small',({variable:'Sugerencia: pasar a práctica variable.',subir_meta:'Sugerencia: subir la meta.',bloque:'Sugerencia: volver a práctica por bloques.'})[sum.suggestion.action]));
   }
-  if(motorUI.exId===ex.id&&motorUI.form){motorFormBlock(box,goal,ex);return box}
+  // Ejercicio de riesgo sin reconocer la nota: ninguna acción aparece hasta confirmarla.
   if(!motorStartAllowed(ex,motorUI.acked===ex.id)){
     box.append(B('Leí la nota de seguridad',()=>{motorUI={...motorUI,acked:ex.id};render()}));
-  }else{
-    box.append(B('Registrar sesión',()=>motorGoto(motorUI.nodeId,ex.id,'session'),true));
+    return box;
   }
+  if(motorUI.exId===ex.id&&motorUI.form){motorFormBlock(box,goal,ex);return box}
+  box.append(B('Registrar sesión',()=>motorGoto(motorUI.nodeId,ex.id,'session'),true));
   const coldBtn=B('Prueba en frío',()=>motorGoto(motorUI.nodeId,ex.id,'cold'),true);
   coldBtn.disabled=!motorColdAvailable(goal,ex.id,now());
   box.append(coldBtn);
@@ -301,7 +311,7 @@ function motorFormBlock(box,goal,ex){
     box.append(E('small','Nombre'),name,E('small','Meta'),target,E('small','Lista (un punto por línea)'),checks,E('small','Nota de seguridad'),safety);
     box.append(B('Guardar cambios',()=>{
       try{
-        const edited={id:ex.id,name:name.value,goal:{metric:ex.goal.metric,target:ex.goal.metric==='si_no'?'si':target.value},checklist:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),error_signs:ex.error_signs,safety:safety.value};
+        const edited={id:ex.id,name:name.value,goal:{metric:ex.goal.metric,target:ex.goal.metric==='si_no'?'si':target.value},checklist:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),error_signs:ex.error_signs,safety:safety.value,dangerous:ex.dangerous===true};
         const plan=motorPlanFor(goal,motorUI.nodeId).map(x=>x.id===ex.id?edited:x);
         motorPlanSet(goal,motorUI.nodeId,plan,now());save();motorUI={...motorUI,form:null,error:''};render();
       }catch(e){motorUI={...motorUI,error:e.message||String(e)};render()}
@@ -341,13 +351,25 @@ function motorPracticeView(){
   nav2.append(B('Otro tema',()=>motorGoto(null,null,null),true));
   nav2.append(B('Volver al panel',()=>{page='dashboard';render()},true));
 }
+// Líneas del panel de la meta: práctica registrada y retención autodeclarada, separadas del dominio verificado.
+function motorPanelLines(goal){
+  const plans=(goal.motor_plans||[]).flatMap(p=>p.exercises||[]);
+  const sessions=(Array.isArray(goal.motor_log)?goal.motor_log:[]).filter(e=>e&&!e.cold);
+  const minutes=sessions.reduce((a,e)=>a+(Number(e.minutes)||0),0);
+  const retained=plans.filter(ex=>motorRetention(goal,ex.id)==='retenido').length;
+  return [`Práctica registrada: ${sessions.length} sesiones · ${minutes} min (autodeclarado)`,
+          `Retenido (autodeclarado): ${retained} de ${plans.length} ejercicios`,
+          'Dominio verificado: no cambia con la práctica manual.'];
+}
 // Tarjeta de entrada en el panel de la meta: siempre disponible, con el aviso de lo que la app no puede comprobar.
 function motorCard(goal){
   const box=E('section');box.className='box';
   box.append(E('p','Práctica de habilidades manuales'));
+  for(const line of motorPanelLines(goal))box.append(E('small',line));
   box.append(E('small',MOTOR_NOTICE));
   box.append(B('Practicar una habilidad',()=>motorGoto(null,null,null),true));
   return box;
 }
 
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{MOTOR_VERSION,MOTOR_LOG_MAX,MOTOR_METRICS,MOTOR_METRIC_DIRECTION,motorDangerous,motorExerciseClean,motorPlanSet,motorPlanFor,motorMet,motorRecordSession,motorRecordCold,motorColdAvailable,motorSummary,motorSuggest,motorRetention,motorReminderDue,motorReminderShown,motorStartAllowed,motorPhotoRecorded,motorPhotoAllowed,motorTrimLog,motorDaysBetween,motorPracticeView,motorCard,motorStatusText});}
+function setMotorUIForTests(value){motorUI=value;return motorUI}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{MOTOR_VERSION,MOTOR_LOG_MAX,MOTOR_METRICS,MOTOR_METRIC_DIRECTION,motorDangerous,motorExerciseClean,motorPlanSet,motorPlanFor,motorMet,motorRecordSession,motorRecordCold,motorColdAvailable,motorSummary,motorSuggest,motorRetention,motorReminderDue,motorReminderAct,motorStartAllowed,motorPhotoRecorded,motorPhotoAllowed,motorTrimLog,motorDaysBetween,motorPracticeView,motorCard,motorPanelLines,motorStatusText,motorExerciseCard,motorChart,setMotorUIForTests});}

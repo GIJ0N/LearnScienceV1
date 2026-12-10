@@ -36,19 +36,28 @@ Para un tema con componente manual (soldadura, corte, ensamble, instrumento musi
   - en `bloque`, 3 sesiones seguidas que cumplen → pasar a `variable`;
   - en `variable`, 3 sesiones seguidas que cumplen → subir la meta;
   - en `variable`, 2 sesiones seguidas que no cumplen → volver a `bloque`.
-- Gráfica por ejercicio: métrica frente a fecha, dibujada por código (SVG sin modelo).
+- Gráfica por ejercicio: métrica frente a fecha, dibujada por código (SVG sin modelo). Se escala con el contenedor (`max-width:100%`, `viewBox`) y lleva ejes con el valor mínimo y máximo y las fechas primera y última.
 
 ## Prueba en frío y decaimiento (C)
 
-- La prueba en frío exige al menos 2 días naturales desde la última sesión del ejercicio (cualquier tipo). Antes, el botón no aparece y la función lanza error. Es una sola ejecución, sin calentamiento, sin lista de verificación.
+- La prueba en frío exige al menos 2 días naturales locales desde la última sesión del ejercicio (cualquier tipo); se cuentan días de calendario local, no horas, así que 23:00 del día 1 y 08:00 del día 3 permiten la prueba. Antes, el botón no aparece y la función lanza error. Es una sola ejecución, sin calentamiento, sin lista de verificación.
 - Si la última prueba en frío cumple la meta, el ejercicio figura como «Retenido (autodeclarado)». Si no, «No retenido». Ambos textos van separados de cualquier dominio verificado.
-- Recordatorio: un ejercicio retenido cuya última sesión tiene 30 o más días recibe una sugerencia de prueba en frío. Como máximo una sugerencia por día local (`goal.motor_reminded`).
+- Recordatorio: un ejercicio retenido cuya última sesión tiene 30 o más días recibe una sugerencia de prueba en frío en la sesión diaria. Pintar la sugerencia es solo lectura: no cambia el estado ni registra evento. Solo una acción explícita lo registra y fija `goal.motor_reminded` con el día local: «Hacer prueba en frío» (abre la prueba) o «Descartar». Después de la acción, la sugerencia deja de mostrarse ese día.
 
 ## Foto opcional (D)
 
 - Solo se envía al modelo si el aprendiz pulsa «Pedir comentario». Usa la validación de fotos de `autentico._challenge_photos` (máximo 2, JPEG, PNG o WEBP, 1 MB cada una).
 - El servidor no guarda los bytes. Devuelve solo la huella sha256, que el cliente guarda en `MOTOR_PHOTO`.
 - El prompt pide comentar solo lo visible frente a la lista de verificación y decir qué no se puede juzgar por foto (medidas, interior, función). Respuesta válida: `comment` y `cannot_judge`, ambos no vacíos.
+
+## Seguridad en el cliente
+
+- En un ejercicio de riesgo, la nota de seguridad se muestra antes de cualquier acción. Sin «Leí la nota de seguridad», no aparecen registrar sesión, prueba en frío, comentario de foto ni editar.
+- Al editar, el riesgo original se conserva aunque el nombre o la lista cambien. Un ejercicio de riesgo sin nota no se guarda, ni en el cliente ni en el servidor.
+
+## Panel de la meta
+
+- «Práctica registrada» (sesiones y minutos), «Retenido (autodeclarado)» y «Dominio verificado: no cambia con la práctica manual», en líneas separadas.
 
 ## Evidencia y compatibilidad
 

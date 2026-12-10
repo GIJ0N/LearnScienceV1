@@ -17,7 +17,7 @@ const D0 = at(2026, 12, 1);
 const DAY = 86400000;
 const ALL_EXPORTS = ['MOTOR_VERSION', 'MOTOR_METRICS', 'MOTOR_LOG_MAX', 'motorDangerous', 'motorExerciseClean', 'motorPlanSet', 'motorPlanFor',
   'motorMet', 'motorRecordSession', 'motorRecordCold', 'motorColdAvailable', 'motorSummary', 'motorSuggest', 'motorRetention',
-  'motorReminderDue', 'motorReminderShown', 'motorStartAllowed', 'motorPhotoRecorded', 'motorTrimLog', 'motorDaysBetween', 'motorPracticeView'];
+  'motorReminderDue', 'motorReminderAct', 'motorPanelLines', 'motorExerciseCard', 'motorChart', 'setMotorUIForTests', 'motorStartAllowed', 'motorPhotoRecorded', 'motorTrimLog', 'motorDaysBetween', 'motorPracticeView'];
 for (const name of ALL_EXPORTS) assert.ok(name in policy, `falta la exportación ${name}`);
 assert.equal(policy.MOTOR_VERSION, 'motor_practice_v1');
 assert.deepEqual([...policy.MOTOR_METRICS], ['bpm', 'repeticiones', 'tiempo', 'precision', 'mm', 'si_no']);
@@ -167,8 +167,8 @@ policy.motorRecordSession(rem, remId, { minutes: 10, mode: 'bloque', metric_valu
 policy.motorRecordCold(rem, remId, { metric_value: 121 }, D0 + 2 * DAY);
 assert.equal(policy.motorReminderDue(rem, D0 + 2 * DAY + 29 * DAY), null, 'día 29: sin recordatorio');
 assert.equal(policy.motorReminderDue(rem, D0 + 2 * DAY + 30 * DAY), remId, 'día 30: recordatorio');
-assert.equal(policy.motorReminderShown(rem, D0 + 2 * DAY + 30 * DAY), true);
-assert.equal(policy.motorReminderShown(rem, D0 + 2 * DAY + 30 * DAY + 3600000), false, 'mismo día: no se repite');
+assert.equal(policy.motorReminderAct(rem, D0 + 2 * DAY + 30 * DAY, 'cold'), remId);
+assert.equal(policy.motorReminderDue(rem, D0 + 2 * DAY + 30 * DAY + 3600000), null, 'mismo día: no se repite');
 assert.equal(policy.motorReminderDue(rem, D0 + 2 * DAY + 31 * DAY), remId, 'al día siguiente vuelve a poder sugerirse');
 assert.equal(policy.motorDaysBetween('2026-12-01', '2026-12-31'), 30);
 
@@ -198,5 +198,111 @@ const view = goal();
 policy.motorPlanSet(view, 'n1', [exercise()], D0);
 policy.setPageForTests?.('motor');
 assert.doesNotThrow(() => policy.motorPracticeView());
+
+// 13. Recordatorio de sesión diaria: pintarla dos veces no muta nada, no duplica eventos y solo una acción lo registra.
+{
+  const rr = goal();
+  policy.motorPlanSet(rr, 'n1', [exercise({ goal: { metric: 'bpm', target: 120 } })], D0);
+  const rid = rr.motor_plans[0].exercises[0].id;
+  policy.motorRecordSession(rr, rid, { minutes: 10, mode: 'bloque', metric_value: 120, self_assessment: ok }, D0);
+  policy.motorRecordCold(rr, rid, { metric_value: 121 }, D0 + 2 * DAY);
+  const day = D0 + 2 * DAY + 30 * DAY;
+  rr.daily = { version: policy.DAILY_VERSION, date: policy.dailyDate(day), plan: [{ kind: 'learn', status: 'pending' }], index: 0, low_quota: false, started_at: day };
+  const texts = el => (el.textContent ? [el.textContent] : []).concat((el.children || []).flatMap(texts));
+  policy.setClockForTests(() => day);
+  const before = JSON.stringify(rr);
+  const first = element('section');
+  const second = element('section');
+  policy.dailyPanel(first, rr, {});
+  policy.dailyPanel(second, rr, {});
+  policy.setClockForTests(() => Date.now());
+  assert.equal(JSON.stringify(rr), before, 'pintar la sesión diaria no cambia el estado del aprendiz');
+  assert.ok(texts(first).some(t => t.includes('prueba en frío')), 'la sugerencia aparece');
+  assert.ok(texts(second).some(t => t.includes('prueba en frío')), 'la sugerencia sigue en el segundo render');
+  assert.equal(rr.events.filter(e => e.type === 'MOTOR_REMINDER').length, 0, 'pintar no registra el recordatorio');
+  policy.motorReminderAct(rr, day, 'dismiss');
+  assert.equal(rr.events.filter(e => e.type === 'MOTOR_REMINDER').length, 1);
+  assert.equal(policy.motorReminderDue(rr, day), null, 'una acción de hoy lo oculta');
+  assert.throws(() => policy.motorReminderAct(rr, day, 'dismiss'), /recordatorio/i, 'sin sugerencia pendiente no se registra otra vez');
+}
+
+// 14. Prueba en frío con días locales: 23:00 del día 1 y 08:00 del día 3 son dos días locales (33 h no bastan).
+{
+  const L = (d, h, mi) => new Date(2026, 11, d, h, mi).getTime();
+  const cs = goal();
+  policy.motorPlanSet(cs, 'n1', [exercise()], D0);
+  const csid = cs.motor_plans[0].exercises[0].id;
+  policy.motorRecordSession(cs, csid, { minutes: 10, mode: 'bloque', metric_value: 100, self_assessment: ok }, L(1, 23, 0));
+  assert.equal(policy.motorColdAvailable(cs, csid, L(3, 8, 0)), true, '23:00 día 1 → 08:00 día 3: dos días locales');
+  assert.equal(policy.motorColdAvailable(cs, csid, L(2, 23, 0)), false, '23:00 día 1 → 23:00 día 2: un día local');
+  const same = goal();
+  policy.motorPlanSet(same, 'n1', [exercise()], D0);
+  const sid = same.motor_plans[0].exercises[0].id;
+  policy.motorRecordSession(same, sid, { minutes: 10, mode: 'bloque', metric_value: 100, self_assessment: ok }, L(1, 0, 30));
+  assert.equal(policy.motorColdAvailable(same, sid, L(1, 23, 30)), false, '00:30 y 23:30 del mismo día: niega');
+  const exact = goal();
+  policy.motorPlanSet(exact, 'n1', [exercise()], D0);
+  const eid = exact.motor_plans[0].exercises[0].id;
+  policy.motorRecordSession(exact, eid, { minutes: 10, mode: 'bloque', metric_value: 100, self_assessment: ok }, L(1, 0, 30));
+  assert.equal(policy.motorColdAvailable(exact, eid, L(3, 0, 30)), true, 'exactamente 48 h y dos días locales: permite');
+}
+
+// 15. Ejercicio de riesgo: sin reconocer la nota no hay sesión, prueba en frío, comentario de foto ni edición.
+{
+  const dz = policy.motorExerciseClean({ id: 'ex-sierra', name: 'Corte con sierra', goal: { metric: 'tiempo', target: 40 }, checklist: DANGER_CHECK, error_signs: [], safety: 'Usa guantes de corte y la guarda de la hoja puesta siempre.' }, { topic: 'Corte de perfiles' });
+  const dg = goal({ motor_plans: [{ node_id: 'n2', exercises: [dz] }] });
+  const labels = el => (el.type === 'button' ? [el.textContent] : []).concat((el.children || []).flatMap(labels));
+  policy.setMotorUIForTests({ nodeId: 'n2', exId: null, form: null, assess: [], draft: {}, photo: null, comment: null, error: '', acked: null });
+  const locked = labels(policy.motorExerciseCard(dg, dz));
+  for (const action of ['Registrar sesión', 'Prueba en frío', 'Pedir comentario de foto', 'Editar']) assert.ok(!locked.includes(action), `sin reconocer la nota no aparece «${action}»`);
+  assert.ok(locked.includes('Leí la nota de seguridad'));
+  policy.setMotorUIForTests({ nodeId: 'n2', exId: null, form: null, assess: [], draft: {}, photo: null, comment: null, error: '', acked: dz.id });
+  const open = labels(policy.motorExerciseCard(dg, dz));
+  for (const action of ['Registrar sesión', 'Prueba en frío', 'Pedir comentario de foto', 'Editar']) assert.ok(open.includes(action), `tras reconocer la nota aparece «${action}»`);
+  policy.setMotorUIForTests({ nodeId: null, exId: null, form: null, assess: [], draft: {}, photo: null, comment: null, error: '', acked: null });
+}
+
+// 16. Gráfica: se escala con el contenedor (max-width) y lleva ejes con fechas y valores.
+{
+  const mk = t => ({ type: t, attrs: {}, children: [], textContent: '', setAttribute(k, v) { this.attrs[k] = v; }, append(...i) { this.children.push(...i); } });
+  document.createElementNS = (_ns, t) => mk(t);
+  const gx = goal();
+  const cx = policy.motorExerciseClean({ id: 'ex-chart', name: 'Trazo recto a mano', goal: { metric: 'mm', target: 1 }, checklist: SAFE_CHECK, error_signs: [], safety: '' }, { topic: '' });
+  const sessions = [
+    { at: at(2026, 12, 1), date: '2026-12-01', metric_value: 3, cold: false },
+    { at: at(2026, 12, 2), date: '2026-12-02', metric_value: 2, cold: false },
+    { at: at(2026, 12, 3), date: '2026-12-03', metric_value: 1, cold: false },
+  ];
+  const svg = policy.motorChart(cx, sessions);
+  delete document.createElementNS;
+  assert.ok(svg, 'la gráfica existe con al menos dos sesiones');
+  assert.equal(svg.attrs.style.includes('max-width:100%'), true, 'la gráfica se escala a la pantalla');
+  assert.ok(svg.attrs.viewBox, 'la gráfica usa viewBox');
+  const labels = n => (n.type === 'text' ? [n.textContent] : []).concat((n.children || []).flatMap(labels));
+  const all = labels(svg).join(' | ');
+  assert.ok(all.includes('2026-12-01') && all.includes('2026-12-03'), 'el eje lleva fechas');
+  assert.ok(all.includes('3') && all.includes('1'), 'el eje lleva valores');
+  assert.equal(gx.id, 'goal-motor');
+}
+
+// 17. Panel de la meta: práctica registrada y retención autodeclarada, separadas del dominio verificado.
+{
+  const pg = goal();
+  policy.motorPlanSet(pg, 'n1', [exercise({ goal: { metric: 'bpm', target: 120 } })], D0);
+  const pid2 = pg.motor_plans[0].exercises[0].id;
+  [10, 15, 5].forEach((m, i) => policy.motorRecordSession(pg, pid2, { minutes: m, mode: 'bloque', metric_value: 100, self_assessment: ok }, D0 + i * DAY));
+  const lines = policy.motorPanelLines(pg);
+  assert.ok(lines.includes('Práctica registrada: 3 sesiones · 30 min (autodeclarado)'), lines.join(' / '));
+  assert.ok(lines.some(l => l.startsWith('Retenido (autodeclarado): 0 de 1')));
+  assert.ok(lines.some(l => l.includes('Dominio verificado') && l.includes('no cambia')));
+}
+
+// 18. Editar un plan no quita el riesgo: un ejercicio marcado de riesgo sigue siendo de riesgo.
+{
+  const kept = policy.motorExerciseClean({ id: 'x', name: 'Trazo recto', goal: { metric: 'bpm', target: 120 }, checklist: SAFE_CHECK, error_signs: [], safety: 'Usa guantes y guarda puesta siempre.', dangerous: true }, { topic: '' });
+  assert.equal(kept.dangerous, true, 'el riesgo original se conserva al editar');
+  assert.throws(() => policy.motorExerciseClean({ id: 'x', name: 'Trazo recto', goal: { metric: 'bpm', target: 120 }, checklist: SAFE_CHECK, error_signs: [], safety: '', dangerous: true }, { topic: '' }), /seguridad/i);
+  assert.equal(policy.motorExerciseClean({ id: 'y', name: 'Trazo recto', goal: { metric: 'bpm', target: 120 }, checklist: SAFE_CHECK, error_signs: [], safety: '' }, { topic: '' }).dangerous, false);
+}
 
 console.log('OK: motor_practice_v1 (cliente): validador, autoevaluación antes del resumen, progresión, prueba en frío, recordatorio, foto y límites.');

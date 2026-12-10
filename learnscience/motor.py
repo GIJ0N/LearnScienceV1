@@ -203,6 +203,8 @@ def _clean_exercise(item):
         return None
     out['id'] = str(item.get('id') or out['id'])[:40]
     out['dangerous'] = item.get('dangerous') is True or out['dangerous']
+    if out['dangerous'] and len(out['safety']) < MOTOR_SAFETY_MIN:
+        return None  # un ejercicio de riesgo sin nota no se conserva, aunque el nombre ya no lo delate
     return out
 
 

@@ -286,6 +286,18 @@ class StoreSanitize(Base):
         after = json.dumps({k: clean['goals'][0][k] for k in ('coverage', 'learner', 'lessons', 'reviews')}, sort_keys=True)
         self.assertEqual(before, after)
 
+    def test_dangerous_flag_survives_a_neutral_name_when_the_note_is_there(self):
+        raw = self.store_with({'motor_plans': [{'node_id': 'n1', 'exercises': [
+            exercise(name='Trazo recto', safety=SAFETY, dangerous=True)]}]})
+        clean, _ = validate_store(raw, self.pid)
+        self.assertTrue(clean['goals'][0]['motor_plans'][0]['exercises'][0]['dangerous'])
+
+    def test_dangerous_exercise_without_note_is_dropped(self):
+        raw = self.store_with({'motor_plans': [{'node_id': 'n1', 'exercises': [
+            exercise(name='Trazo recto', safety='', dangerous=True)]}]})
+        clean, _ = validate_store(raw, self.pid)
+        self.assertEqual(clean['goals'][0].get('motor_plans', []), [])
+
     def test_goal_without_motor_fields_still_loads_and_gains_no_motor_fields(self):
         clean, _ = validate_store(self.mem.load(self.pid)['store'], self.pid)
         self.assertNotIn('motor_log', clean['goals'][0])

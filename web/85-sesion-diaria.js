@@ -60,7 +60,7 @@ function dailyRun(goal){
 }
 function dailyPanel(box,goal,opts={}){
  const d=dailyToday(goal);if(!d)return false;
- box.append(E('small',streakText(streak(store,now(),dailyTarget()))));const motorDue=motorReminderDue(goal,now());if(motorDue&&motorReminderShown(goal,now()))box.append(E('small','Sugerencia: una habilidad manual retenida lleva 30 días sin práctica; una prueba en frío la confirma (autodeclarado).'));
+ box.append(E('small',streakText(streak(store,now(),dailyTarget()))));const motorDue=motorReminderDue(goal,now());if(motorDue){const mf=motorFind(goal,motorDue);box.append(E('small','Sugerencia: una habilidad manual retenida lleva 30 días sin práctica; una prueba en frío la confirma (autodeclarado).'));box.append(B('Hacer prueba en frío',()=>{try{motorReminderAct(goal,now(),'cold');save();motorGoto(mf.node_id,motorDue,'cold')}catch(e){note(e.message||String(e),true)}},true));box.append(B('Descartar',()=>{try{motorReminderAct(goal,now(),'dismiss');save();render()}catch(e){note(e.message||String(e),true)}},true))}
  if(d.low_quota)box.append(E('p','Hoy queda poca cuota: solo repasos guardados y lectura.'));
  d.plan.forEach((b,i)=>{const mark=b.status==='done'?'✓':b.status==='skipped'?'↷':i===d.index?'→':'○';box.append(E('p',`${mark} ${DAILY_LABELS[b.kind]||b.kind}${b.variant?' ('+humanLabel(b.variant)+')':''}`))});
  const b=dailyCurrent(goal);
