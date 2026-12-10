@@ -76,41 +76,70 @@ class Routes(Base):
 
 class WordsValidator(unittest.TestCase):
     def test_batch_of_twelve_is_accepted(self):
-        out = idiomas.validated_words(batch(12), set())
-        self.assertEqual(len(out), 12)
+        self.assertEqual(len(idiomas.validated_words(batch(12), set())), 12)
 
     def test_batch_of_eight_is_accepted_and_seven_rejected(self):
         self.assertEqual(len(idiomas.validated_words(batch(8), set())), 8)
         with self.assertRaises(ValueError):
             idiomas.validated_words(batch(7), set())
 
-    def test_empty_translation_is_rejected(self):
+    def test_more_than_twelve_items_rejected(self):
+        with self.assertRaises(ValueError):
+            idiomas.validated_words(batch(13), set())
+
+    def test_invalid_word_is_discarded_and_batch_kept(self):
         raw = batch(12)
         raw['words'][3]['translation'] = '   '
-        with self.assertRaises(ValueError):
-            idiomas.validated_words(raw, set())
+        out = idiomas.validated_words(raw, set())
+        self.assertEqual(len(out), 11)
+        self.assertNotIn('palabra3', [w['word'] for w in out])
 
-    def test_duplicate_inside_batch_is_rejected(self):
+    def test_repeated_word_in_batch_is_discarded_once(self):
         raw = batch(12)
         raw['words'][5]['word'] = 'PALABRA0'
+        raw['words'][5]['example'] = 'PALABRA0 aquí.'
+        out = idiomas.validated_words(raw, set())
+        self.assertEqual(len(out), 11)
+        self.assertEqual(sum(1 for w in out if w['word'].lower() == 'palabra0'), 1)
+
+    def test_saved_word_is_discarded(self):
+        out = idiomas.validated_words(batch(12), {'palabra3'})
+        self.assertNotIn('palabra3', [w['word'] for w in out])
+        self.assertEqual(len(out), 11)
+
+    def test_batch_below_minimum_after_discards_is_rejected(self):
+        raw = batch(12)
+        for i in range(5):
+            raw['words'][i]['translation'] = ''
         with self.assertRaises(ValueError):
             idiomas.validated_words(raw, set())
-
-    def test_duplicate_of_saved_word_is_rejected(self):
-        with self.assertRaises(ValueError):
-            idiomas.validated_words(batch(12), {'palabra3'})
 
     def test_example_must_contain_the_word(self):
         raw = batch(12)
         raw['words'][0]['example'] = 'Frase sin la palabra.'
-        with self.assertRaises(ValueError):
-            idiomas.validated_words(raw, set())
+        self.assertEqual(len(idiomas.validated_words(raw, set())), 11)
 
-    def test_more_than_three_alternatives_are_rejected(self):
+    def test_more_than_three_alternatives_discard_the_word(self):
         raw = batch(12)
         raw['words'][0]['alts'] = ['a', 'b', 'c', 'd']
-        with self.assertRaises(ValueError):
-            idiomas.validated_words(raw, set())
+        self.assertEqual(len(idiomas.validated_words(raw, set())), 11)
+
+
+class RecheckGuards(Base):
+    ERRORS = [{'id': 'e1', 'fragment': 'tengo', 'type': 'tiempo verbal', 'hint': 'Pasado.'}]
+
+    def test_error_id_outside_e1_to_e5_is_rejected(self):
+        bad = [{**self.ERRORS[0], 'id': 'x9'}]
+        with patch.object(app, 'gemini', return_value={'results': []}) as g:
+            with self.assertRaises(ValueError):
+                idiomas.lang_recheck({'profile_id': self.pid, 'goal_id': 'g1', 'text': TEXT, 'corrected': 'Ayer yo tuve que ir.', 'errors': bad})
+        self.assertEqual(g.call_count, 0)
+
+    def test_identical_correction_is_rejected_before_model_call(self):
+        with patch.object(app, 'gemini', return_value={'results': []}) as g:
+            with self.assertRaises(ValueError):
+                idiomas.lang_recheck({'profile_id': self.pid, 'goal_id': 'g1', 'text': TEXT, 'corrected': TEXT, 'errors': self.ERRORS})
+        self.assertEqual(g.call_count, 0)
 
 
 class FeedbackValidator(unittest.TestCase):
@@ -192,13 +221,14 @@ class Gate(Base):
         self.assertIn('<<<', g.call_args.args[0])
         self.assertIn('house', g.call_args.args[0])
 
-    def test_saved_duplicate_from_model_is_refused(self):
+    def test_saved_duplicate_from_model_is_discarded(self):
         raw = batch(12)
         raw['words'][0]['word'] = 'house'
         raw['words'][0]['example'] = 'The house is here.'
         with patch.object(app, 'gemini', return_value=raw):
-            with self.assertRaises(ValueError):
-                idiomas.lang_words(self.words_payload())
+            out = idiomas.lang_words(self.words_payload())
+        self.assertEqual(len(out['words']), 11)
+        self.assertNotIn('house', [w['word'] for w in out['words']])
 
     def test_vocabulary_limit_is_enforced_before_model_call(self):
         full = [dict(self.vocab[0], id=f'v{i}', word=f'w{i}') for i in range(idiomas.VOCAB_MAX)]

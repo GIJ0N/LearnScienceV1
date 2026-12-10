@@ -38,7 +38,7 @@ function langMastered(card){
   let days=[...new Set((card.reviews||[]).filter(r=>r.result==='ok'&&r.unaided).map(r=>r.day))].sort();
   return days.length>=2&&langDayDiff(days[0],days[days.length-1])>=7;
 }
-function langMetrics(goal){let vocab=Array.isArray(goal?.vocab)?goal.vocab:[];return {dominated:vocab.filter(langMastered).length,total:vocab.length}}
+function langMetrics(goal){let vocab=Array.isArray(goal?.vocab)?goal.vocab:[];return {dominated:vocab.filter(langMastered).length,total:vocab.length,dictation:langDictationMetrics(goal)}}
 
 function langCardAvailable(goal){return Boolean(goal?.domain_profile==='language'&&goal.language?.target&&Array.isArray(goal.vocab)&&goal.vocab.length)}
 function langVoiceAvailable(lang,voices){
@@ -79,12 +79,28 @@ function langReview(goal,cardId,direction,answer,at=now()){
   return result;
 }
 
-// Dictado: comparación palabra por palabra con la frase de ejemplo (posición a posición).
+// Dictado: alineación por distancia de edición entre palabras (no posicional). Sustituir cuesta 1; faltar o sobrar, 1 cada una.
+function langAlign(exp,got){
+  let n=exp.length,m=got.length,d=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=0;i<=n;i++)d[i][0]=i;for(let j=0;j<=m;j++)d[0][j]=j;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)d[i][j]=Math.min(d[i-1][j-1]+(exp[i-1]===got[j-1]?0:1),d[i-1][j]+1,d[i][j-1]+1);
+  let i=n,j=m,ops=[];
+  while(i>0||j>0){
+    if(i>0&&j>0&&d[i][j]===d[i-1][j-1]+(exp[i-1]===got[j-1]?0:1)){let ok=exp[i-1]===got[j-1];ops.push({op:ok?'match':'sub',expected:exp[i-1],typed:got[j-1],ok});i--;j--}
+    else if(i>0&&d[i][j]===d[i-1][j]+1){ops.push({op:'missing',expected:exp[i-1],typed:'',ok:false});i--}
+    else{ops.push({op:'extra',expected:'',typed:got[j-1],ok:false});j--}
+  }
+  return ops.reverse();
+}
 function langDictationDiff(expected,typed){
   let exp=langNorm(expected).split(' ').filter(Boolean),got=langNorm(typed).split(' ').filter(Boolean);
-  let words=exp.map((e,i)=>({expected:e,typed:got[i]||'',ok:got[i]===e}));
-  let missing=Math.max(0,exp.length-got.length),extra=Math.max(0,got.length-exp.length);
-  return {ok:missing===0&&extra===0&&words.every(w=>w.ok),words,missing,extra};
+  let words=langAlign(exp,got);
+  let correct=words.filter(w=>w.ok).length,missing=words.filter(w=>w.op==='missing').length,extra=words.filter(w=>w.op==='extra').length;
+  return {ok:correct===exp.length&&extra===0,words,correct,total:exp.length,missing,extra};
+}
+function langDictationMetrics(goal){
+  let ev=(goal?.events||[]).filter(e=>e&&e.type==='LANG_DICTATION');
+  return {sentences:ev.length,correct:ev.reduce((a,e)=>a+(e.correct_words||0),0),total:ev.reduce((a,e)=>a+(e.total_words||0),0)};
 }
 
 // Retroalimentación: el paso 1 solo muestra fragmento, tipo y pista (nunca la forma correcta).
@@ -98,11 +114,25 @@ function langRecheckMerge(errors,results){
 // Interfaz: tarjeta en el mapa y página de práctica. Solo para metas con perfil de idiomas.
 function langGoto(p,ui={}){langUI={...(langUI||{}),...ui};page=p;render()}
 function langGoal(){return store.goals.find(x=>x&&x.id===langUI?.goalId)||g()}
+// Campos de respuesta: sin corrector ni mayúsculas automáticas, con el idioma meta.
+function langInput(el,lang){el.spellcheck=false;el.autocapitalize='none';el.autocomplete='off';el.autocorrect='off';el.setAttribute?.('autocorrect','off');el.lang=lang||'';return el}
+// Las voces suelen llegar después de la primera lectura: se escucha «voiceschanged» una sola vez y se vuelve a pintar.
+let langVoiceWatch=false;
+function langVoices(){
+  if(typeof speechSynthesis==='undefined'||!speechSynthesis.getVoices)return [];
+  let voices=speechSynthesis.getVoices()||[];
+  if(!voices.length&&!langVoiceWatch&&speechSynthesis.addEventListener){
+    langVoiceWatch=true;
+    speechSynthesis.addEventListener('voiceschanged',()=>{if(page==='idiomas')render()},{once:true});
+  }
+  return voices;
+}
 function langCard(goal){
   if(!goal||goal.domain_profile!=='language')return null;
   let box=E('section');box.className='box';
   let m=langMetrics(goal);
   box.append(E('p',`Vocabulario: ${m.total} palabras · dominadas: ${m.dominated} de ${m.total}`));
+  box.append(E('small',`Dictado: ${m.dictation.correct} de ${m.dictation.total} palabras correctas en ${m.dictation.sentences} frases`));
   box.append(B('Vocabulario y escritura',()=>langGoto('idiomas',{goalId:goal.id}),true));
   return box;
 }
@@ -135,7 +165,7 @@ function langWordsBlock(goal){
   box.append(topic,band);
   let list=E('div');box.append(list);
   if(langUI?.proposal)for(let w of langUI.proposal.words){list.append(E('p',`${w.word} — ${w.translation}`),E('small',w.example))}
-  box.append(B('Pedir lote de 12 palabras',()=>task('Preparando palabras…',async()=>{
+  box.append(B('Pedir hasta 12 palabras',()=>task('Preparando palabras…',async()=>{
     let out=await api('/api/lang/words',{goal_id:goal.id,topic:topic.value,band:Number(band.value)});
     langUI={...(langUI||{}),proposal:out};render();
   })));
@@ -144,54 +174,65 @@ function langWordsBlock(goal){
 }
 function langReviewBlock(goal){
   let box=block('Repaso de hoy');
+  if(langUI?.reveal){let r=langUI.reveal;box.append(E('p',`Respuesta correcta: ${r.word} = ${r.translation}${r.alts?.length?' (también: '+r.alts.join(', ')+')':''}`))}
   let today=dailyDate(now());
   let due=(goal.vocab||[]).filter(c=>c.due<=today).slice(0,10);
   if(!due.length){box.append(E('p','No hay palabras para repasar hoy.'));return box}
   let card=due[0],direction=(card.reviews||[]).length%2?'native_to_target':'target_to_native';
   let prompt=direction==='native_to_target'?card.translation:card.word;
-  box.append(E('p',`${direction==='native_to_target'?'Escribe en':'Escribe en español'}: ${prompt}`));
-  let input=E('input');box.append(input);
-  box.append(B('Comprobar',()=>{try{let r=langReview(goal,card.id,direction,input.value,now());save();render();if(r==='casi')note('Casi: solo falla un acento. Escríbela de nuevo; no cuenta como acierto.',true)}catch(e){note(e.message||String(e),true)}}),
-    B('Ver respuesta (cuenta como fallo)',()=>{langReview(goal,card.id,direction,'',now());save();render()},true));
+  box.append(E('p',`${direction==='native_to_target'?'Escribe en '+goal.language.target:'Escribe en '+goal.language.native}: ${prompt}`));
+  let input=langInput(E('input'),direction==='native_to_target'?goal.language.target:goal.language.native);box.append(input);
+  let reveal=(result)=>({word:card.word,translation:card.translation,alts:card.alts||[],result});
+  box.append(B('Comprobar',()=>{try{let r=langReview(goal,card.id,direction,input.value,now());langUI={...(langUI||{}),reveal:r==='fallo'?reveal(r):null};save();render();if(r==='casi')note('Casi: solo falla un acento. Escríbela de nuevo; no cuenta como acierto.',true)}catch(e){note(e.message||String(e),true)}}),
+    B('Ver respuesta (cuenta como fallo)',()=>{langReview(goal,card.id,direction,'',now());langUI={...(langUI||{}),reveal:reveal('fallo')};save();render()},true));
   return box;
 }
 function langWritingBlock(goal){
   let box=block('Escribe y corrige');
-  let text=E('textarea');text.maxLength=600;box.append(text);
+  let text=langInput(E('textarea'),goal.language.target);text.maxLength=600;text.value=langUI?.draft||'';
+  text.oninput=()=>{langUI={...(langUI||{}),draft:text.value}};
+  box.append(text);
   let out=E('div');box.append(out);
   box.append(B('Pedir revisión',()=>task('Revisando…',async()=>{
-    let res=await api('/api/lang/feedback',{goal_id:goal.id,text:text.value});
-    langUI={...(langUI||{}),feedback:{text:text.value,errors:res.errors,step:1}};render();
+    let draft=text.value;
+    let res=await api('/api/lang/feedback',{goal_id:goal.id,text:draft});
+    langUI={...(langUI||{}),draft,feedback:{text:draft,errors:res.errors,corrected:draft,results:null}};
+    render();
   })));
   let fb=langUI?.feedback;
-  if(fb&&fb.text===text.value&&fb.errors.length){
+  if(fb&&fb.errors.length){
     out.append(langHighlight(fb.text,fb.errors));
     for(let e of langFeedbackView(fb.errors))out.append(E('p',`${e.fragment}: ${e.type}. ${e.hint}`));
-    let corrected=E('textarea');corrected.maxLength=600;corrected.value=fb.text;box.append(E('p','Corrige tu texto, sin ver la respuesta:'),corrected);
+    let corrected=langInput(E('textarea'),goal.language.target);corrected.maxLength=600;corrected.value=fb.corrected||fb.text;
+    corrected.oninput=()=>{langUI={...langUI,feedback:{...langUI.feedback,corrected:corrected.value}}};
+    box.append(E('p','Corrige tu texto, sin ver la respuesta:'),corrected);
     box.append(B('Comprobar mi corrección',()=>task('Comprobando…',async()=>{
-      let res=await api('/api/lang/feedback/recheck',{goal_id:goal.id,text:fb.text,corrected:corrected.value,errors:fb.errors});
-      let merged=langRecheckMerge(fb.errors,res.results);
-      for(let m of merged)out.append(E('p',m.resolved?`✓ ${m.fragment}: resuelto`:`○ ${m.fragment}: forma correcta «${m.correct}»`));
-      langEvent(goal,'LANG_FEEDBACK',{errors:fb.errors.length,resolved:merged.filter(m=>m.resolved).length},now());save();
+      let cur=langUI.feedback;
+      let res=await api('/api/lang/feedback/recheck',{goal_id:goal.id,text:cur.text,corrected:corrected.value,errors:cur.errors});
+      let merged=langRecheckMerge(cur.errors,res.results);
+      langEvent(goal,'LANG_FEEDBACK',{errors:cur.errors.length,resolved:merged.filter(m=>m.resolved).length},now());save();
+      langUI={...langUI,feedback:{...cur,corrected:corrected.value,results:merged}};
+      render();
     })));
+    if(fb.results)for(let m of fb.results)out.append(E('p',m.resolved?`✓ ${m.fragment}: resuelto`:`○ ${m.fragment}: forma correcta «${m.correct}»`));
   }
   return box;
 }
 function langDictationBlock(goal){
   let box=block('Escucha (dictado)');
-  let voices=typeof speechSynthesis!=='undefined'&&speechSynthesis.getVoices?speechSynthesis.getVoices():[];
+  let voices=langVoices();
   if(!langDictationAvailable(goal,voices)){box.append(E('p','Esta actividad necesita una voz del navegador para tu idioma meta, y no hay ninguna en este dispositivo.'));return box}
   let cards=(goal.vocab||[]).filter(c=>c.example);
   let card=cards[(langUI?.dictIndex||0)%cards.length];
   box.append(E('small',LANG_NOTICE));
-  let speak=(rate)=>{if(typeof speechSynthesis==='undefined')return;let u=new SpeechSynthesisUtterance(card.example);u.lang=goal.language.target;u.rate=rate;speechSynthesis.speak(u)};
+  let speak=(rate)=>{if(typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined')return;let u=new SpeechSynthesisUtterance(card.example);u.lang=goal.language.target;u.rate=rate;speechSynthesis.speak(u)};
   box.append(B('Escuchar',()=>speak(1)),B('Más lento',()=>speak(0.6),true));
-  let input=E('input');box.append(input);
+  let input=langInput(E('input'),goal.language.target);box.append(input);
   let result=E('div');box.append(result);
   box.append(B('Comprobar dictado',()=>{let d=langDictationDiff(card.example,input.value);
-    result.replaceChildren(E('p',d.ok?'Dictado completo':`${d.words.filter(w=>w.ok).length} de ${d.words.length} palabras correctas`));
-    for(let w of d.words)if(!w.ok)result.append(E('p',`Esperaba «${w.expected}», escribiste «${w.typed||'nada'}»`));
-    langEvent(goal,'LANG_DICTATION',{card_id:card.id,correct_words:d.words.filter(w=>w.ok).length,total_words:d.words.length},now());save();
+    result.replaceChildren(E('p',d.ok?'Dictado completo':`${d.correct} de ${d.total} palabras correctas`));
+    for(let w of d.words)if(!w.ok)result.append(E('p',w.op==='extra'?`Sobra «${w.typed}»`:w.op==='missing'?`Falta «${w.expected}»`:`Esperaba «${w.expected}», escribiste «${w.typed}»`));
+    langEvent(goal,'LANG_DICTATION',{card_id:card.id,correct_words:d.correct,total_words:d.total},now());save();
   }));
   box.append(B('Otra frase',()=>{langUI={...(langUI||{}),dictIndex:(langUI?.dictIndex||0)+1};render()},true));
   return box;
@@ -203,10 +244,11 @@ function langView(){
   let m=langMetrics(goal);
   let head=block('Vocabulario y escritura · '+goal.goal);
   head.append(E('p',`Dominadas: ${m.dominated} de ${m.total} palabras. Dominio = acertadas sin ayuda en 2 repasos en días distintos, el último al menos 7 días después del primero.`));
+  head.append(E('p',`Dictado: ${m.dictation.correct} de ${m.dictation.total} palabras correctas en ${m.dictation.sentences} frases.`));
   head.append(B('Volver al mapa',()=>{page='dashboard';render()},true));
   app.append(head);
   app.append(langSetupBlock(goal));
   if(goal.language?.target){app.append(langWordsBlock(goal),langReviewBlock(goal),langWritingBlock(goal),langDictationBlock(goal))}
 }
 
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{LANG_VERSION,LANG_VOCAB_MAX,LANG_INTERVALS,LANG_MCER,LANG_ERROR_TYPES,LANG_NOTICE,langNorm,langFold,langAddDays,langGrade,langSchedule,langMastered,langMetrics,langCardAvailable,langVoiceAvailable,langDictationAvailable,langAddWords,langReview,langDictationDiff,langFeedbackView,langRecheckMerge,langCard,langView,setLangUIForTests:v=>{langUI=v;return langUI}});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{LANG_VERSION,LANG_VOCAB_MAX,LANG_INTERVALS,LANG_MCER,LANG_ERROR_TYPES,LANG_NOTICE,langNorm,langFold,langAddDays,langGrade,langSchedule,langMastered,langMetrics,langDictationMetrics,langCardAvailable,langVoiceAvailable,langDictationAvailable,langAddWords,langReview,langDictationDiff,langFeedbackView,langRecheckMerge,langCard,langView,langVoices,langWritingBlock,langReviewBlock,langDictationBlock,langHighlight,setLangUIForTests:v=>{langUI=v;return langUI}});}

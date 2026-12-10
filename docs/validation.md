@@ -679,3 +679,4 @@ Contrato: `docs/system_model_v1.md`. Base: informe «Aprendizaje eficiente por d
   ningún evento LANG_* cambie cobertura ni evidencia.
 - Mutaciones (cada una debe hacer fallar una prueba): aceptar «casi» como acierto; revelar la forma correcta en el paso 1; aceptar
   un fragmento que no es literal.
+- Revisión: borrador restaurado tras render, paso 1 con subrayado sin forma correcta y paso 2 solo para lo no resuelto (DOM simulado), voces tardías, atributos de campo, dictado por alineación.

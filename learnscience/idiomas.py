@@ -9,7 +9,7 @@ from learnscience import comun, core, proveedor
 
 LANG_VERSION = 'language_practice_v1'
 VOCAB_MAX = 3000
-WORDS_MIN, WORDS_MAX = 8, 12  # lote de palabras; la app pide 12 y acepta de 8 a 12
+WORDS_MIN, WORDS_MAX = 8, 12  # el lote pide hasta 12; las inválidas se descartan y entra con al menos 8
 ALTS_MAX = 3
 MAX_ERRORS = 5
 BANDS = tuple(range(1, 11))
@@ -17,6 +17,7 @@ MCER = ('', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2')
 ERROR_TYPES = ('concordancia', 'tiempo verbal', 'preposición', 'vocabulario', 'ortografía', 'orden')
 LIMITS = {'word': 40, 'translation': 60, 'example': 160, 'note': 80, 'alt': 40, 'topic': 120, 'text': 600,
           'fragment': 120, 'hint': 160, 'correct': 120}
+ERROR_ID_RE = re.compile(r'e[1-5]')
 LANG_CODE_RE = re.compile(r'[a-z]{2,3}(-[A-Za-z0-9]{2,8})?')
 DATE_RE = re.compile(r'\d{4}-\d{2}-\d{2}')
 REVIEWS_KEEP = 60
@@ -50,39 +51,50 @@ def _context(data):
     return goal, lang
 
 
+def _word_item(item, seen):
+    """Una palabra válida o ValueError. `seen` se modifica solo si la palabra entra."""
+    if not isinstance(item, dict):
+        raise ValueError('Una palabra llegó incompleta.')
+    word = _text(item.get('word'), LIMITS['word'])
+    translation = _text(item.get('translation'), LIMITS['translation'])
+    example = _text(item.get('example'), LIMITS['example'])
+    note = _text(item.get('note'), LIMITS['note'])
+    if not word or not translation or not example:
+        raise ValueError('Cada palabra necesita palabra, traducción y ejemplo.')
+    key = comun._norm_statement(word)
+    if not key:
+        raise ValueError('Una palabra no tiene letras utilizables.')
+    if f' {key} ' not in f' {comun._norm_statement(example)} ':
+        raise ValueError('El ejemplo debe usar la palabra tal cual.')
+    if key in seen:
+        raise ValueError('Palabra repetida: ya está guardada o aparece antes en el lote.')
+    alts_raw = item.get('alts') if isinstance(item.get('alts'), list) else []
+    if len(alts_raw) > ALTS_MAX:
+        raise ValueError(f'Cada palabra admite como máximo {ALTS_MAX} alternativas.')
+    alts, alt_keys = [], {key}
+    for alt in alts_raw:
+        text = _text(alt, LIMITS['alt'])
+        if not text or comun._norm_statement(text) in alt_keys:
+            raise ValueError('Las alternativas deben ser no vacías, distintas de la palabra y entre sí.')
+        alt_keys.add(comun._norm_statement(text))
+        alts.append(text)
+    seen.add(key)
+    return {'word': word, 'translation': translation, 'example': example, 'alts': alts, 'note': note}
+
+
 def validated_words(raw, saved):
-    """Lote de 8 a 12 palabras. Campos no vacíos, el ejemplo usa la palabra, sin repetidos (del lote o ya guardados)."""
+    """Hasta 12 palabras. Las palabras inválidas se descartan; el lote entra si quedan al menos 8."""
     items = raw.get('words') if isinstance(raw, dict) else None
-    if not isinstance(items, list) or not WORDS_MIN <= len(items) <= WORDS_MAX:
-        raise ValueError(f'El lote debe traer de {WORDS_MIN} a {WORDS_MAX} palabras.')
+    if not isinstance(items, list) or not items or len(items) > WORDS_MAX:
+        raise ValueError(f'El lote debe traer de 1 a {WORDS_MAX} palabras.')
     out, seen = [], set(saved)
     for item in items:
-        if not isinstance(item, dict):
-            raise ValueError('Una palabra llegó incompleta.')
-        word = _text(item.get('word'), LIMITS['word'])
-        translation = _text(item.get('translation'), LIMITS['translation'])
-        example = _text(item.get('example'), LIMITS['example'])
-        note = _text(item.get('note'), LIMITS['note'])
-        if not word or not translation or not example:
-            raise ValueError('Cada palabra necesita palabra, traducción y ejemplo.')
-        key = comun._norm_statement(word)
-        if not key:
-            raise ValueError('Una palabra no tiene letras utilizables.')
-        if f' {key} ' not in f' {comun._norm_statement(example)} ':
-            raise ValueError('El ejemplo debe usar la palabra tal cual.')
-        if key in seen:
-            raise ValueError('Palabra repetida: ya está guardada o aparece dos veces en el lote.')
-        seen.add(key)
-        alts_raw = item.get('alts') if isinstance(item.get('alts'), list) else []
-        if len(alts_raw) > ALTS_MAX:
-            raise ValueError(f'Cada palabra admite como máximo {ALTS_MAX} alternativas.')
-        alts = []
-        for alt in alts_raw:
-            text = _text(alt, LIMITS['alt'])
-            if not text or comun._norm_statement(text) in {key, *(comun._norm_statement(a) for a in alts)}:
-                raise ValueError('Las alternativas deben ser distintas de la palabra y entre sí.')
-            alts.append(text)
-        out.append({'word': word, 'translation': translation, 'example': example, 'alts': alts, 'note': note})
+        try:
+            out.append(_word_item(item, seen))
+        except ValueError:
+            continue  # la palabra inválida se descarta; el lote sigue si hay suficientes
+    if len(out) < WORDS_MIN:
+        raise ValueError(f'Solo quedaron {len(out)} palabras válidas; el lote necesita al menos {WORDS_MIN}.')
     return out
 
 
@@ -192,12 +204,16 @@ def lang_recheck(data):
     corrected = _text(data.get('corrected'), LIMITS['text'])
     if not corrected:
         raise ValueError('Escribe tu corrección antes de comprobarla.')
+    if corrected.strip() == text.strip():
+        raise ValueError('La corrección es igual al texto original; corrige el texto antes de comprobarlo.')
     errors = []
     for item in data.get('errors') if isinstance(data.get('errors'), list) else []:
-        if (isinstance(item, dict) and isinstance(item.get('id'), str) and str(item.get('fragment') or '') in text
-                and item.get('type') in ERROR_TYPES):
-            errors.append({'id': item['id'], 'fragment': str(item['fragment']), 'type': item['type'],
-                           'hint': str(item.get('hint') or '')[:LIMITS['hint']]})
+        if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not ERROR_ID_RE.fullmatch(item['id']):
+            raise ValueError('Identificador de error inválido.')
+        if str(item.get('fragment') or '') not in text or item.get('type') not in ERROR_TYPES:
+            raise ValueError('Un error no corresponde al texto original.')
+        errors.append({'id': item['id'], 'fragment': str(item['fragment']), 'type': item['type'],
+                       'hint': str(item.get('hint') or '')[:LIMITS['hint']]})
     if not errors or len(errors) > MAX_ERRORS:
         raise ValueError('No hay errores que comprobar.')
     native = lang.get('native') or 'es'

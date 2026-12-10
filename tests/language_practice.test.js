@@ -9,7 +9,8 @@ const roots = { app: element('main'), status: element('div') };
 global.document = { getElementById: id => (id === 'app' ? roots.app : roots.status), createElement: t => element(t) };
 global.localStorage = { getItem: () => null, setItem: () => {} };
 global.confirm = () => true;
-global.fetch = async () => { throw new Error('La prueba no permite red.'); };
+const realFetch = async () => { throw new Error('La prueba no permite red.'); };
+global.fetch = realFetch;
 const policy = require('../app.js');
 
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime(); // mediodía local: sin saltos de horario
@@ -43,7 +44,9 @@ const footprint = g => JSON.stringify({
 
 // 2. Calificación: normalización de mayúsculas, espacios y signos.
 {
-  assert.equal(policy.langGrade(' House. ', card(), 'target_to_native'), 'fallo');
+  assert.equal(policy.langGrade(' CASA. ', card(), 'target_to_native'), 'ok');
+  assert.equal(policy.langGrade(' Hogar!! ', card(), 'target_to_native'), 'ok');
+  assert.equal(policy.langGrade('  ', card(), 'target_to_native'), 'fallo');
   assert.equal(policy.langGrade('  HOUSE ', card(), 'native_to_target'), 'ok');
   assert.equal(policy.langGrade('house!', card(), 'native_to_target'), 'ok');
   assert.equal(policy.langGrade('casa', card(), 'target_to_native'), 'ok');
@@ -123,7 +126,7 @@ const footprint = g => JSON.stringify({
     { day: '2026-12-08', direction: 'native_to_target', result: 'fallo', unaided: true }] });
   assert.equal(policy.langMastered(withFailure), false);
   const g = goal({ vocab: [mk(['2026-12-01', '2026-12-08'])] });
-  assert.deepEqual(policy.langMetrics(g), { dominated: 1, total: 1 });
+  assert.deepEqual(policy.langMetrics(g), { dominated: 1, total: 1, dictation: { sentences: 0, correct: 0, total: 0 } });
 }
 
 // 10. Alta de palabras: sin duplicados normalizados, con límite, sin evidencia.
@@ -182,7 +185,103 @@ const footprint = g => JSON.stringify({
   const before = footprint(g);
   policy.langReview(g, 'v2', 'target_to_native', 'perro', D0);
   assert.equal(footprint(g), before);
-  assert.deepEqual(policy.langMetrics(g), { dominated: 0, total: 2 });
+  assert.deepEqual(policy.langMetrics(g), { dominated: 0, total: 2, dictation: { sentences: 0, correct: 0, total: 0 } });
 }
 
-console.log('language_practice.test.js: OK');
+
+// 15. Dictado por alineación: una palabra de más o de menos no desplaza el resto.
+{
+  const extra = policy.langDictationDiff('the house is big', 'the big house is big');
+  assert.equal(extra.ok, false);
+  assert.equal(extra.extra, 1);
+  assert.equal(extra.correct, 4);
+  const missing = policy.langDictationDiff('the house is big', 'the house big');
+  assert.equal(missing.missing, 1);
+  assert.equal(missing.correct, 3);
+  const sub = policy.langDictationDiff('the house is big', 'the hose is big');
+  assert.equal(sub.correct, 3);
+}
+
+// 16. Métricas de dictado por meta.
+{
+  const g = goal({ events: [
+    { type: 'LANG_DICTATION', correct_words: 3, total_words: 4, creates_evidence: false },
+    { type: 'LANG_DICTATION', correct_words: 2, total_words: 2, creates_evidence: false }] });
+  assert.deepEqual(policy.langDictationMetrics(g), { sentences: 2, correct: 5, total: 6 });
+}
+
+// --- Interfaz con DOM simulado ---
+function walk(node, out = []) {
+  if (!node || typeof node === 'string') return out;
+  out.push(node);
+  for (const c of node.children || []) walk(c, out);
+  return out;
+}
+function allText(node) {
+  if (typeof node === 'string') return node;
+  return [node.textContent || '', ...(node.children || []).map(allText)].join(' ');
+}
+function button(label) {
+  return walk(roots.app).find(n => n.type === 'button' && n.textContent === label);
+}
+function mockFetch(replies) {
+  global.fetch = async url => {
+    if (!(url in replies)) throw new Error('ruta sin respuesta simulada: ' + url);
+    return { ok: true, status: 200, json: async () => replies[url] };
+  };
+}
+
+(async () => {
+  // Paso 1 → render → errores subrayados → corregir → paso 2, sin perder el borrador.
+  const g = goal({ vocab: [card({ due: '2000-01-01' })] });
+  policy.setPageForTests('idiomas');
+  policy.setLangUIForTests({ goalId: g.id });
+  mockFetch({
+    '/api/lang/feedback': { schema_version: 'language_practice_v1', errors: [{ id: 'e1', fragment: 'tengo', type: 'tiempo verbal', hint: 'Piensa en el pasado.' }] },
+    '/api/lang/feedback/recheck': { schema_version: 'language_practice_v1', results: [{ id: 'e1', resolved: false, correct: 'tuve' }] },
+  });
+  policy.langView();
+  const draftTa = () => walk(roots.app).filter(n => n.type === 'textarea')[0];
+  draftTa().value = 'Ayer yo tengo que ir a la tienda.';
+  await button('Pedir revisión').onclick();
+  assert.ok(walk(roots.app).some(n => n.type === 'u' && n.textContent === 'tengo'), 'el fragmento debe quedar subrayado');
+  assert.equal(draftTa().value, 'Ayer yo tengo que ir a la tienda.', 'el borrador se conserva tras render');
+  assert.equal(allText(roots.app).includes('tuve'), false, 'el paso 1 no revela la forma correcta');
+  const corrected = walk(roots.app).filter(n => n.type === 'textarea')[1];
+  corrected.value = 'Ayer yo tuve que ir a la tienda.';
+  await button('Comprobar mi corrección').onclick();
+  assert.ok(allText(roots.app).includes('forma correcta «tuve»'), 'el paso 2 da la forma de lo no resuelto');
+
+  // Ver respuesta: muestra palabra y traducción correctas.
+  policy.setLangUIForTests({ goalId: g.id });
+  policy.langView();
+  const answer = walk(roots.app).filter(n => n.type === 'input').find(n => n.spellcheck === false);
+  button('Ver respuesta (cuenta como fallo)').onclick();
+  assert.ok(allText(roots.app).includes('Respuesta correcta: house = casa'), 'tras fallo se muestra la respuesta');
+
+  // Atributos de los campos de respuesta.
+  assert.ok(answer, 'el campo de repaso existe');
+  assert.equal(answer.autocapitalize, 'none');
+  assert.equal(answer.autocomplete, 'off');
+  assert.equal(answer.autocorrect, 'off');
+  assert.equal(answer.lang, 'es', 'meta→español se escribe en la lengua materna');
+
+  // Voces: al llegar tarde, se escucha voiceschanged una sola vez y se vuelve a pintar.
+  const listeners = [];
+  let voices = [];
+  global.speechSynthesis = { getVoices: () => voices, addEventListener: (ev, fn) => listeners.push({ ev, fn }) };
+  policy.setLangUIForTests({ goalId: g.id });
+  policy.langView();
+  policy.langVoices();
+  assert.equal(listeners.length, 1, 'un solo listener');
+  assert.equal(listeners[0].ev, 'voiceschanged');
+  assert.ok(allText(roots.app).includes('necesita una voz del navegador'));
+  voices = [{ lang: 'en-US' }];
+  listeners[0].fn();
+  assert.ok(allText(roots.app).includes('Escucha (dictado)'), 'al llegar la voz se vuelve a pintar la actividad');
+  const dict = walk(roots.app).filter(n => n.type === 'input').find(n => n.lang === 'en');
+  assert.ok(dict && dict.spellcheck === false && dict.autocorrect === 'off', 'el dictado usa el idioma meta');
+  delete global.speechSynthesis;
+  global.fetch = realFetch;
+  console.log('language_practice.test.js: OK');
+})().catch(error => { console.error(error); process.exit(1); });
