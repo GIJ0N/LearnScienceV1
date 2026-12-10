@@ -38,7 +38,7 @@ function acceptConfirmation(goal,id,question,target,difficulty=null){
 async function confirmationView(box,goal,node){
  let pending=pendingEvidenceDimensions(goal,node.id),s=goal.session,c=s.confirmation;
  if(!c||c.node_id!==node.id)c=s.confirmation={node_id:node.id,attempts:0,question:null,target_dimension:null};
- box.append(E('p','Un acierto no basta: buscamos dos respuestas independientes en preguntas distintas por dimensión. Es evidencia inicial, no certificación de expertise.'),E('p','Pendiente: '+(pending.map(d=>d.name||d.id).join(', ')||'ninguna dimensión')));
+ box.append(E('p','Un acierto no basta: buscamos dos respuestas independientes en preguntas distintas por dimensión. Es evidencia inicial, no certificación de expertise.'),X('p','Pendiente: '+(pending.map(d=>d.name||d.id).join(', ')||'ninguna dimensión')));
  box.append(B('Continuar la ruta con pendientes visibles',()=>{closureFromPractice(goal,node.id,'continued',lastEvidenceEvent(goal));finishPractice(goal,node.id)},true),B('Volver a aprender esta habilidad',()=>{delete goal.lessons[node.id];s.confirmation=null;s.mode='TEACH';save();render()},true));
  if(c.purpose==='delayed'){
   const leave=B('Seguir',()=>{s.confirmation=null;s.mode='DIAGNOSTIC';s.node=null;save();render()},true);

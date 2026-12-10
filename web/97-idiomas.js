@@ -164,7 +164,7 @@ function langWordsBlock(goal){
   for(let i=1;i<=10;i++){let o=E('option',`Banda ${i}`);o.value=String(i);band.append(o)}
   box.append(topic,band);
   let list=E('div');box.append(list);
-  if(langUI?.proposal)for(let w of langUI.proposal.words){list.append(E('p',`${w.word} — ${w.translation}`),E('small',w.example))}
+  if(langUI?.proposal)for(let w of langUI.proposal.words){list.append(E('p',`${w.word} — ${w.translation}`),X('small',w.example))}
   box.append(B('Pedir hasta 12 palabras',()=>task('Preparando palabras…',async()=>{
     let out=await api('/api/lang/words',{goal_id:goal.id,topic:topic.value,band:Number(band.value)});
     langUI={...(langUI||{}),proposal:out};render();
@@ -202,7 +202,7 @@ function langWritingBlock(goal){
   let fb=langUI?.feedback;
   if(fb&&fb.errors.length){
     out.append(langHighlight(fb.text,fb.errors));
-    for(let e of langFeedbackView(fb.errors))out.append(E('p',`${e.fragment}: ${e.type}. ${e.hint}`));
+    for(let e of langFeedbackView(fb.errors))out.append(X('p',`${e.fragment}: ${e.type}. ${e.hint}`));
     let corrected=langInput(E('textarea'),goal.language.target);corrected.maxLength=600;corrected.value=fb.corrected||fb.text;
     corrected.oninput=()=>{langUI={...langUI,feedback:{...langUI.feedback,corrected:corrected.value}}};
     box.append(E('p','Corrige tu texto, sin ver la respuesta:'),corrected);

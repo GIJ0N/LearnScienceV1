@@ -227,7 +227,7 @@ function motorChart(exercise,sessions){
 }
 function motorExerciseCard(goal,ex){
   const box=E('section');box.className='box';
-  box.append(E('h2',ex.name));
+  box.append(X('h2',ex.name));
   box.append(E('p',`Meta: ${MOTOR_METRIC_LABEL[ex.goal.metric]} ${ex.goal.metric==='si_no'?'sí':ex.goal.target}`));
   if(ex.safety){const s=E('p',`Seguridad: ${ex.safety}`);s.className='notice';box.append(s)}
   box.append(E('small','Lista de verificación:'));

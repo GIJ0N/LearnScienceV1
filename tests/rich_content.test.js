@@ -63,7 +63,7 @@ const mathOf = (src, display = false) => { const m = p.texToMathML(src, display)
     assert.equal(mathOf('R = \\rho \\frac{L}{A}'), '<math><mi>R</mi><mo>=</mo><mi>ρ</mi><mfrac><mrow><mi>L</mi></mrow><mrow><mi>A</mi></mrow></mfrac></math>');
     const m = p.texToMathML('\\frac{a}{b}', true);
     assert.equal(m.ns, 'http://www.w3.org/1998/Math/MathML'); assert.equal(m.getAttribute('display'), 'block');
-    assert.equal(m.getAttribute('alttext'), '\\frac{a}{b}', 'texto alternativo con el LaTeX original'); assert.equal(m.getAttribute('aria-label'), null, 'M3: sin aria-label con LaTeX crudo');
+    assert.equal(m.getAttribute('alttext'), 'frac a b', 'texto alternativo sin barras (audit_fixes_v1, punto 8)'); assert.equal(m.getAttribute('aria-label'), null, 'M3: sin aria-label con LaTeX crudo');
     assert.equal(p.texToMathML('a+b', false).getAttribute('display'), 'inline');
   }
 
@@ -92,7 +92,7 @@ const mathOf = (src, display = false) => { const m = p.texToMathML(src, display)
     assert.deepEqual(el.children.map(c => c.type), ['#text', 'math', '#text', 'span', '#text']);
     assert.equal(el.children[0].textContent, 'La resistencia es '); assert.equal(el.children[2].textContent, ' en ohm y '); assert.equal(el.children[4].textContent, ' al final.');
     assert.equal(el.children[3].className, 'math-block'); assert.equal(el.children[3].children[0].getAttribute('display'), 'block');
-    assert.equal(el.children[1].getAttribute('alttext'), 'R = \\rho \\frac{L}{A}'); assert.equal(el.children[1].getAttribute('aria-label'), null);
+    assert.equal(el.children[1].getAttribute('alttext'), 'R = rho frac L A', 'alttext sin barras (audit_fixes_v1, punto 8)'); assert.equal(el.children[1].getAttribute('aria-label'), null);
     // latex_coverage_v2: un comando desconocido ya no deja el tramo crudo; se degrada a texto sin $ ni barra.
     const mixed = p.richParts('Bien $x^{2}$ y mal $\\foo$ fin');
     assert.deepEqual(mixed.map(c => c.type === '#text' ? c.textContent : c.type), ['Bien ', 'math', ' y mal ', 'math', ' fin']);

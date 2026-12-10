@@ -82,7 +82,7 @@ const rendered = t => p.X('p', t);
   assert.deepEqual(kinds('x \\to \\infty'), ['x ', 'math'], 'el espacio antes del comando es texto');
 
   // Sin pegado no se arrastra el prefijo: 'f(x) = ' sigue siendo texto; pegado sin espacio sí entra.
-  assert.deepEqual(kinds('el valor 2\\cdot x es'), ['el valor ', 'math', ' es'], 'el operando pegado entra; el texto anterior no');
+  assert.deepEqual(kinds('el valor 2\\cdot x es'), ['el valor ', 'math', ' x es'], 'el operando pegado entra; una letra suelta seguida de palabra es texto (audit_fixes_v1, punto 6)');
   assert.deepEqual(kinds('Con \\frac{1}{2}.'), ['Con ', 'math', '.'], 'punto final queda como texto');
 
   // Un tramo que no convierte se degrada (latex_coverage_v2: sin barra) y no impide convertir los siguientes.

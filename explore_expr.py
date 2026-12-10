@@ -266,7 +266,7 @@ def _text(value, limit):
 
 
 RICH_NEAR = 240
-_SIGNAL_RE = re.compile(r'\\[A-Za-z]|[\^_=<>{}]|[\w)\]}]\s*[+\-*/]\s*[\w(\[\\{]')
+_SIGNAL_RE = re.compile(r'\\[A-Za-z]|[\^_=<>{}\x27!|]|[\w)\]}]\s*[+\-*/]\s*[\w(\[\\{]')
 _VAR_RE = re.compile(r'\s*[^\W\d_]\s*')
 # Tupla o intervalo numérico (igual que RICH_TUPLE de app.js): `(0,0)`, `[-1, 2.5]`.
 _TUPLE_RE = re.compile(r'\s*[(\[]\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+\s*[)\]]\s*', re.ASCII)

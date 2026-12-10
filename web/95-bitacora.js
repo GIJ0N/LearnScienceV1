@@ -206,7 +206,7 @@ function bitacoraFormView(){
   box.append(E('p','La causa raíz no se encontró'),unknown);
   let picks=[];
   box.append(E('p','Temas relacionados (máximo '+CASE_LOG_NODES_MAX+')'));
-  for(let n of goal.nodes||[]){let c=E('input');c.type='checkbox';c.value=n.id;c.checked=(existing?.node_ids||[]).includes(n.id);picks.push(c);box.append(E('small',n.name),c)}
+  for(let n of goal.nodes||[]){let c=E('input');c.type='checkbox';c.value=n.id;c.checked=(existing?.node_ids||[]).includes(n.id);picks.push(c);box.append(X('small',n.name),c)}
   box.append(B('Guardar caso',()=>{
     try{
       let input={node_ids:picks.filter(c=>c.checked).map(c=>c.value),root_cause_unknown:unknown.checked};

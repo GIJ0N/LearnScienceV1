@@ -291,6 +291,8 @@ def validate_role_env():
 # Comandos LaTeX que app.js interpreta (tablas TEX_* y parser). tests/latex_escapes.test.py los compara con app.js.
 LATEX_COMMAND_NAMES=frozenset((
     'Delta', 'Gamma', 'Lambda', 'Leftarrow', 'Leftrightarrow', 'Omega', 'Phi', 'Pi', 'Psi', 'Rightarrow',
+    'longleftarrow', 'longleftrightarrow', 'longrightarrow', 'rightleftharpoons',
+    'overset', 'stackrel', 'underset', 'xleftarrow', 'xrightarrow',
     'Sigma', 'Theta', 'Upsilon', 'Vert', 'Xi', 'alpha', 'angle', 'approx', 'arg', 'ast', 'backslash', 'bar',
     'because', 'begin', 'beta', 'binom', 'boldsymbol', 'bullet', 'cap', 'cdot', 'cdots', 'chi', 'circ',
     'cong', 'cos', 'cup', 'ddot', 'degree', 'delta', 'det', 'dfrac', 'displaystyle', 'div', 'dot', 'dots',

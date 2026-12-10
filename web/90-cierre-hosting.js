@@ -100,7 +100,7 @@ function explainBox(goal,id,ctx){
 }
 function closureCard(goal,id,ctx){
  const lesson=goal.lessons?.[id],n=goal.nodes.find(x=>x.id===id),sec=E('section');
- sec.className='closure';sec.append(E('h3','Ideas clave de «'+(n?.name||'este tema')+'»'));
+ sec.className='closure';sec.append(X('h3','Ideas clave de «'+(n?.name||'este tema')+'»'));
  const body=E('div');sec.append(body);
  const cached=closureCache.get(goal)?.get(id);
  if(cached!==undefined){body.append(closureBody(goal,id,cached,lesson))}
@@ -108,7 +108,7 @@ function closureCard(goal,id,ctx){
  sec.append(explainBox(goal,id,ctx));
  return sec;
 }
-function milestonePanel(m){const panel=E('section');panel.className='milestone';panel.setAttribute?.('role','status');panel.append(E('h3',m.awaiting_delayed?'Por confirmar otro día':m.supported?'Completado con apoyo':'Tema completado'),E('p',m.name),E('p',m.awaiting_delayed?'Lo resolviste hoy. Para darlo por aprendido falta acertarlo por tu cuenta otro día; te pondremos un repaso corto.':milestoneUnaidedText(m.unaided)),E('p',m.next_review?'Próximo repaso: '+new Date(m.next_review).toLocaleDateString('es-MX'):'Próximo repaso: aún sin fecha'),...(m.next_reason?[E('small',m.next_reason)]:[]));return panel}
+function milestonePanel(m){const panel=E('section');panel.className='milestone';panel.setAttribute?.('role','status');panel.append(E('h3',m.awaiting_delayed?'Por confirmar otro día':m.supported?'Completado con apoyo':'Tema completado'),X('p',m.name),E('p',m.awaiting_delayed?'Lo resolviste hoy. Para darlo por aprendido falta acertarlo por tu cuenta otro día; te pondremos un repaso corto.':milestoneUnaidedText(m.unaided)),E('p',m.next_review?'Próximo repaso: '+new Date(m.next_review).toLocaleDateString('es-MX'):'Próximo repaso: aún sin fecha'),...(m.next_reason?[E('small',m.next_reason)]:[]));return panel}
 function topicClosureScreen(box,goal){
  const active=closureActive(goal),m=milestoneActive(goal)?milestone:null;
  if(m)box.append(milestonePanel(m));

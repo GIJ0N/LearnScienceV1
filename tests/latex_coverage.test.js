@@ -234,4 +234,52 @@ a \le b
   assert.ok(p.richParts('El comando \\lim x').length >= 1, 'lim detectado sin $');
 }
 
+// 7. audit_fixes_v1 (puntos 2-8 de la auditoría final): puerta de fórmulas, \mathrm con comandos, \( \), modo sin $, espacios, alttext.
+{
+  const plain = t => txt(p.X('p', t));
+  // 2. Puerta: $...$ sin espacio pegado por dentro y no solo dinero es matemática.
+  for (const src of ['$f(x)$', '$P(A)$', "$y'$", "$y'' + y = 0$", '$n!$', '$x$', '$T$', '$|x|$']) {
+    assert.ok(has(p.X('p', src), 'math'), 'debe renderizar: ' + src);
+    assert.equal(plain(src).includes('$'), false, 'sin $ visibles: ' + src);
+  }
+  for (const money of ['Gasto de $50 y $30 en total.', 'Cuesta $20 o $30.', 'Pagué $5 y luego $ 7', 'Tiene $1,200 de saldo.']) {
+    assert.equal(has(p.X('p', money), 'math'), false, 'dinero no es fórmula: ' + money);
+    assert.ok(plain(money).includes('$'), 'el dinero conserva su $: ' + money);
+  }
+  // 3. \mathrm, \mathbf, \text con comandos dentro: MathML con mathvariant, sin barra visible.
+  for (const src of ['\\mathrm{N\\cdot m}', 'W/(m\\cdot K)', 'kg\\,m^{-3}', '\\mathrm{\\Omega}', '\\mathrm{\\mu m}', '\\mathrm{^\\circ C}', 'J/(kg\\cdot K)', 'Pa\\cdot s', '180\\,^\\circ\\mathrm{C}', '\\,\\mathrm{kg/m^3}']) {
+    for (const form of ['$' + src + '$', 'Valor ' + src + ' aquí.']) {
+      const out = plain(form);
+      assert.equal(/\\|mathrm|cdot|circ|Omega/.test(out), false, 'sin comandos crudos: ' + form + ' -> ' + out);
+      assert.ok(has(p.X('p', form), 'math'), 'convierte a MathML: ' + form);
+    }
+  }
+  assert.ok(p.texToMathML('\\mathrm{N\\cdot m}') !== null, '\\mathrm con comandos dentro no se rechaza');
+  assert.ok(JSON.stringify(p.texToMathML('\\mathrm{N\\cdot m}')).includes('"mathvariant":"normal"'), 'el cuerpo de \\mathrm lleva mathvariant');
+  // 5. \( \) y \[ \] se normalizan a $ / $$.
+  assert.ok(has(p.X('p', '\\( x^2 \\) y \\[ y \\]'), 'math'), '\\( \\) convierte');
+  assert.equal(plain('\\( x^2 \\) y \\[ y \\]').includes('\\'), false, 'sin barras de \\( \\)');
+  assert.equal(plain('Usa \\( \\alpha \\) aquí.'), 'Usa α aquí.', '\\( \\) con comando: texto limpio');
+  // 6. Modo sin $: no se tragan palabras ni espacios.
+  assert.equal(plain('Usa \\alpha y \\beta para aplicar'), 'Usa α y β para aplicar', 'sin $: conserva palabras');
+  assert.equal(plain('60 \\mu m y la densidad'), '60 μ m y la densidad', 'sin $: conserva « y la densidad»');
+  assert.ok(plain('\\det(A)=0 y luego').endsWith(' y luego'), 'sin $: conserva « y luego»');
+  const mixed = plain('Con $x^2$ y \\alpha luego');
+  assert.equal(mixed.includes('\\'), false, 'texto mixto: el comando suelto sin barra: ' + mixed);
+  assert.ok(mixed.includes('luego') && mixed.includes('x'), 'texto mixto conserva palabras: ' + mixed);
+  // 7. Espacio tras $, entornos nuevos, \SI y \ce.
+  assert.ok(has(p.X('p', '$ \\bar{x}$'), 'math'), '$ \\bar{x}$ renderiza');
+  assert.equal(plain('$ \\bar{x}$').includes('bar'), false, '$ \\bar{x}$ sin texto crudo');
+  for (const src of ['\\overset{a}{b}', '\\stackrel{a}{b}', '\\underset{a}{b}', '\\xrightarrow{x}', '\\xleftarrow{x}', '\\longrightarrow', '\\rightleftharpoons']) {
+    assert.ok(has(p.X('p', '$' + src + '$'), 'math'), 'comando nuevo convierte: ' + src);
+    assert.equal(plain('$' + src + '$').includes('\\'), false, 'sin barra: ' + src);
+  }
+  assert.equal(plain('Medida: \\SI{5}{m} y listo.'), 'Medida: 5 m y listo.', '\\SI{v}{u} -> v u');
+  assert.equal(plain('Compuesto \\ce{H2O} aquí.'), 'Compuesto H2O aquí.', '\\ce{...} -> cuerpo sin barras');
+  // 8. alttext sin barras para lectores de pantalla.
+  const alt = src => p.texToMathML(src).attrs.alttext;
+  assert.equal(alt('\\frac{a}{b}').includes('\\'), false, 'alttext sin barras: ' + alt('\\frac{a}{b}'));
+  assert.equal(alt('\\mathrm{N\\cdot m}').includes('\\'), false, 'alttext de \\mathrm sin barras');
+}
+
 console.log('latex_coverage.test.js: OK (' + BATTERY.length + ' expresiones)');
