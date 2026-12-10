@@ -146,6 +146,8 @@ jobs:
         run: |
           node tests/latex_coverage.test.js
           python tests/latex_coverage_backend.test.py
+      - name: Run audit fixes v1 tests
+        run: python tests/audit_fixes_v1.test.py
       - name: Run authentic performance tests
         run: |
           python tests/authentic_performance_backend.test.py

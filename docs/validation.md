@@ -705,3 +705,18 @@ Contrato: `docs/motor_practice_v1.md`. Base: informe por dominio, habilidades mo
 - Mutaciones de la revisión (cada una hace fallar su prueba): pintar registra el recordatorio; prueba en frío en milisegundos; acciones visibles sin reconocer la nota; gráfica sin escalado; edición que quita el riesgo; servidor que admite riesgo sin nota.
 - Paridad: la lista de palabras de riesgo de `learnscience/motor.py` y de `web/97-motor.js` da el mismo resultado sobre una muestra de textos.
 - Sin verificar: modelo real (Gemini) para planes y comentarios de foto; flujo completo en navegador de la pantalla de práctica (solo la prueba de humo existente, que comprueba que el botón de entrada es secundario); audio (fuera de v1).
+
+## audit_fixes_v1 (correcciones de la auditoría final)
+
+Contrato: `docs/rich_content_v1.md` (nota de versión `audit_fixes_v1`) y `docs/motor_practice_v1.md` (lista de riesgo).
+
+- `node tests/latex_coverage.test.js`, sección 7: puerta de `$...$` (símbolos y dinero), `\mathrm` con comandos, `\( \)`, modo sin `$`, espacio tras `$`, comandos nuevos, `\SI`, `\ce`, alttext sin barras.
+- `node tests/rich_content.test.js` y `node tests/bare_latex_render.test.js`: contratos que cambian a propósito. El alttext pasa a `frac a b` (antes `\frac{a}{b}`). Una letra suelta seguida de palabra es texto (`2\cdot x es` → `x es` como texto).
+- `python tests/audit_fixes_v1.test.py` (sin red): pista con `richInto` y `RICH_NOTE`, campos del modelo por `X()`, borradores (idiomas, bitácora, motor), etiquetas en español de las relaciones entre metas, tablero (motor condicional, «Más herramientas»), paridad Python/JS de la lista de riesgo de motor y «pintura en polvo» exige nota, README con PowerShell, JSON no válido en español, `start_known` como dato.
+- Mutaciones comprobadas (cada una hace fallar su prueba): volver a `E()` la pista (`audit_fixes_v1`); quitar la normalización de `\( \)` (`latex_coverage`); rechazar `\mathrm` con comandos dentro (`latex_coverage`).
+- No cubierto: `RESTORABLE_PAGES` no se amplió (bitácora, modelo, idiomas y motor exponen datos personales al recargar; solo se añadieron borradores).
+
+Pruebas antiguas que no estaban listadas en este documento (sí están en `ci.yml`):
+
+- `tests/adaptive_cycle.test.py`, `tests/accept_joint_candidate.test.py`, `tests/controlled_demo.test.py`, `tests/criterion_contract_immutability.test.py`, `tests/tutor_integrity.test.py`, `tests/repair_visual_demo.test.py`, `tests/visual_demo_seed.test.py`.
+- `tests/criterion_checkpoint.test.js`, `tests/evidence_map.test.js`, `tests/goal_relations.test.js`, `tests/goal_relations_persistence.test.py`.

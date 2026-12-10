@@ -13,13 +13,13 @@ python app_legacy.py
 
 Por defecto un solo modelo (`GEMINI_MODEL`) genera, audita y califica. Para separar la auditoría y la calificación, fija las variables antes de iniciar el servidor (ver `docs/judge_model_v1.md`):
 
-```bat
-set LEARNSCIENCE_JUDGE_MODEL=nombre-del-modelo
-set LEARNSCIENCE_AUDIT_MODEL=nombre-del-modelo
+```powershell
+$env:LEARNSCIENCE_JUDGE_MODEL="nombre-del-modelo"
+$env:LEARNSCIENCE_AUDIT_MODEL="nombre-del-modelo"
 python app_legacy.py
 ```
 
-En PowerShell: `$env:LEARNSCIENCE_JUDGE_MODEL="nombre-del-modelo"`. `set` solo vale para esa ventana de terminal; sin variables todo usa `GEMINI_MODEL`.
+Con `$env:NOMBRE="valor"` la variable vale solo para la ventana actual de PowerShell. Para guardarla en tu usuario usa `setx NOMBRE "valor"`; después cierra y vuelve a abrir PowerShell, porque `setx` no cambia la ventana que ya está abierta. Sin estas variables todo usa `GEMINI_MODEL`.
 
 ## Alojamiento, inicio de sesión y recordatorios
 
