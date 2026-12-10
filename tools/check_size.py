@@ -63,6 +63,10 @@ LIMITS = {
     # system_model_v1: módulo nuevo del modelo causal (mínimo 40 KB) y su parte de web/ (mínimo 40 KB).
     "learnscience/modelo_sistema.py": 40960,
     "web/96-modelo-sistema.js": 40960,
+    # code_practice_v1: módulos nuevos (mínimo 40 KB cada uno) y su parte de web/.
+    "learnscience/sandbox.py": 40960,
+    "learnscience/codigo.py": 40960,
+    "web/97-codigo.js": 40960,
 }
 
 

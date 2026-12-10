@@ -669,3 +669,13 @@ Contrato: `docs/system_model_v1.md`. Base: informe «Aprendizaje eficiente por d
 - `tests/judge_model.test.py` registra `make_system_model` como sitio de generación.
 - Mutaciones verificadas (cada una hace fallar su prueba): ignorar el signo intermedio de una cadena (cliente); usar relaciones marcadas (cliente); que una predicción cree `EVIDENCE` (cliente); aceptar autorrelaciones (servidor); no forzar `creates_evidence: false` al guardar (servidor); destino que no es resultado o calidad (cliente); relaciones inciertas en cadenas (cliente); permitir duplicar una pregunta el mismo día (cliente); signo no textual que rompe el guardado (servidor); perfil tomado del cliente (servidor).
 - Sin verificar: modelo real (Gemini) y generación con respuestas reales; el diagrama de nodos y flechas en pantallas anchas (fuera de esta versión); el flujo completo en navegador.
+
+## code_practice_v1 (práctica de programación verificada, D3)
+
+Contrato: `docs/code_practice_v1.md`. Base: informe por dominio, programación.
+
+- `node tests/code_practice.test.js` (cliente, sin red ni navegador): comparación de salida; orden de Parsons con sangría válida; sangría del editor; evidencia solo para escritura elegible (`code-tests-v1`, `production_kind` `code_tests`); sin `innerHTML`; aviso de activación.
+- `python tests/code_practice_sandbox.test.py` (sin red): ejecución apagada por defecto; cada construcción prohibida se rechaza con mensaje; tiempo límite real; salida recortada; entorno del hijo vacío.
+- `python tests/code_practice_backend.test.py` (Gemini simulado, SQLite temporal, sin red): la clave de predecir es la salida real; código inválido no se guarda; Parsons descarta casos que no coinciden; cualquier orden que pase cuenta; casos ocultos no salen; evidencia solo en la primera respuesta, sin ayuda y con todos los casos; idempotencia; aislamiento por perfil.
+- `python tests/code_practice_mutations.test.py` (copia del repo, sin red): aplica siete defectos (permitir import, quitar el tiempo límite, usar la salida del modelo como clave, contar ayuda, revelar ocultos, contar reintentos, ignorar el apagado) y exige que la suite falle en cada uno. Tarda unos 45 s.
+- Sin verificar: Gemini real; pantalla en navegador; pistas (no existen en v1); confirmación diferida con evidencia de código (decisión de política pendiente, ver el documento).
