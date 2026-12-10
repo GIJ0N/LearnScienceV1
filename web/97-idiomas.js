@@ -189,8 +189,8 @@ function langReviewBlock(goal){
 }
 function langWritingBlock(goal){
   let box=block('Escribe y corrige');
-  let text=langInput(E('textarea'),goal.language.target);text.maxLength=600;text.value=langUI?.draft||'';
-  text.oninput=()=>{langUI={...(langUI||{}),draft:text.value}};
+  let text=langInput(E('textarea'),goal.language.target);text.maxLength=600;text.value=langUI?.draft||'';const langDp=activeProfile?.profile_id||goal.profile_id,langDk='lang:write:'+goal.id;if(!text.value)text.value=draftLoad(langDp,langDk)||'';
+  text.oninput=()=>{langUI={...(langUI||{}),draft:text.value};draftSave(langDp,langDk,text.value)};
   box.append(text);
   let out=E('div');box.append(out);
   box.append(B('Pedir revisión',()=>task('Revisando…',async()=>{

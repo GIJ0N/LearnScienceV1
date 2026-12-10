@@ -12,7 +12,7 @@ const MOTOR_SELF_LABEL=Object.freeze({si:'Sí',a_veces:'A veces',no:'No'});
 const MOTOR_MODES=Object.freeze(['bloque','variable']);
 const MOTOR_PHOTO_TYPES=Object.freeze(['image/jpeg','image/png','image/webp']);
 // Palabras clave de riesgo sobre texto normalizado (minúsculas, sin acentos). Idéntica a MOTOR_DANGER_RE de learnscience/motor.py.
-const MOTOR_DANGER_RE=/sierr|soldad|electri|quim|acido|altura|andamio|esmeril|taladr|rectificad|cortador|horno|pistola de calor|inflamab|\bgas\b/;
+const MOTOR_DANGER_RE=/sierr|soldad|electri|electrost|quim|acido|altura|andamio|esmeril|amoladora|taladr|rectificad|cortador|cuchill|\btorno\b|fresadora|horno|curado|pistola|solvente|thinner|disolvente|inflamab|\bgas\b|alta tension|voltaje|compresor|aire comprimido|(pintura|recubrimiento)s? (en )?polvo/;
 const MOTOR_NOTICE='La app no puede comprobar la ejecución física. Lo que registras aquí es autodeclarado y no cuenta como dominio verificado.';
 let motorUI={nodeId:null,exId:null,form:null,assess:[],draft:{},photo:null,comment:null,error:'',acked:null};
 
@@ -264,11 +264,11 @@ function motorFormBlock(box,goal,ex){
   const f=motorUI.form,d=motorUI.draft||{};
   const field=(tag,value,placeholder)=>{const el=E(tag);if(tag==='input')el.type='text';el.value=value??'';el.placeholder=placeholder||'';return el};
   if(f==='session'){
-    const min=field('input',d.minutes??'15','Minutos');min.type='number';
+    const min=field('input',d.minutes??'15','Minutos');min.type='number';min.setAttribute('inputmode','decimal');
     const mode=E('select');for(const m of MOTOR_MODES){const o=E('option',m);o.value=m;if(d.mode===m)o.selected=true;mode.append(o)}
     const val=field('input',d.metric_value??'',ex.goal.metric==='si_no'?'si o no':MOTOR_METRIC_LABEL[ex.goal.metric]);
-    if(ex.goal.metric!=='si_no')val.type='number';
-    const notes=E('textarea');notes.value=d.notes??'';notes.placeholder='Notas (opcional)';
+    if(ex.goal.metric!=='si_no'){val.type='number';val.setAttribute('inputmode','decimal')}
+    const notes=E('textarea');notes.value=d.notes??'';notes.placeholder='Notas (opcional)';if(!d.notes)notes.value=draftLoad(activeProfile?.profile_id,'motor:notes:'+(ex.id||ex.name||'ejercicio'))||'';notes.oninput=()=>draftSave(activeProfile?.profile_id,'motor:notes:'+(ex.id||ex.name||'ejercicio'),notes.value);
     const keep=()=>({minutes:min.value,mode:mode.value,metric_value:val.value,notes:notes.value});
     box.append(E('small','Minutos'),min,E('small','Modo'),mode,E('small','Valor de la métrica'),val,notes);
     box.append(E('p','Antes de ver el resumen, marca cada punto de la lista:'));

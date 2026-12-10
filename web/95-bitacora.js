@@ -225,7 +225,7 @@ function caseDebriefPanel(box,goal,rec){
   }
   box.append(E('p','Debrief'));
   if(!d.closed){
-    let inputs=d.questions.map((q,i)=>{let a=E('textarea');a.value=d.answers[i]||'';a.maxLength=CASE_DEBRIEF_LIMITS.answer;box.append(E('p',q),a);return a});
+    let inputs=d.questions.map((q,i)=>{let a=E('textarea');a.value=d.answers[i]||'';a.maxLength=CASE_DEBRIEF_LIMITS.answer;const ddp=activeProfile?.profile_id||goal.profile_id,ddk='bitacora:debrief:'+rec.id+':'+i;if(!d.answers[i])a.value=draftLoad(ddp,ddk)||'';a.oninput=()=>draftSave(ddp,ddk,a.value);box.append(E('p',q),a);return a});
     box.append(B('Guardar respuestas',()=>{try{caseDebriefAnswers(goal,rec.id,inputs.map(a=>a.value),now());save();render()}catch(e){note(e.message||String(e),true)}},true));
     box.append(B('Cerrar debrief',async()=>{
       try{
@@ -263,7 +263,7 @@ function caseReviewView(){
     box.append(E('p','Síntoma: '+rec.symptom));
     if(rec.context)box.append(E('p','Contexto: '+rec.context));
     box.append(E('p','¿Cuál fue la causa y qué revisarías primero?'));
-    let a=E('textarea');a.maxLength=CASE_DEBRIEF_LIMITS.answer;a.value=ui.answer||'';box.append(a);
+    let a=E('textarea');a.maxLength=CASE_DEBRIEF_LIMITS.answer;a.value=ui.answer||'';const bdp=activeProfile?.profile_id||goal.profile_id,bdk='bitacora:answer:'+rec.id;if(!ui.answer)a.value=draftLoad(bdp,bdk)||'';a.oninput=()=>draftSave(bdp,bdk,a.value);box.append(a);
     box.append(B('Ver mi registro original',()=>{bitacoraUI={...bitacoraUI,phase:'compare',answer:a.value};render()}));
     return;
   }

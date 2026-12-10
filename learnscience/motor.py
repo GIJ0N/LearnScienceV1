@@ -23,7 +23,7 @@ MOTOR_PLAN_MIN, MOTOR_PLAN_MAX = 1, 4
 MOTOR_DATE_RE = re.compile(r'\d{4}-\d{2}-\d{2}')
 # Riesgo: palabras clave sobre el texto normalizado (minúsculas, sin acentos). Conservadora a propósito: un falso
 # positivo pide una nota de más; un falso negativo quitaría la advertencia. La lista es idéntica en app.js.
-MOTOR_DANGER_RE = re.compile(r'sierr|soldad|electri|quim|acido|altura|andamio|esmeril|taladr|rectificad|cortador|horno|pistola de calor|inflamab|\bgas\b')
+MOTOR_DANGER_RE = re.compile(r'sierr|soldad|electri|electrost|quim|acido|altura|andamio|esmeril|amoladora|taladr|rectificad|cortador|cuchill|\btorno\b|fresadora|horno|curado|pistola|solvente|thinner|disolvente|inflamab|\bgas\b|alta tension|voltaje|compresor|aire comprimido|(pintura|recubrimiento)s? (en )?polvo')
 
 PLAN_SCHEMA = core.obj_schema({'exercises': {'type': 'ARRAY', 'items': core.obj_schema({
     'name': core.T,
@@ -153,7 +153,7 @@ def make_motor_plan(data):
               'señales de error; y, si el tema usa herramientas o puede causar daño (cortes, soldadura, electricidad, químicos, alturas), '
               'una nota de seguridad concreta. No certifiques seguridad. ' + dominios.linea_de(profile, 'breve'))
     try:
-        raw = proveedor.gemini(prompt, PLAN_SCHEMA, 1200)
+        raw = proveedor.gemini(prompt+core.RICH_NOTE, PLAN_SCHEMA, 1200)
         plan = validated_plan(raw, topic)
     except ValueError as exc:
         raise ValueError('No se pudo preparar el plan; no se guardó nada. ' + str(exc))
@@ -180,7 +180,7 @@ def make_motor_photo_comment(data):
               'Di explícitamente qué no se puede juzgar por foto (medidas, interior de la pieza, función o resistencia). '
               'No describas personas ni datos personales que aparezcan.')
     try:
-        raw = proveedor.gemini(prompt, PHOTO_SCHEMA, 500, images=[(m, d) for m, d, _ in photos])
+        raw = proveedor.gemini(prompt+core.RICH_NOTE, PHOTO_SCHEMA, 500, images=[(m, d) for m, d, _ in photos])
     except ValueError as exc:
         raise ValueError('No se pudo comentar la foto. ' + str(exc))
     comment = str(raw.get('comment') or '').strip() if isinstance(raw, dict) else ''

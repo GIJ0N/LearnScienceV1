@@ -141,7 +141,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/api/logout/all':self._logout(True);return
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<=5*1024*1024:raise ValueError('Solicitud vacía o demasiado grande.')
-            payload=json.loads(self.rfile.read(size))
+            try:payload=json.loads(self.rfile.read(size))
+            except ValueError:raise ValueError('El cuerpo de la solicitud no es JSON válido.')
             core._CALL_CONTEXT.route=self.path
             if not isinstance(payload,dict):raise ValueError('Se esperaba un objeto JSON.')
             if self.path=='/api/login':self._login(payload);return

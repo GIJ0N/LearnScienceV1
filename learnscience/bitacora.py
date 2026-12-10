@@ -94,7 +94,7 @@ def case_debrief(data):
               'No des la respuesta ni la causa en las preguntas; no des ejemplos ni pistas. Las preguntas deben ser distintas entre sí. '
               + dominios.linea_de(profile, 'breve'))
     try:
-        raw = proveedor.gemini(prompt, DEBRIEF_SCHEMA, 800)
+        raw = proveedor.gemini(prompt+core.RICH_NOTE, DEBRIEF_SCHEMA, 800)
         questions = validated_questions(raw, fields['root_cause'])
     except ValueError as exc:
         raise ValueError('No se pudo preparar el debrief; el caso queda guardado sin debrief. ' + str(exc))
@@ -115,7 +115,7 @@ def case_close(data):
               + _case_block(fields, related) + ' Preguntas: ' + comun._as_data('\n'.join(questions))
               + ' Respuestas: ' + comun._as_data('\n'.join(answers)) + ' ' + dominios.linea_de(profile, 'breve'))
     try:
-        raw = proveedor.gemini(prompt, LESSON_SCHEMA, 800)
+        raw = proveedor.gemini(prompt+core.RICH_NOTE, LESSON_SCHEMA, 800)
         lessons = validated_lessons(raw)
     except ValueError as exc:
         raise ValueError('No se pudo cerrar el debrief; el caso y tus respuestas quedan guardados. ' + str(exc))

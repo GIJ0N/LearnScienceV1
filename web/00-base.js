@@ -11,6 +11,8 @@ const CRITERION_ASSESSMENT_VERSION='criterion_assessment_v1';
 const GOAL_RELATION_VERSION='goal_relation_v1';
 const GOAL_RELATION_TYPES=Object.freeze(['prerequisite','shared_principle','application','analogy','related_candidate']);
 const GOAL_RELATION_STATES=Object.freeze(['proposed','confirmed','rejected']);
+const GOAL_RELATION_LABELS=Object.freeze({prerequisite:'prerrequisito',shared_principle:'principio compartido',application:'aplicación',analogy:'analogía',related_candidate:'posible relación',proposed:'propuesta',confirmed:'confirmada',rejected:'rechazada'});
+const goalRelationLabel=k=>GOAL_RELATION_LABELS[k]||'sin clasificar';
 let criterionActivityState=null;
 const E=(t,s)=>{let e=document.createElement(t);if(s!==undefined)e.textContent=s;return e};
 const B=(s,f,alt=false)=>{let b=E('button',s);b.type='button';if(alt)b.className='quiet';b.onclick=f;return b};
