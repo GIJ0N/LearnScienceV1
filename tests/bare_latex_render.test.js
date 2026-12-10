@@ -54,15 +54,17 @@ const rendered = t => p.X('p', t);
   }
 }
 
-// 3. Comandos desconocidos o no convertibles sin `$`: quedan literales (sin romper nada).
+// 3. Sin ningún comando conocido, el texto queda literal. Un comando conocido que no convierte se degrada (latex_coverage_v2): sin `$` ni barra.
 {
-  for (const t of ['El comando \\foo{x} no se soporta', '\\frac{a}', '\\begin{matrix}a\\end{matrix}']) {
-    assert.equal(p.richParts(t), null, 'no convertible queda literal: ' + t);
-    assert.equal(rendered(t).textContent, t);
+  assert.equal(p.richParts('El comando \\foo{x} no se soporta'), null, 'sin comando conocido queda literal');
+  assert.equal(rendered('El comando \\foo{x} no se soporta').textContent, 'El comando \\foo{x} no se soporta');
+  const flat = e => e.type === '#text' ? e.textContent : (e.textContent || '') + (e.children || []).map(flat).join('');
+  for (const t of ['\\frac{a}', '\\frac{' + 'a'.repeat(250) + '}{b}']) {
+    const shown = flat(rendered(t));
+    assert.equal(shown.includes('\\'), false, 'no convertible se degrada sin barra: ' + shown.slice(0, 30));
+    assert.ok(shown.startsWith('frac{'), 'degradado a texto: ' + shown.slice(0, 30));
   }
-  const long = '\\frac{' + 'a'.repeat(250) + '}{b}';
-  assert.equal(p.richParts(long), null, 'fórmula más larga que el límite: literal');
-  assert.equal(rendered(long).textContent, long);
+  assert.ok(flat(rendered('\\begin{matrix}a\\end{matrix}')).length > 0 && !flat(rendered('\\begin{matrix}a\\end{matrix}')).includes('\\'), 'matriz válida se convierte');
 }
 
 // 6. Tramos: solo la parte matemática se convierte; el texto alrededor conserva sus espacios.
@@ -80,12 +82,12 @@ const rendered = t => p.X('p', t);
   assert.deepEqual(kinds('x \\to \\infty'), ['x ', 'math'], 'el espacio antes del comando es texto');
 
   // Sin pegado no se arrastra el prefijo: 'f(x) = ' sigue siendo texto; pegado sin espacio sí entra.
-  assert.deepEqual(kinds('el valor 2\\cdot x es'), ['el valor ', 'math', ' es'], 'el operando pegado entra; el texto anterior no');
+  assert.deepEqual(kinds('el valor 2\\cdot x es'), ['el valor ', 'math', ' x es'], 'el operando pegado entra; una letra suelta seguida de palabra es texto (audit_fixes_v1, punto 6)');
   assert.deepEqual(kinds('Con \\frac{1}{2}.'), ['Con ', 'math', '.'], 'punto final queda como texto');
 
-  // Un tramo que no convierte queda literal y no impide convertir los siguientes.
+  // Un tramo que no convierte se degrada (latex_coverage_v2: sin barra) y no impide convertir los siguientes.
   const partial = p.richParts('malo \\frac{a bueno \\frac{1}{2} fin');
-  assert.ok(partial && partial.length === 3 && partial[0].textContent === 'malo \\frac{a bueno ', 'llave sin cerrar: tramo literal');
+  assert.ok(partial && partial.length === 3 && partial[0].textContent === 'malo frac{a bueno ', 'llave sin cerrar: tramo degradado sin barra');
   assert.equal(partial[2].textContent, ' fin');
 
   // Un enunciado con texto y tramo: el texto nunca se convierte en matemática.

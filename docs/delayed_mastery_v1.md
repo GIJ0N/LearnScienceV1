@@ -89,3 +89,9 @@ Mutaciones comprobadas (se rompe, falla, se restaura, y el hash de `app.js` coin
 
 - R1: un `CURRICULUM_CONTINUED` de aviso de política solo deja de contar como pendiente cuando el tema no espera lo diferido (`dims_sufficient` y no `delayed_confirmed`). Un tema acusado sin dimensiones suficientes no se repite y el selector avanza. Prueba: `delayed_mastery_settled.test.js` (bloque 7).
 - R2: `writtenDeterministic` exige `production_kind` numeric o ordering con `ordering_steps` de al menos 4. `applyProductionResult` guarda ambos campos en el evento. Prueba: `delayed_mastery_settled.test.js` (bloques 8 y 9).
+
+## Nota: evidencia de código (code_practice_v1)
+
+`writtenDeterministic` acepta también la escritura de funciones corregida por casos: `production_kind` `code_tests`, evaluador
+`code-tests-v1`, `code_cases` de 4 o más y confianza `deterministic`. Predicciones y ordenaciones de líneas no confirman nunca. La ayuda
+impide la evidencia antes de llegar aquí; el ancla de confianza no cambia. Ver `docs/code_practice_v1.md` y `tests/code_delayed.test.js`.

@@ -191,7 +191,7 @@ function sysModelView(){
   for(let t of SYS_TYPE_ORDER){
     let col=E('section');col.append(E('h3',SYS_TYPE_LABEL[t]));
     for(let v of cols[t]){
-      let vb=E('div');vb.append(E('strong',v.name+(v.unit?` (${v.unit})`:'')));
+      let vb=E('div');vb.append(X('strong',v.name+(v.unit?` (${v.unit})`:'')));
       for(let r of model.relations.filter(x=>x.from===v.id))vb.append(sysRelationLine(model,r));
       for(let r of model.relations.filter(x=>x.from===v.id)){
         if(sysFlaggedKeys(model).has(sysRelKey(r)))continue;
@@ -207,13 +207,13 @@ function sysModelView(){
   box.append(grid);
   if(model.failure_modes?.length){
     box.append(E('h3','Modos de falla'));
-    for(let f of model.failure_modes)box.append(E('p',`${f.name}: ${f.symptom}`));
+    for(let f of model.failure_modes)box.append(X('p',`${f.name}: ${f.symptom}`));
   }
   let askBtn=B('¿Qué pasa si…?',()=>{sysUI={...sysUI,question:sysQuestion(model,sysPredictionsToday(goal)),diag:null};render()});askBtn.disabled=!canAsk;box.append(askBtn);
   if(sysUI.question){
     let q=sysUI.question;
-    box.append(E('p',q.prompt));
-    if(sysAnsweredToday(goal,q)){box.append(E('p','Ya respondiste esta pregunta hoy. Respuesta: '+q.key+'.'));box.append(E('small',q.explanation))}
+    box.append(X('p',q.prompt));
+    if(sysAnsweredToday(goal,q)){box.append(X('p','Ya respondiste esta pregunta hoy. Respuesta: '+q.key+'.'));box.append(X('small',q.explanation))}
     else if(!canAsk)box.append(E('small',`Llegaste al máximo de ${SYS_MAX_PREDICTIONS} preguntas hoy.`));
     else for(let o of q.options)box.append(B(o,()=>{
       try{let ev=sysRecordPrediction(goal,q,o);save();sysUI={...sysUI,lastFeedback:ev.correct?'Acertaste.':`La respuesta era: ${q.key}.`};render()}
@@ -227,7 +227,7 @@ function sysModelView(){
   }
   if(sysUI.diag){
     let dq=sysUI.diag;
-    box.append(E('p',`Síntoma: ${dq.symptom}. ¿Qué variable revisarías primero?`));
+    box.append(X('p',`Síntoma: ${dq.symptom}. ¿Qué variable revisarías primero?`));
     if(sysAnsweredToday(goal,dq))box.append(E('p','Ya respondiste este diagnóstico hoy.'));
     else if(!canAsk)box.append(E('small',`Llegaste al máximo de ${SYS_MAX_PREDICTIONS} preguntas hoy.`));
     else for(let o of dq.options)box.append(B(o.name,()=>{

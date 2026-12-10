@@ -147,3 +147,28 @@ Safari/iPhone reales (MathML Core, barra de direcciones dinámica, `range` táct
 ## Nota de versión: escapes LaTeX
 
 La salida del modelo ya no pierde la barra de `\frac`, `\beta`, `\times` y similares, ni falla con escapes JSON inválidos como `\sqrt` o `\alpha`. La reparación ocurre antes de cualquier recorte, dentro de `gemini()`, y no cambia ninguna regla de render ni de `compact()`. Detalles y límites en `docs/latex_escapes_v1.md`.
+
+## Nota de versión: cobertura LaTeX v2
+
+Se amplía el convertidor de `web/05-rich-math.js` (sin bibliotecas externas, MathML puro, sin `innerHTML`): límites con `munder`/`msub`, acentos con `mover`, `\sqrt[n]`, `\binom`, `\left…\right` con delimitadores extendidos, entornos `matrix`/`pmatrix`/`bmatrix`/`vmatrix`/`Bmatrix`/`cases`/`aligned`/`align*`/`array` (≤ 10×10), fuentes (`\mathbb`, `\mathcal`, `\mathbf`, `\boldsymbol`, `\mathit`, `\mathsf`), símbolos y letras griegas que faltaban, y `\displaystyle`, `\textstyle`, `\limits`, `\nolimits` (se ignoran).
+
+Cambios de contrato: un comando desconocido dentro de una fórmula ya no la rechaza; se dibuja como su nombre en texto recto, sin barra. Un tramo que no convierte (llaves desbalanceadas o fórmula inválida) se muestra como texto sin `$` ni barra de comando, nunca crudo. Las fórmulas sin `$` se detectan también con `\lim`, `\sum`, `\%` y los comandos nuevos, y el tramo cubre el límite completo de `\lim_{…} \frac{…}{…}`. `learnscience/core.py` (`LATEX_COMMAND_NAMES`) se regenera desde las tablas de `app.js`; `tests/latex_escapes.test.py` lo verifica.
+
+Superíndices sin base (`30^\circ C`) se pintan sin «^» suelto. Fuera de alcance: entornos fuera de la lista, `\begin` anidados dentro de `\text`, `\operatorname` con subíndice en display (se usa `munder` como `\lim`), y el ancho de los símbolos en Safari. Sin validar: Gemini real y la calidad de las fórmulas que genera; no cambia ninguna regla de evidencia ni de tutor. Compatibilidad: las fórmulas que antes se mostraban crudas ahora se convierten; no se migra ningún dato. Reversión: revertir el commit de la rama `fix/latex-coverage-v2`.
+
+## Nota de versión: correcciones de la auditoría final (`audit_fixes_v1`)
+
+Contrato de decisión (`web/05-rich-math.js`, `richParts`):
+
+- `$...$` se convierte si la señal es matemática (`richSignal`: comando, `^ _ = < > { } ' ! |`, operador entre operandos, tupla) o si el contenido es un símbolo (`RICH_SYMBOLIC`: una letra con prima o factorial, como `$y'$` y `$n!$`, o una llamada como `$f(x)$` y `$P(A)$`). Un `$` pegado a letra o dígito, un `$` seguido de espacio sin señal, o un monto de dinero (`$50 y $30`, `$20`) no se convierten.
+- `\( \)` y `\[ \]` se normalizan a `$` y `$$` antes de decidir.
+- `\mathrm`, `\mathbf`, `\mathit`, `\mathsf` y `\text`/`\textrm`/`\textbf` con comandos, `^` o `_` dentro se parsean como secuencia con `mathvariant`. Solo se admiten comandos conocidos dentro; uno desconocido hace fallar la fórmula (se degrada).
+- Sin `$`: una letra minúscula suelta («y», «m») sigue la fórmula solo si después viene un operador, un dígito o el final. Una mayúscula (unidad `C` de `^\circ C`) sí sigue. En texto mixto, un comando suelto se degrada con `texStrip`, nunca con barra.
+- Nuevos: `\overset`, `\stackrel`, `\underset`, `\xrightarrow`, `\xleftarrow`, `\longrightarrow`, `\longleftarrow`, `\longleftrightarrow`, `\rightleftharpoons`, `\SI{v}{u}` (→ `v u`) y `\ce{…}` (→ cuerpo sin barras).
+- `alttext` del `<math>` es el LaTeX degradado con `texStrip` (sin barras, llaves como espacio): `\frac{a}{b}` → `frac a b`. Cambio de contrato respecto a `rich_content_v1`, que guardaba el LaTeX original.
+- La pista de `/api/hint` se pinta con `richInto` y su prompt lleva `RICH_NOTE`. El texto del modelo de las vistas de práctica, reto, repaso, modelo, bitácora, mapa, ruta, explorar, panel y lecciones pasa por `X()`. El texto del aprendiz (respuestas, la letra de la bitácora, el «Tú:» de Beto) no se interpreta.
+- Espejo en Python: `explore_expr.py` (`_SIGNAL_RE`) y `learnscience/core.py` (`LATEX_COMMAND_NAMES`) siguen las mismas tablas; `tests/latex_escapes.test.py` y `tests/rich_content_backend.test.py` lo comprueban.
+
+Pruebas: `tests/latex_coverage.test.js` (sección 7), `tests/rich_content.test.js`, `tests/bare_latex_render.test.js` y `tests/audit_fixes_v1.test.py`.
+
+El `aria-label` de los nodos de la ruta se construye con `texStrip` (sin barras ni llaves). Fuera de alcance: el espejo de `has_math_signal` en Python no incluye la puerta `RICH_SYMBOLIC` (solo afecta a `clip_rich`, que usa la señal).

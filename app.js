@@ -11,6 +11,8 @@ const CRITERION_ASSESSMENT_VERSION='criterion_assessment_v1';
 const GOAL_RELATION_VERSION='goal_relation_v1';
 const GOAL_RELATION_TYPES=Object.freeze(['prerequisite','shared_principle','application','analogy','related_candidate']);
 const GOAL_RELATION_STATES=Object.freeze(['proposed','confirmed','rejected']);
+const GOAL_RELATION_LABELS=Object.freeze({prerequisite:'prerrequisito',shared_principle:'principio compartido',application:'aplicación',analogy:'analogía',related_candidate:'posible relación',proposed:'propuesta',confirmed:'confirmada',rejected:'rechazada'});
+const goalRelationLabel=k=>GOAL_RELATION_LABELS[k]||'sin clasificar';
 let criterionActivityState=null;
 const E=(t,s)=>{let e=document.createElement(t);if(s!==undefined)e.textContent=s;return e};
 const B=(s,f,alt=false)=>{let b=E('button',s);b.type='button';if(alt)b.className='quiet';b.onclick=f;return b};
@@ -22,7 +24,8 @@ const VISUAL_CSS=`
 :root[data-theme="dark"] .status-pill.good{color:var(--go)}
 button{font:inherit;font-weight:700;min-height:44px;background:var(--go);color:var(--on-go);border:0;border-bottom:4px solid var(--go-deep);border-radius:14px;padding:10px 18px;margin:5px;cursor:pointer;transition:transform .12s ease,border-bottom-width .12s ease}button:hover:not(:disabled){filter:brightness(1.06)}button:active:not(:disabled){transform:translateY(2px);border-bottom-width:2px}:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--info);outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed}.quiet{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:4px solid var(--line)}.quiet:active:not(:disabled){border-bottom-width:2px}input,textarea,select{font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--muted);border-radius:12px;padding:12px 14px;margin:8px 0;width:100%;min-height:44px}textarea{min-height:118px;resize:vertical}label{color:var(--ink)}.notice{color:var(--sun)}.ok{color:var(--go-deep)}.err{color:var(--bad)}small{color:var(--muted)}.two{display:flex;gap:10px;flex-wrap:wrap}.tag{display:inline-block;background:var(--unknown-bg);padding:5px 9px;border-radius:999px;margin:3px}pre{white-space:pre-wrap;font:inherit;background:var(--unknown-bg);border:1px solid var(--line);border-radius:12px;padding:13px}#status{min-height:0;position:sticky;top:78px;z-index:19;width:max-content;max-width:100%;padding:0}#status:not(:empty){padding:8px 12px;margin:0 0 10px;background:var(--surface);border:1px solid currentColor;border-radius:12px}
 :root[data-theme="dark"] .ok{color:var(--go)}
-.goal-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px}.goal-hero .hero-copy{max-width:48rem}.goal-stats{display:grid;grid-template-columns:repeat(3,minmax(96px,1fr));gap:9px;min-width:min(100%,330px)}.stat{padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--unknown-bg)}.stat strong{display:block;font-size:1.3rem;color:var(--ink)}.stat span{font-size:.78rem;color:var(--muted)}.action-row{display:flex;gap:7px;flex-wrap:wrap;margin:16px -5px 0}.activity-panel{max-width:850px;margin-left:auto;margin-right:auto}.activity-kicker{color:var(--go-deep);font-size:.8rem;font-weight:700}.criterion-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.46fr);gap:20px;align-items:start}.criterion-options{display:grid;gap:9px;margin:14px 0}.criterion-option{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:10px;margin:0;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer}.criterion-option:hover{border-color:var(--muted)}.criterion-option:has(input:checked){border-color:var(--go);background:var(--good-bg)}.criterion-option input{width:auto;min-height:0;margin:3px 0;accent-color:var(--go)}.criterion-aside{position:sticky;top:92px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--unknown-bg)}.criterion-card{padding:13px;margin:10px 0;border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:12px;background:var(--surface)}.criterion-card.satisfied{border-left-color:var(--go)}.criterion-card.partial{border-left-color:var(--sun)}.criterion-card.not-satisfied{border-left-color:var(--bad)}.criterion-card.not-evaluated{border-left-color:var(--info)}.criterion-card strong{display:block}.criterion-card small{display:block;margin-top:4px}.feedback-note{padding:11px 13px;border-radius:12px;background:var(--unknown-bg);border:1px solid var(--line)}
+.goal-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px}.goal-hero .hero-copy{max-width:48rem}.goal-stats{display:grid;grid-template-columns:repeat(3,minmax(96px,1fr));gap:9px;min-width:min(100%,330px)}.stat{padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--unknown-bg)}.stat strong{display:block;font-size:1.3rem;color:var(--ink)}.stat span{font-size:.78rem;color:var(--muted)}.action-row{display:flex;gap:7px;flex-wrap:wrap;margin:16px -5px 0}.activity-panel{max-width:850px;margin-left:auto;margin-right:auto}
+.code-editor{width:100%;min-height:44px;box-sizing:border-box;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;line-height:1.45}.activity-kicker{color:var(--go-deep);font-size:.8rem;font-weight:700}.criterion-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.46fr);gap:20px;align-items:start}.criterion-options{display:grid;gap:9px;margin:14px 0}.criterion-option{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:10px;margin:0;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer}.criterion-option:hover{border-color:var(--muted)}.criterion-option:has(input:checked){border-color:var(--go);background:var(--good-bg)}.criterion-option input{width:auto;min-height:0;margin:3px 0;accent-color:var(--go)}.criterion-aside{position:sticky;top:92px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--unknown-bg)}.criterion-card{padding:13px;margin:10px 0;border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:12px;background:var(--surface)}.criterion-card.satisfied{border-left-color:var(--go)}.criterion-card.partial{border-left-color:var(--sun)}.criterion-card.not-satisfied{border-left-color:var(--bad)}.criterion-card.not-evaluated{border-left-color:var(--info)}.criterion-card strong{display:block}.criterion-card small{display:block;margin-top:4px}.feedback-note{padding:11px 13px;border-radius:12px;background:var(--unknown-bg);border:1px solid var(--line)}
 :root[data-theme="dark"] .activity-kicker{color:var(--go)}
 .plan-list{list-style:none;margin:0;padding:0}.plan-topic{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.plan-name{margin:0;flex:1 1 12rem;font-weight:700}.more-practice{margin-top:12px}
 .map-panel{padding:0;overflow:visible}.map-panel>h2,.map-panel>.map-intro,.map-panel>.map-warning{margin-left:24px;margin-right:24px}.map-panel>h2{padding-top:24px}.network-workspace{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:610px;border-top:1px solid var(--line)}.network-main{min-width:0;background:#06111b}.network-toolbar{display:flex;align-items:center;gap:7px;padding:12px;border-bottom:1px solid var(--line);background:var(--surface)}.network-toolbar input{margin:0;min-width:140px}.network-toolbar button{padding:8px 11px;margin:0}.network-search-state{min-width:8rem;color:var(--muted);font-size:.8rem}.network-viewport{position:relative;min-height:548px;overflow:hidden;touch-action:none;cursor:grab}.network-viewport.is-panning{cursor:grabbing}.network-canvas{display:block;width:100%;height:548px;min-width:620px}.network-edge{stroke:#496172;stroke-width:2;fill:none;opacity:.72}.network-node{cursor:pointer}.network-node .node-halo{opacity:.16}.network-node text{pointer-events:none}.network-node.is-muted{opacity:.2}.network-node.is-selected .node-core{stroke-width:4}.network-details{border-left:1px solid var(--line);padding:20px;background:var(--surface)}.network-details h3{font-size:1.25rem;margin-top:0}.network-details .detail-status{color:var(--go-deep)}.network-dim{padding:10px 0;border-top:1px solid var(--line)}.network-legend{display:flex;gap:8px;flex-wrap:wrap;margin:12px 24px 20px}.legend-item{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:.8rem}.legend-dot{width:9px;height:9px;border-radius:50%}.network-list{margin:0 24px 24px}.network-list summary{cursor:pointer;color:var(--info)}.network-list-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;margin-top:12px}.network-list-grid button{margin:0;text-align:left}.map-warning{color:var(--sun)}
@@ -64,67 +67,135 @@ function preferredTheme(){let saved=null;try{saved=localStorage.getItem(THEME_KE
 function applyTheme(theme){let root=document?.documentElement;if(root){if(root.dataset)root.dataset.theme=theme;else try{root.setAttribute?.('data-theme',theme)}catch{}}return theme}
 function toggleTheme(){let next=(document?.documentElement?.dataset?.theme||preferredTheme())==='dark'?'light':'dark';applyTheme(next);try{localStorage.setItem(THEME_KEY,next)}catch{}return next}
 function installVisualTheme(){if(!document?.head||document.getElementById?.('ruta-visual-v2'))return false;let style=E('style');style.id='ruta-visual-v2';style.textContent=VISUAL_CSS;document.head.append(style);applyTheme(preferredTheme());return true}
-// ===== rich_content_v1: fórmulas legibles (LaTeX acotado -> MathML con nodos DOM) y «Explora la relación» =====
+// ===== rich_content_v1 + latex_coverage_v2: fórmulas legibles (LaTeX acotado -> MathML con nodos DOM) y «Explora la relación» =====
 const RICH_VERSION='rich_content_v1',MATHML_NS='http://www.w3.org/1998/Math/MathML',SVG_NS='http://www.w3.org/2000/svg';
-const RICH_MAX_TEXT=8000,RICH_MAX_FORMULA=240,RICH_MAX_FORMULAS=24,TEX_MAX_TOKENS=400,TEX_MAX_DEPTH=8,TEX_MAX_NODES=600;
-const TEX_GREEK=new Map(Object.entries({alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',varepsilon:'ε',zeta:'ζ',eta:'η',theta:'θ',vartheta:'ϑ',iota:'ι',kappa:'κ',lambda:'λ',mu:'μ',nu:'ν',xi:'ξ',pi:'π',rho:'ρ',sigma:'σ',tau:'τ',phi:'φ',varphi:'φ',chi:'χ',psi:'ψ',omega:'ω',Gamma:'Γ',Delta:'Δ',Theta:'Θ',Lambda:'Λ',Xi:'Ξ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Omega:'Ω'}));
-const TEX_SYMBOLS=new Map(Object.entries({cdot:'⋅',times:'×',pm:'±',mp:'∓',le:'≤',leq:'≤',ge:'≥',geq:'≥',neq:'≠',ne:'≠',approx:'≈',infty:'∞',to:'→',rightarrow:'→',circ:'°',partial:'∂',ldots:'…',cdots:'…',dots:'…'}));
+const RICH_MAX_TEXT=8000,RICH_MAX_FORMULA=240,RICH_MAX_FORMULAS=24,TEX_MAX_TOKENS=400,TEX_MAX_DEPTH=8,TEX_MAX_NODES=600,TEX_MAX_ROWS=10,TEX_MAX_COLS=10;
+const TEX_GREEK=new Map(Object.entries({alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',varepsilon:'ε',zeta:'ζ',eta:'η',theta:'θ',vartheta:'ϑ',iota:'ι',kappa:'κ',lambda:'λ',mu:'μ',nu:'ν',xi:'ξ',pi:'π',rho:'ρ',varrho:'ϱ',sigma:'σ',varsigma:'ς',tau:'τ',upsilon:'υ',phi:'φ',varphi:'φ',chi:'χ',psi:'ψ',omega:'ω',Gamma:'Γ',Delta:'Δ',Theta:'Θ',Lambda:'Λ',Xi:'Ξ',Pi:'Π',Sigma:'Σ',Upsilon:'Υ',Phi:'Φ',Psi:'Ψ',Omega:'Ω'}));
+const TEX_SYMBOLS=new Map(Object.entries({longrightarrow:'⟶',longleftarrow:'⟵',longleftrightarrow:'⟷',rightleftharpoons:'⇌',cdot:'⋅',times:'×',pm:'±',mp:'∓',le:'≤',leq:'≤',ge:'≥',geq:'≥',neq:'≠',ne:'≠',approx:'≈',infty:'∞',to:'→',rightarrow:'→',circ:'°',partial:'∂',ldots:'…',cdots:'…',dots:'…',nabla:'∇',hbar:'ℏ',ell:'ℓ',oint:'∮',iint:'∬',angle:'∠',perp:'⊥',parallel:'∥',mid:'∣',cap:'∩',cup:'∪',emptyset:'∅',varnothing:'∅',neg:'¬',lnot:'¬',land:'∧',lor:'∨',equiv:'≡',in:'∈',notin:'∉',subset:'⊂',subseteq:'⊆',supset:'⊃',supseteq:'⊇',forall:'∀',exists:'∃',Rightarrow:'⇒',Leftarrow:'⇐',Leftrightarrow:'⇔',leftarrow:'←',leftrightarrow:'↔',mapsto:'↦',implies:'⟹',iff:'⟺',propto:'∝',sim:'∼',simeq:'≃',cong:'≅',ll:'≪',gg:'≫',prime:'′',degree:'°',therefore:'∴',because:'∵',star:'⋆',ast:'∗',bullet:'•',div:'÷',backslash:'\\',langle:'⟨',rangle:'⟩',lfloor:'⌊',rfloor:'⌋',lceil:'⌈',rceil:'⌉',vert:'|',Vert:'‖'}));
 const TEX_BIGOPS=new Map(Object.entries({sum:'∑',int:'∫',prod:'∏'}));
 const TEX_FUNCS=new Set(['sin','cos','tan','ln','log','exp']);
-const TEX_TEXTCMDS=new Set(['text','mathrm','textrm','mathbf','textbf']);
+// Operadores con límites: en display el subíndice va debajo (munder); en línea, como subíndice (msub).
+const TEX_OPLIM=new Set(['lim','max','min','sup','inf','det','arg']);
+const TEX_TEXTCMDS=new Set(['text','mathrm','textrm','textbf']);
+const TEX_OPNAME=new Set(['operatorname']);
+const TEX_ACCENTS=new Map(Object.entries({bar:'¯',overline:'¯',hat:'^',widehat:'^',tilde:'˜',widetilde:'˜',vec:'→',overrightarrow:'→',dot:'˙',ddot:'¨'}));
+const TEX_FONTS=new Map(Object.entries({mathbb:'double-struck',mathcal:'script',mathbf:'bold',boldsymbol:'bold',mathit:'italic',mathsf:'sans-serif',mathrm:'normal',text:'normal',textrm:'normal',textbf:'bold'}));
+// Cuerpo de \mathrm, \text... (con \comandos, ^ o _ dentro) o llaves: `{...}` equilibradas, o null.
+const texGroup=(s,i)=>{if(s[i]!=='{')return null;let d=0;for(let k=i;k<s.length;k++){let c=s[k];if(c==='\\'){k++;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return {body:s.slice(i+1,k),end:k+1}}return null};
+// Contenido de $...$ sin señal que aun así es símbolo: una letra con prima o factorial (`$y'$`, `$n!$`) o una llamada (`$f(x)$`, `$P(A)$`).
+const RICH_SYMBOLIC=/^\p{L}(?:'{1,2}|!)?$|^\p{L}\s*\([^()]+\)$/u;
+const TEX_DOUBLE={R:'ℝ',N:'ℕ',Z:'ℤ',Q:'ℚ',C:'ℂ',P:'ℙ'};
+// Estilos y límites que no cambian la lectura: se ignoran sin romper la fórmula.
+const TEX_IGNORED=new Set(['displaystyle','textstyle','scriptstyle','limits','nolimits']);
+const TEX_ENV_CMDS=new Set(['begin','end']);
+const TEX_DELIM_CMDS=new Set(['langle','rangle','lfloor','rfloor','lceil','rceil','vert','Vert']);
+// Entornos: [apertura, cierre, alineación de columnas ('spec' = la del propio entorno)].
+const TEX_ENVS={matrix:['','','center'],pmatrix:['(',')','center'],bmatrix:['[',']','center'],vmatrix:['|','|','center'],Bmatrix:['{','}','center'],cases:['{','','left'],aligned:['','','right left'],'align*':['','','right left'],array:['','','spec']};
+const TEX_ESC={'|':'‖'};
 const TEX_FRAC=new Set(['frac','dfrac','tfrac']);
 const TEX_SPACES=new Map([[',','0.17em'],[';','0.28em'],[':','0.22em'],['!','0'],[' ','0.28em'],['quad','1em'],['qquad','2em']]);
 function texTokens(s){let t=[],i=0;while(i<s.length){let c=s[i];if(c===' '||c==='\t'||c==='\n'){i++;continue}
- if(c==='\\'){let m=/^[A-Za-z]+/.exec(s.slice(i+1));if(m){let name=m[0];i+=1+name.length;if(TEX_TEXTCMDS.has(name)){while(s[i]===' ')i++;if(s[i]!=='{')return null;let j=s.indexOf('}',i);if(j<0)return null;let body=s.slice(i+1,j);if(!body||/[\\{$]/.test(body))return null;t.push({k:'text',v:body});i=j+1}else t.push({k:'cmd',v:name})}else{let d=s[i+1];if(d===undefined||!',;:! %{}$'.includes(d))return null;t.push({k:'esc',v:d});i+=2}}
+ if(c==='\\'){let m=/^[A-Za-z]+/.exec(s.slice(i+1));if(m){let name=m[0];i+=1+name.length;
+   if(TEX_ENV_CMDS.has(name)){let e=/^\{([A-Za-z]+\*?)\}/.exec(s.slice(i));if(!e||!Object.prototype.hasOwnProperty.call(TEX_ENVS,e[1]))return null;i+=e[0].length;t.push({k:name,v:e[1]})}
+   else if(TEX_OPNAME.has(name)){if(s[i]==='*')i++;while(s[i]===' ')i++;if(s[i]!=='{')return null;let j=s.indexOf('}',i);if(j<0)return null;let body=s.slice(i+1,j);if(!body||/[\\{$]/.test(body))return null;t.push({k:'opname',v:body});i=j+1}
+   else if(TEX_TEXTCMDS.has(name)){while(s[i]===' ')i++;let g=texGroup(s,i);if(!g||!g.body||/\$/.test(g.body)||(g.body.match(/\\[A-Za-z]+/g)||[]).some(c=>!TEX_GREEK.has(c.slice(1))&&!TEX_SYMBOLS.has(c.slice(1))))return null;i=g.end;if(!/[\\{}^_]/.test(g.body)){t.push({k:'text',v:g.body});}else{let inner=texTokens(g.body);if(!inner)return null;t.push({k:'cmd',v:name},{k:'{'},...inner,{k:'}'})}}
+   else if(name==='SI'){let g1=texGroup(s,i),g2=g1&&texGroup(s,g1.end);if(!g1||!g2)return null;i=g2.end;let a=texTokens(g1.body),b=texTokens(g2.body);if(!a||!b)return null;t.push(...a,{k:'text',v:' '},...b)}
+   else if(name==='ce'){let g=texGroup(s,i);if(!g)return null;i=g.end;let plain=texStrip(g.body).replace(/[{}]/g,'').trim();if(!plain)return null;t.push({k:'text',v:plain})}
+   else t.push({k:'cmd',v:name})}
+  else{let d=s[i+1];if(d==='\\'){t.push({k:'nl'});i+=2}else if(d!==undefined&&',;:! %{}$#&_|'.includes(d)){t.push({k:'esc',v:d});i+=2}else return null}}
  else if(c>='0'&&c<='9'){let m=/^\d+(?:[.,]\d+)?/.exec(s.slice(i));t.push({k:'num',v:m[0]});i+=m[0].length}
  else if((c>='A'&&c<='Z')||(c>='a'&&c<='z')){t.push({k:'id',v:c});i++}
  else if(c==='{'||c==='}'||c==='^'||c==='_'){t.push({k:c});i++}
- else if('+-=<>/()[]|,;:!.*'.includes(c)){t.push({k:'op',v:c});i++}
+ else if(c==='&'){t.push({k:'amp'});i++}
+ else if("+-=<>/()[]|,;:!.*'".includes(c)){t.push({k:'op',v:c});i++}
  else if(c.charCodeAt(0)>127&&!(c>='\ud800'&&c<='\udfff')){t.push({k:'u',v:c});i++}
  else return null;if(t.length>TEX_MAX_TOKENS)return null}return t}
-function texParse(tokens){let pos=0,count=0;const fail=()=>{throw new RangeError('tex')},peek=()=>tokens[pos],bump=()=>{if(++count>TEX_MAX_NODES)fail()};
+function texParse(tokens,display){let pos=0,count=0;const fail=()=>{throw new RangeError('tex')},peek=()=>tokens[pos],bump=()=>{if(++count>TEX_MAX_NODES)fail()};
  function seq(stop,depth){if(depth>TEX_MAX_DEPTH)fail();let c=[];for(;;){let tk=peek();if(!tk){if(stop)fail();break}if(tk.k==='}'){if(stop==='}')break;fail()}if(tk.k==='cmd'&&tk.v==='right'){if(stop==='right')break;fail()}c.push(atom(depth))}return {t:'row',c}}
  function group(depth){if(!peek()||peek().k!=='{')fail();pos++;let r=seq('}',depth+1);pos++;return r}
  function arg(depth){let tk=peek();if(!tk)fail();if(tk.k==='{')return group(depth);if(tk.k==='num'&&tk.v.length>1){let extra=texTokens(tk.v.slice(1));if(!extra)fail();tokens.splice(pos,1,{k:'num',v:tk.v[0]},...extra)}return base(depth+1)}
- function atom(depth){let b=base(depth),sub=null,sup=null;for(;;){let tk=peek();if(tk&&tk.k==='^'){if(sup)fail();pos++;sup=arg(depth)}else if(tk&&tk.k==='_'){if(sub)fail();pos++;sub=arg(depth)}else break}bump();if(sub&&sup)return {t:'subsup',b,sub,sup};if(sup)return {t:'sup',b,sup};if(sub)return {t:'sub',b,sub};return b}
- function delim(){let tk=tokens[pos++];if(!tk)fail();if(tk.k==='op'&&'()[]|.'.includes(tk.v))return tk.v==='.'?'':tk.v;if(tk.k==='esc'&&(tk.v==='{'||tk.v==='}'))return tk.v;fail()}
+ function atom(depth){let b=base(depth),sub=null,sup=null;for(;;){let tk=peek();if(tk&&tk.k==='cmd'&&TEX_IGNORED.has(tk.v)){pos++;continue}if(tk&&tk.k==='^'){if(sup)fail();pos++;sup=arg(depth)}else if(tk&&tk.k==='_'){if(sub)fail();pos++;sub=arg(depth)}else break}bump();
+  if(sub&&!sup&&display&&b.t==='opl')return {t:'under',b,sub};if(sub&&sup)return {t:'subsup',b,sub,sup};if(sup)return {t:'sup',b,sup};if(sub)return {t:'sub',b,sub};return b}
+ function delim(){let tk=tokens[pos++];if(!tk)fail();if(tk.k==='op'&&'()[]|.'.includes(tk.v))return tk.v==='.'?'':tk.v;if(tk.k==='esc'&&'{}|'.includes(tk.v))return TEX_ESC[tk.v]||tk.v;if(tk.k==='cmd'&&TEX_DELIM_CMDS.has(tk.v))return TEX_SYMBOLS.get(tk.v);fail()}
+ // Celda de una matriz o de un entorno: átomos hasta & , \\ o \end.
+ function cell(depth){let c=[];for(;;){let tk=peek();if(!tk)fail();if(tk.k==='amp'||tk.k==='nl'||tk.k==='end')break;c.push(atom(depth))}return {t:'row',c}}
+ function arraySpec(){if(!peek()||peek().k!=='{')fail();pos++;let a=[];for(;;){let tk=peek();if(!tk)fail();pos++;if(tk.k==='}')break;let cv=tk.v;if(tk.k==='id'&&'lcr'.includes(cv))a.push(cv==='l'?'left':cv==='r'?'right':'center');else if(tk.k==='op'&&cv==='|'){}else fail()}if(!a.length)fail();return a}
+ function env(name,depth){let spec=TEX_ENVS[name],align=spec[2]==='spec'?arraySpec():spec[2].split(' '),rows=[],row=[];
+  for(;;){let cl=cell(depth+1);row.push(cl);let tk=peek();if(!tk)fail();
+   if(tk.k==='amp'){pos++;continue}
+   if(tk.k==='nl'){pos++;rows.push(row);row=[];continue}
+   if(tk.k==='end'){if(tk.v!==name)fail();pos++;if(!(rows.length&&row.length===1&&!cl.c.length))rows.push(row);break}
+   fail()}
+  if(rows.length>TEX_MAX_ROWS||rows.some(r=>r.length>TEX_MAX_COLS))fail();
+  let tbl={t:'table',rows,align};return spec[0]||spec[1]?{t:'fenced',open:spec[0],close:spec[1],c:[tbl]}:tbl}
+ function command(n,depth){
+  if(TEX_FRAC.has(n)){let a=arg(depth),b=arg(depth);return {t:'frac',a,b}}
+  if(n==='binom'){let a=arg(depth),b=arg(depth);return {t:'binom',a,b}}
+  if(n==='sqrt'){let nx=peek();if(nx&&nx.k==='op'&&nx.v==='['){pos++;let c=[];for(;;){let t2=peek();if(!t2)fail();if(t2.k==='op'&&t2.v===']'){pos++;break}c.push(atom(depth+1))}let body=arg(depth);return {t:'root',idx:{t:'row',c},body}}return {t:'sqrt',body:arg(depth)}}
+  if(TEX_ACCENTS.has(n))return {t:'acc',b:arg(depth),ch:TEX_ACCENTS.get(n)};
+  if(TEX_FONTS.has(n))return {t:'font',v:TEX_FONTS.get(n),b:arg(depth)};
+  if(TEX_GREEK.has(n))return {t:'mi',v:TEX_GREEK.get(n)};if(TEX_SYMBOLS.has(n))return {t:'mo',v:TEX_SYMBOLS.get(n)};if(TEX_BIGOPS.has(n))return {t:'mo',v:TEX_BIGOPS.get(n),big:true};
+  if(n==='overset'||n==='stackrel'){let a=arg(depth),b=arg(depth);return {t:'over2',a,b}}
+  if(n==='underset'){let a=arg(depth),b=arg(depth);return {t:'under2',a,b}}
+  if(n==='xrightarrow'||n==='xleftarrow')return {t:'xarr',ch:n==='xrightarrow'?'→':'←',a:arg(depth)};
+  if(TEX_OPLIM.has(n))return {t:'opl',v:n};if(TEX_FUNCS.has(n))return {t:'mi',v:n};if(TEX_SPACES.has(n))return {t:'mspace',w:TEX_SPACES.get(n)};
+  if(TEX_IGNORED.has(n))return {t:'row',c:[]};
+  if(n==='left'){let open=delim(),inner=seq('right',depth+1);if(!peek()||peek().k!=='cmd'||peek().v!=='right')fail();pos++;let close=delim();return {t:'fenced',open,close,c:inner.c}}
+  if(n==='right')fail();
+  // Degradación: un comando desconocido se dibuja como su nombre en texto recto, sin barra.
+  return {t:'mtext',v:n}}
  function base(depth){if(depth>TEX_MAX_DEPTH)fail();let tk=tokens[pos++];if(!tk)fail();bump();
   switch(tk.k){case 'num':return {t:'mn',v:tk.v};case 'id':return {t:'mi',v:tk.v};case 'u':return /\p{L}/u.test(tk.v)?{t:'mi',v:tk.v}:{t:'mo',v:tk.v};
-   case 'op':return {t:'mo',v:tk.v==='-'?'−':tk.v==='*'?'∗':tk.v};case 'text':return {t:'mtext',v:tk.v};
-   case 'esc':return TEX_SPACES.has(tk.v)?{t:'mspace',w:TEX_SPACES.get(tk.v)}:{t:'mo',v:tk.v};
+   case 'op':return {t:'mo',v:tk.v==='-'?'−':tk.v==='*'?'∗':tk.v==='\''?'′':tk.v};case 'text':return {t:'mtext',v:tk.v};case 'opname':return {t:'opl',v:tk.v};
+   case 'esc':return TEX_SPACES.has(tk.v)?{t:'mspace',w:TEX_SPACES.get(tk.v)}:{t:'mo',v:TEX_ESC[tk.v]||tk.v};
    case '{':pos--;return group(depth);
-   case 'cmd':{let n=tk.v;
-    if(TEX_FRAC.has(n)){let a=arg(depth),b=arg(depth);return {t:'frac',a,b}}
-    if(n==='sqrt'){let nx=peek();if(nx&&nx.k==='op'&&nx.v==='['){pos++;let c=[];for(;;){let t2=peek();if(!t2)fail();if(t2.k==='op'&&t2.v===']'){pos++;break}c.push(atom(depth+1))}let body=arg(depth);return {t:'root',idx:{t:'row',c},body}}return {t:'sqrt',body:arg(depth)}}
-    if(TEX_GREEK.has(n))return {t:'mi',v:TEX_GREEK.get(n)};if(TEX_SYMBOLS.has(n))return {t:'mo',v:TEX_SYMBOLS.get(n)};if(TEX_BIGOPS.has(n))return {t:'mo',v:TEX_BIGOPS.get(n),big:true};
-    if(TEX_FUNCS.has(n))return {t:'mi',v:n};if(TEX_SPACES.has(n))return {t:'mspace',w:TEX_SPACES.get(n)};
-    if(n==='left'){let open=delim(),inner=seq('right',depth+1);if(!peek()||peek().k!=='cmd'||peek().v!=='right')fail();pos++;let close=delim();return {t:'fenced',open,close,c:inner.c}}
-    fail()}
+   case 'begin':return env(tk.v,depth);
+   // ^ o _ sin base (p. ej. `^\circ` tras un espacio): base vacía; el índice se aplica en atom().
+   case '^':case '_':pos--;return {t:'row',c:[]};
+   case 'cmd':return command(tk.v,depth);
    default:fail()}}
  let root=seq(null,0);return root}
-function texBuild(node,mk){let leaf=(name,text)=>{let e=mk(name);e.textContent=text;return e},wrap=(name,...kids)=>{let e=mk(name);for(let k of kids)e.append(k);return e},row=n=>{let e=mk('mrow');for(let c of n.c)e.append(texBuild(c,mk));return e};
- switch(node.t){case 'row':return row(node);case 'mn':return leaf('mn',node.v);case 'mi':return leaf('mi',node.v);case 'mo':{let e=leaf('mo',node.v);if(node.big)e.setAttribute('largeop','true');return e}
+// Aplica una variante (mathvariant) a las hojas de un subárbol; doble trazo usa el carácter propio para R N Z Q C P.
+function texFont(n,v){if(!n||typeof n!=='object')return;if(n.t==='mi'||n.t==='mn'){if(n.t==='mi'&&v==='double-struck'&&Object.prototype.hasOwnProperty.call(TEX_DOUBLE,n.v)){n.v=TEX_DOUBLE[n.v];return}n.fv=v;return}
+ if(n.t==='table'){n.rows.forEach(r=>r.forEach(c=>texFont(c,v)));return}
+ for(const k of ['c','a','b','sub','sup','body','idx']){let x=n[k];if(Array.isArray(x))x.forEach(y=>texFont(y,v));else if(x&&typeof x==='object')texFont(x,v)}}
+function texBuild(node,mk){let leaf=(name,text)=>{let e=mk(name);e.textContent=text;return e},wrap=(name,...kids)=>{let e=mk(name);for(let k of kids)e.append(k);return e},row=n=>{let e=mk('mrow');for(let c of n.c)e.append(texBuild(c,mk));return e},B=x=>texBuild(x,mk);
+ switch(node.t){case 'row':return row(node);case 'mn':return leaf('mn',node.v);
+  case 'mi':{let e=leaf('mi',node.v);if(node.fv)e.setAttribute('mathvariant',node.fv);return e}
+  case 'opl':return leaf('mi',node.v);case 'under':return wrap('munder',B(node.b),B(node.sub));
+  case 'mo':{let e=leaf('mo',node.v);if(node.big)e.setAttribute('largeop','true');return e}
   case 'mtext':return leaf('mtext',node.v);case 'mspace':{let e=mk('mspace');e.setAttribute('width',node.w);return e}
-  case 'frac':return wrap('mfrac',texBuild(node.a,mk),texBuild(node.b,mk));case 'sqrt':return wrap('msqrt',texBuild(node.body,mk));case 'root':return wrap('mroot',texBuild(node.body,mk),texBuild(node.idx,mk));
-  case 'sup':return wrap('msup',texBuild(node.b,mk),texBuild(node.sup,mk));case 'sub':return wrap('msub',texBuild(node.b,mk),texBuild(node.sub,mk));case 'subsup':return wrap('msubsup',texBuild(node.b,mk),texBuild(node.sub,mk),texBuild(node.sup,mk));
+  case 'frac':return wrap('mfrac',B(node.a),B(node.b));case 'binom':{let f=wrap('mfrac',B(node.a),B(node.b));f.setAttribute('linethickness','0');return wrap('mrow',leaf('mo','('),f,leaf('mo',')'))}
+  case 'acc':{let e=wrap('mover',B(node.b),leaf('mo',node.ch));e.setAttribute('accent','true');return e}
+  case 'font':texFont(node.b,node.v);return B(node.b);
+  case 'table':{let e=mk('mtable'),cols=Math.max(...node.rows.map(r=>r.length)),al=[];for(let i=0;i<cols;i++)al.push(node.align[i%node.align.length]);e.setAttribute('columnalign',al.join(' '));for(let r of node.rows){let tr=mk('mtr');for(let c of r){let td=mk('mtd');td.append(B(c));tr.append(td)}e.append(tr)}return e}
+  case 'over2':return wrap('mover',B(node.b),B(node.a));case 'under2':return wrap('munder',B(node.b),B(node.a));case 'xarr':return wrap('mover',leaf('mo',node.ch),B(node.a));
+  case 'sqrt':return wrap('msqrt',B(node.body));case 'root':return wrap('mroot',B(node.body),B(node.idx));
+  case 'sup':return wrap('msup',B(node.b),B(node.sup));case 'sub':return wrap('msub',B(node.b),B(node.sub));case 'subsup':return wrap('msubsup',B(node.b),B(node.sub),B(node.sup));
   case 'fenced':{let e=mk('mrow');if(node.open)e.append(leaf('mo',node.open));for(let c of node.c)e.append(texBuild(c,mk));if(node.close)e.append(leaf('mo',node.close));return e}}
  throw new RangeError('tex')}
-// Devuelve un elemento <math> o null (no soportado, mal balanceado, demasiado largo o sin createElementNS): quien llama muestra el texto original.
+// Devuelve un elemento <math> o null (no soportado, mal balanceado, demasiado largo o sin createElementNS): quien llama muestra el texto degradado, nunca el crudo.
 function texToMathML(src,display=false){if(typeof src!=='string'||!src.trim()||src.length>RICH_MAX_FORMULA||typeof document==='undefined'||typeof document.createElementNS!=='function'||/[\p{Cc}\p{Cf}]/u.test(src.replace(/[\t\n]/g,'')))return null;
- try{let tokens=texTokens(src);if(!tokens||!tokens.length)return null;let ast=texParse(tokens),mk=name=>document.createElementNS(MATHML_NS,name),math=mk('math'),label=src.trim();math.setAttribute('display',display?'block':'inline');math.setAttribute('alttext',label);for(let c of ast.c)math.append(texBuild(c,mk));return math}catch{return null}}
+ try{let tokens=texTokens(src);if(!tokens||!tokens.length)return null;let ast=texParse(tokens,display),mk=name=>document.createElementNS(MATHML_NS,name),math=mk('math'),label=texStrip(src).replace(/[{}]/g,' ').replace(/\s+/g,' ').trim();math.setAttribute('display',display?'block':'inline');math.setAttribute('alttext',label);for(let c of ast.c)math.append(texBuild(c,mk));return math}catch{return null}}
+// Degradación de un tramo que no convierte: sin $ envolventes y sin barra de comando (`\frac` -> `frac`); nunca el crudo.
+const texStrip=s=>s.replace(/\\\\/g,' ; ').replace(/&/g,' ').replace(/\\([A-Za-z]+)/g,'$1').replace(/\\([%#&_{}|$])/g,'$1').replace(/\\[,;:! ]/g,' ');
 function richClose(text,from,display){let i=from;while(i<text.length){let c=text[i];if(c==='\\'){i+=2;continue}if(c==='$'){if(display)return text[i+1]==='$'?i:-1;if(text[i+1]==='$')return -1;return i}if(!display&&c==='\n')return -1;i++}return -1}
 // Señal matemática real de una fórmula en línea (espejo de has_math_signal en explore_expr.py): un comando `\`, `^`, `_`, `=`/`<`/`>`, llaves,
 // un operador entre operandos, una sola letra o una tupla numérica. `echo $HOME/$USER`, `$x=$y;` o `grep ^a$|^b$` no son fórmulas.
-const RICH_SIGNAL=/\\[A-Za-z]|[\^_=<>{}]|[\p{L}\p{N}_)\]}]\s*[+\-*/]\s*[\p{L}\p{N}_(\[\\{]/u,RICH_VAR=/^\s*\p{L}\s*$/u,RICH_NEAR=240;
+const RICH_SIGNAL=/\\[A-Za-z]|[\^_=<>{}'!|]|[\p{L}\p{N}_)\]}]\s*[+\-*/]\s*[\p{L}\p{N}_(\[\\{]/u,RICH_VAR=/^\s*\p{L}\s*$/u,RICH_NEAR=240;
 // Tupla o intervalo numérico entre paréntesis o corchetes: `$(0,0)$`, `$[-1, 2.5]$`. Dos o más números; nada más.
 const RICH_TUPLE=/^\s*[(\[]\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+\s*[)\]]\s*$/u;
 const richSignal=src=>RICH_SIGNAL.test(src)||RICH_VAR.test(src)||RICH_TUPLE.test(src),richWord=ch=>ch!==undefined&&/[\p{L}\p{N}]/u.test(ch);
 // Segmenta un texto de CONTENIDO (nunca texto del aprendiz). null = no hay nada que interpretar.
 // Reglas: no se interpreta entre `backticks`; una fórmula en línea no va pegada a letra/dígito antes del `$` de apertura ni a letra, dígito o `/` tras el de cierre,
 // no empieza ni termina en espacio y debe tener señal matemática; `$a$$b$` pegadas se dejan literales; más de 24 fórmulas => todo literal.
-// Comandos LaTeX que, sin `$`, indican matemática (misma lista que LATEX_COMMAND_NAMES en app_legacy.py).
-const LATEX_BARE_COMMANDS=new Set(['Delta','Gamma','Lambda','Omega','Phi','Pi','Psi','Sigma','Theta','Xi','alpha','approx','beta','cdot','cdots','chi','circ','cos','delta','dfrac','dots','epsilon','eta','exp','frac','gamma','ge','geq','infty','int','iota','kappa','lambda','ldots','le','left','leq','ln','log','mathbf','mathrm','mp','mu','ne','neq','nu','omega','partial','phi','pi','pm','prod','psi','qquad','quad','rho','right','rightarrow','sigma','sin','sqrt','sum','tan','tau','text','textbf','textrm','tfrac','theta','times','to','varepsilon','varphi','vartheta','xi','zeta']);
-const bareLatex=text=>{for(const m of text.matchAll(/\\([A-Za-z]+)/g))if(LATEX_BARE_COMMANDS.has(m[1]))return true;return false};
+// Comandos LaTeX que, sin `$`, indican matemática (misma lista que LATEX_COMMAND_NAMES en learnscience/core.py).
+const LATEX_BARE_COMMANDS=new Set(['Delta','Gamma','Lambda','Omega','Phi','Pi','Psi','Sigma','Theta','Xi','Upsilon','alpha','approx','beta','binom','cdot','cdots','chi','circ','cos','delta','dfrac','dots','epsilon','eta','exp','frac','gamma','ge','geq','infty','int','iota','kappa','lambda','ldots','le','left','leq','ln','log','mathbf','mathrm','mp','mu','ne','neq','nu','omega','partial','phi','pi','pm','prod','psi','qquad','quad','rho','right','rightarrow','sigma','sin','sqrt','sum','tan','tau','text','textbf','textrm','tfrac','theta','times','to','upsilon','varepsilon','varphi','varrho','varsigma','vartheta','xi','zeta',
+ 'nabla','hbar','ell','oint','iint','angle','perp','parallel','mid','cap','cup','emptyset','varnothing','neg','lnot','land','lor','equiv','in','notin','subset','subseteq','supset','supseteq','forall','exists','Rightarrow','Leftarrow','Leftrightarrow','leftarrow','leftrightarrow','mapsto','implies','iff','propto','sim','simeq','cong','ll','gg','prime','degree','therefore','because','star','ast','bullet','div','backslash','langle','rangle','lfloor','rfloor','lceil','rceil','vert','Vert',
+ 'lim','max','min','sup','inf','det','arg','bar','overline','hat','widehat','tilde','widetilde','vec','overrightarrow','dot','ddot','operatorname','mathbb','mathcal','boldsymbol','mathit','mathsf','displaystyle','textstyle','scriptstyle','limits','nolimits','begin','end','SI','ce','overset','stackrel','underset','xrightarrow','xleftarrow','longrightarrow','longleftarrow','longleftrightarrow','rightleftharpoons']);
+// Escapes de símbolo que también indican matemática sin `$` (`50\%`, `\{1,2\}`).
+const LATEX_BARE_ESC=new Set(['%','#','&','_','{','}','|',',',';','!',':']);
+const bareLatex=text=>{for(const m of text.matchAll(/\\([A-Za-z]+|[%#&_{}|,;!:])/g))if(LATEX_BARE_COMMANDS.has(m[1])||LATEX_BARE_ESC.has(m[1]))return true;return false};
 // Tramos matemáticos sin `$` (bare_latex_spans_v1): empiezan en un comando conocido (o en operandos pegados sin espacio) y terminan antes de una palabra de 2+ letras.
 const RICH_MATH_WORDS=new Set(['dx','dy','dt','dz','du','dv','dr','ds']),RICH_MATH_OPS='+-=/*()<>|',RICH_CMD_RE=/\\(?:[A-Za-z]+|[^A-Za-z])/y;
 const richLetter=ch=>ch!==undefined&&/\p{L}/u.test(ch),richDigit=ch=>ch!==undefined&&/[0-9]/.test(ch),richSpace=ch=>ch!==undefined&&/\s/.test(ch);
@@ -134,43 +205,49 @@ const richMathAt=(text,j)=>{let c=text[j];if(c===undefined)return false;if(c==='
 // Fin exclusivo de un grupo {...} que empieza en i, o -1 si no está balanceado.
 const richGroupEnd=(text,i)=>{let d=0;for(let k=i;k<text.length;k++){let c=text[k];if(c==='\\'){k++;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return k+1}return -1};
 // Inicio del tramo: el comando, más los operandos pegados sin espacio justo antes (`2\cdot`, `x=\frac`). `f(x) = \frac` no los arrastra.
-const richSpanStart=(text,k)=>{let s=k;while(s>0){let c=text[s-1];if(richSpace(c))break;if(richDigit(c)||RICH_MATH_OPS.includes(c)){s--;continue}if(richLetter(c)&&!richLetter(text[s-2])){s--;continue}break}return s};
+const richSpanStart=(text,k)=>{let s=k;while(s>0){let c=text[s-1];if(richSpace(c))break;if(richDigit(c)||RICH_MATH_OPS.includes(c)||c==='^'||c==='_'){s--;continue}if(richLetter(c)&&!richLetter(text[s-2])){s--;continue}break}return s};
 // Fin exclusivo del tramo que empieza en k (un comando), o -1 si está mal formado (llave sin cerrar, `^` sin argumento).
+// Una letra minúscula suelta (la palabra «y», «m» de «60 \mu m y la densidad») solo sigue si después viene un operador, un dígito o el final; una mayúscula (unidad C de ^\circ C) siempre sigue.
+const richLoneOk=(text,j)=>{if(!richLetter(text[j]))return true;let w=richWordAt(text,j);if(w.length!==1||/[A-Z]/.test(w))return true;let k=j+1;while(k<text.length&&richSpace(text[k]))k++;return k>=text.length||/[\^_=+\-*/(),0-9]/.test(text[k])};
 const richBareSpan=(text,k)=>{let i=k;const arg=j=>{if(text[j]==='{')return richGroupEnd(text,j);if(text[j]==='\\'){RICH_CMD_RE.lastIndex=j;return RICH_CMD_RE.exec(text)?RICH_CMD_RE.lastIndex:-1}return j<text.length?j+1:-1};
  while(i<text.length){let c=text[i];
-  if(c==='\\'){RICH_CMD_RE.lastIndex=i;if(!RICH_CMD_RE.exec(text))return -1;i=RICH_CMD_RE.lastIndex;continue}
+  if(c==='\\'){let be=/^\\begin\{([A-Za-z]+\*?)\}/.exec(text.slice(i));if(be){let at=text.indexOf('\\end{'+be[1]+'}',i);if(at<0)return -1;i=at+be[1].length+6;continue}
+   RICH_CMD_RE.lastIndex=i;if(!RICH_CMD_RE.exec(text))return -1;i=RICH_CMD_RE.lastIndex;continue}
   if(c==='{'){let e=richGroupEnd(text,i);if(e<0)return -1;i=e;continue}
   if(c==='^'||c==='_'){let e=arg(i+1);if(e<0)return -1;i=e;continue}
   if(richDigit(c)||RICH_MATH_OPS.includes(c)){i++;continue}
   if(c===','||c==='.'){if(richMathAt(text,i+1)){i++;continue}return i}
   if(richLetter(c)){let w=richWordAt(text,i);if(w.length===1||RICH_MATH_WORDS.has(w)){i+=w.length;continue}return i}
-  if(richSpace(c)){let j=i;while(j<text.length&&richSpace(text[j]))j++;if(richMathAt(text,j)){i=j;continue}return i}
+  if(richSpace(c)){let j=i;while(j<text.length&&richSpace(text[j]))j++;if(richMathAt(text,j)&&richLoneOk(text,j)){i=j;continue}return i}
   return i}
  return i};
 const GAP_STATUS_LABELS=new Map([['CONFIRMED','confirmada'],['SUSPECTED','sospechada'],['REJECTED','descartada']]);
 // Estado de una laguna para la UI (solo texto visible; el dato interno no cambia).
 const gapStatusLabel=status=>GAP_STATUS_LABELS.get(status)||'incierta';
 function richParts(text){if(typeof text!=='string'||text.length>RICH_MAX_TEXT||typeof document==='undefined'||typeof document.createElementNS!=='function')return null;
- // Sin `$` solo se convierten tramos que empiezan en un comando LaTeX conocido; el resto queda como texto con sus espacios. Un tramo que no convierte queda literal.
- if(text.indexOf('$')<0){if(!bareLatex(text))return null;let out=[],buf='',i=0,pos=0,formulas=0,changed=false,cmd=/\\([A-Za-z]+)/g;const flush=()=>{if(buf){out.push(typeof document.createTextNode==='function'?document.createTextNode(buf):E('span',buf));buf=''}};
-  while(pos<text.length){cmd.lastIndex=pos;let m=cmd.exec(text);if(!m)break;
-   if(!LATEX_BARE_COMMANDS.has(m[1])){pos=m.index+m[0].length;continue}
-   let e=richBareSpan(text,m.index);if(e<0){pos=m.index+m[0].length;continue}
+ // \( \) y \[ \] se tratan como $ y $$ (mismas reglas de decisión).
+ const delimNorm=text.replace(/\\\(([\s\S]*?)\\\)/g,(m,b)=>'$'+b+'$').replace(/\\\[([\s\S]*?)\\\]/g,(m,b)=>'$$'+b+'$$'),delimChanged=delimNorm!==text;text=delimNorm;
+ // Sin `$` solo se convierten tramos que empiezan en un comando LaTeX conocido; el resto queda como texto con sus espacios. Un tramo que no convierte se degrada (sin barra ni $).
+ if(text.indexOf('$')<0){if(!bareLatex(text))return null;let out=[],buf='',i=0,pos=0,formulas=0,changed=false,cmd=/\\([A-Za-z]+|[%#&_{}|,;!:])/g;const flush=()=>{if(buf){out.push(typeof document.createTextNode==='function'?document.createTextNode(buf):E('span',buf));buf=''}};
+  while(pos<text.length){cmd.lastIndex=pos;let m=cmd.exec(text);if(!m)break;let name=m[1];
+   if(!LATEX_BARE_COMMANDS.has(name)&&!LATEX_BARE_ESC.has(name)){buf+=text.slice(i,m.index)+texStrip(m[0]);i=m.index+m[0].length;pos=i;changed=true;continue}
+   let e=richBareSpan(text,m.index);if(e<0){buf+=text.slice(i,m.index)+name;i=m.index+m[0].length;pos=i;changed=true;continue}
    let s=Math.max(richSpanStart(text,m.index),i),math=texToMathML(text.slice(s,e),false);
-   if(!math){pos=e;continue}
+   if(!math){buf+=text.slice(i,s)+texStrip(text.slice(s,e));i=e;pos=e;changed=true;continue}
    if(formulas>=RICH_MAX_FORMULAS)return null;
    buf+=text.slice(i,s);flush();out.push(math);formulas++;i=e;pos=e;changed=true}
   buf+=text.slice(i);flush();return changed?out:null}
- let out=[],buf='',i=0,formulas=0,changed=false;const flush=()=>{if(buf){out.push(typeof document.createTextNode==='function'?document.createTextNode(buf):E('span',buf));buf=''}};
+ let out=[],buf='',i=0,formulas=0,changed=delimChanged;const flush=()=>{if(buf){out.push(typeof document.createTextNode==='function'?document.createTextNode(buf):E('span',buf));buf=''}};
  while(i<text.length){let c=text[i];
   if(c==='`'){let j=text.indexOf('`',i+1);if(j>0){buf+=text.slice(i,j+1);i=j+1;continue}buf+=c;i++;continue}
   if(c==='\\'&&text[i+1]==='$'){buf+='$';i+=2;changed=true;continue}
-  if(c==='\\'&&i+1<text.length){buf+=c+text[i+1];i+=2;continue}
+  if(c==='\\'&&i+1<text.length){let m=/^\\([A-Za-z]+|[%#&_{}|,;!:])/.exec(text.slice(i));if(m&&(LATEX_BARE_COMMANDS.has(m[1])||LATEX_BARE_ESC.has(m[1]))){let e=richBareSpan(text,i);if(e<=i)e=i+m[0].length;buf+=texStrip(text.slice(i,e));i=e;changed=true;continue}buf+=c+text[i+1];i+=2;continue}
   if(c==='$'){let display=text[i+1]==='$',open=display?2:1,j=richClose(text,i+open,display);
-   if(j>=0){let src=text.slice(i+open,j),next=text[j+open],ok=src.trim()&&!richWord(text[i-1])&&(display||(!/^\s/.test(src)&&!/\s$/.test(src)&&!richWord(next)&&next!=='/'))&&richSignal(src);
-    let math=ok?texToMathML(src,display):null;
+   if(j>=0){let src=text.slice(i+open,j),next=text[j+open],raw=/\\/.test(src),t=src.trim(),sig=richSignal(t),ok=!!t&&!richWord(text[i-1])&&(display?(sig||/\\[%#&_{}|]/.test(src)):(!richWord(next)&&next!=='/'&&(sig||RICH_SYMBOLIC.test(t))));
+    let math=ok?texToMathML(t,display):null;
     if(math){if(formulas>=RICH_MAX_FORMULAS)return null;flush();if(display){let wrap=E('span');wrap.className='math-block';wrap.append(math);out.push(wrap)}else out.push(math);formulas++;i=j+open;changed=true;continue}
-    if(ok){buf+=text.slice(i,j+open);i=j+open;continue}}
+    if(ok&&!raw){buf+=text.slice(i,j+open);i=j+open;continue}
+    if(ok||raw){buf+=raw?texStrip(src):text.slice(i,j+open);changed=changed||raw;i=j+open;continue}}
    buf+=display?'$$':'$';i+=open;continue}
   buf+=c;i++}
  flush();return changed?out:null}
@@ -251,8 +328,8 @@ function exploreView(b,goal,n,l){let block=l.explore,st=exploreState(goal,n,l),b
    if(pk){box.append(E('p',`Si cambias ${pk.v.label} de ${fmtNum(pk.v.value)} a ${fmtNum(pk.to)}${pk.v.unit?' '+pk.v.unit:''} y dejas todo lo demás igual, ¿qué pasa con ${block.output.label}?`));let row=E('div');row.className='action-row';
     for(let [id,label] of [['sube','Sube'],['baja','Baja'],['igual','Queda casi igual']])row.append(B(label,()=>{st.pred={chosen:id,actual:pk.dir,matched:id===pk.dir,variable:pk.v.name,from:pk.v.value,to:pk.to,y0:pk.y0,y1:pk.y1};exploreEvent(goal,n,l,'EXPLORE_PREDICTION',{predicted:id,actual:pk.dir,matched:id===pk.dir,variable:pk.v.name});st.stage='explore';draw()},true));box.append(row)}
    else box.append(E('small','Aquí no hay un cambio simple que predecir con claridad; pasa directo a explorar.'));box.append(B(pk?'Explorar sin predecir':'Explorar',()=>{st.stage='explore';draw()},true));return}
-  if(st.pred){let p=st.pred,dirText={sube:'sube',baja:'baja',igual:'casi no cambia'};let fb=E('p',`Tu predicción: ${dirText[p.chosen]}. Al calcular, ${block.output.label} pasó de ${fmtNum(p.y0)} a ${fmtNum(p.y1)} (${dirText[p.actual]}) cuando ${p.variable} fue de ${fmtNum(p.from)} a ${fmtNum(p.to)}. ${p.matched?'Coincide.':'No coincide: mira por qué moviendo los valores.'}`);fb.className='explore-pred';box.append(fb)}
-  box.append(E('small','Relación: '+block.output.label+' = '+block.expression));
+  if(st.pred){let p=st.pred,dirText={sube:'sube',baja:'baja',igual:'casi no cambia'};let fb=X('p',`Tu predicción: ${dirText[p.chosen]}. Al calcular, ${block.output.label} pasó de ${fmtNum(p.y0)} a ${fmtNum(p.y1)} (${dirText[p.actual]}) cuando ${p.variable} fue de ${fmtNum(p.from)} a ${fmtNum(p.to)}. ${p.matched?'Coincide.':'No coincide: mira por qué moviendo los valores.'}`);fb.className='explore-pred';box.append(fb)}
+  box.append(X('small','Relación: '+block.output.label+' = '+block.expression));
   for(let v of block.variables){let row=E('div'),id='explore-'+goal.id+'-'+v.name,label=E('label'),val=E('span'),input=E('input');row.className='explore-slider';label.setAttribute?.('for',id);label.textContent=v.label;input.id=id;input.type='range';input.min=String(v.min);input.max=String(v.max);input.step=String(v.step);input.value=String(st.values.get(v.name));input.setAttribute?.('aria-label',v.label);
    let show=()=>{val.textContent=`${fmtNum(Number(st.values.get(v.name)))}${v.unit?' '+v.unit:''}`;input.setAttribute?.('aria-valuetext',val.textContent)};show();
    input.oninput=input.onchange=()=>{let x=Number(input.value);if(!Number.isFinite(x))return;st.values.set(v.name,Math.min(v.max,Math.max(v.min,x)));show();refresh()};row.append(label,val,input);box.append(row)}
@@ -290,7 +367,7 @@ async function reloadFromDisk(){if(!activeProfile?.profile_id)return false;let p
 function save(){if(!activeProfile?.profile_id)return Promise.resolve(false);if(storeConflict&&storeConflict.profileId===activeProfile.profile_id)return Promise.resolve(false);let snapshot=JSON.parse(JSON.stringify(store)),profileId=activeProfile.profile_id;if(pendingSave&&pendingSave.profileId===profileId){pendingSave.snapshot=snapshot;return pendingSave.job}let entry={profileId,snapshot,job:null};pendingWrites+=1;refreshPersistenceIndicator();entry.job=persistQueue.catch(()=>false).then(async()=>{if(pendingSave===entry)pendingSave=null;try{let result=await api('/api/profile/save',{profile_id:profileId,store:entry.snapshot,expected_revision:revision});revision=result.revision;confirmedAttemptIds=attemptIdsIn(entry.snapshot);releaseDrafts(confirmedAttemptIds);pendingWrites-=1;persistenceDirty=false;refreshPersistenceIndicator();if(pendingWrites===0&&statusEl.textContent==='Listo. Guardando en segundo plano…')note('Listo.');return true}catch(error){pendingWrites-=1;persistenceDirty=true;if(error?.code===STORE_CONFLICT_CODE){storeConflict={profileId};refreshPersistenceIndicator();note(conflictMessage(),true);return false}refreshPersistenceIndicator();note('No se guardó la memoria durable: '+(error?.message||String(error))+'. El progreso visible puede diferir del disco.',true);return false}});pendingSave=entry;persistQueue=entry.job;return entry.job}
 const flushSave=()=>persistQueue;
 function note(s,bad=false){statusEl.textContent=s;statusEl.className=bad?'err':'ok';statusEl.setAttribute?.('aria-live',bad?'assertive':'polite');if(s==='Listo.'){let t=setTimeout(()=>{if(statusEl.textContent==='Listo.')statusEl.textContent=''},3000);t?.unref?.()}}
-async function api(route,payload={}){let c=new AbortController(),timer=setTimeout(()=>c.abort(),100000),body=withDomainProfile(route,withStartLevel(route,{...payload},store.goals),store.goals);if(activeProfile?.profile_id&&!body.profile_id)body.profile_id=activeProfile.profile_id;try{let r=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});let d=await r.json();if(r.status===401&&d&&d.login_required){setTimeout(()=>globalThis.location?.reload?.(),700);throw Error('Tu sesión terminó; vuelve a iniciar sesión.')}if(!r.ok){let err=Error(d.error||'Error del servidor');if(d.code)err.code=d.code;throw err}return d}catch(e){if(e.name==='AbortError')throw Error('La solicitud tardó demasiado; revisa el servidor antes de repetir.');if(e instanceof TypeError)throw Error('No se pudo contactar al servidor local.');throw e}finally{clearTimeout(timer)}}
+async function api(route,payload={}){let c=new AbortController(),timer=setTimeout(()=>c.abort(),100000),body=withDomainProfile(route,withStartLevel(route,{...payload},store.goals),store.goals);if(activeProfile?.profile_id&&!body.profile_id)body.profile_id=activeProfile.profile_id;try{let r=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});let d;try{d=await r.json()}catch{throw Error('El servidor respondió con algo que no es JSON; vuelve a intentarlo.')}if(r.status===401&&d&&d.login_required){setTimeout(()=>globalThis.location?.reload?.(),700);throw Error('Tu sesión terminó; vuelve a iniciar sesión.')}if(!r.ok){let err=Error(d.error||'Error del servidor');if(d.code)err.code=d.code;throw err}return d}catch(e){if(e.name==='AbortError')throw Error('La solicitud tardó demasiado; revisa el servidor antes de repetir.');if(e instanceof TypeError)throw Error('No se pudo contactar al servidor local.');throw e}finally{clearTimeout(timer)}}
 async function task(label,fn){if(busy)return;busy=true;note(label);try{await fn();if(statusEl.textContent===label&&!persistenceDirty)note(pendingWrites===0?'Listo.':'Listo. Guardando en segundo plano…')}catch(e){note(e?.message||String(e),true);console.error(e)}finally{busy=false}}
 let navOpen=false,navPage=null;
 function nav(){if(navPage!==page){navOpen=false;navPage=page}let bar=E('nav'),brand=E('div','Ruta'),links=E('div'),menu=B('Menú',()=>{navOpen=!navOpen;render();document.getElementById?.('nav-toggle')?.focus?.()},true);bar.className='app-nav';brand.className='nav-brand';bar.ariaLabel='Navegación principal';links.id='ruta-nav-links';links.className='nav-links'+(navOpen?' is-open':'');menu.id='nav-toggle';menu.className='quiet nav-button nav-toggle';menu.setAttribute?.('aria-expanded',navOpen?'true':'false');menu.setAttribute?.('aria-controls','ruta-nav-links');bar.append(brand);if(activeProfile){motivationTick();streakNav(bar)}bar.append(menu);let add=(label,target,action)=>{let button=B(label,()=>{navOpen=false;action()},true);button.className='quiet nav-button';if(page===target)button.setAttribute?.('aria-current','page');links.append(button)};add('Perfiles','profiles',()=>{page='profiles';render()});if(activeProfile){add('Metas','home',()=>{page='home';render()});add('Aprendizaje','learning',()=>{page='learning';render()});add('Preferencias','preferences',()=>{page='preferences';render()})}if(g()){add('Plan','plan',()=>{page='plan';render()});add('Ruta y mapa','dashboard',()=>{page='dashboard';render()});add('Nivel experto','expert',()=>{page='expert';render()});add('Caso práctico','case',()=>{page='case';render()});add('Fuentes','sources',()=>{page='sources';render()});add('Informe','report',()=>{page='report';render()})}{let dark=(document?.documentElement?.dataset?.theme||preferredTheme())==='dark',themeButton=B(dark?'Tema: oscuro':'Tema: claro',()=>{toggleTheme();render()},true);themeButton.className='quiet nav-button';themeButton.setAttribute?.('aria-label','Cambiar tema; ahora: '+(dark?'oscuro':'claro'));links.append(themeButton)}if(authActive()){let out=B('Cerrar sesión',()=>task('Cerrando sesión…',logout),true);out.className='quiet nav-button';let all=B('Cerrar todas las sesiones',()=>task('Cerrando sesiones…',logoutAll),true);all.className='quiet nav-button';links.append(out,all)}bar.id='ruta-nav-bar';let control=persistenceControl();if(control)bar.append(control);bar.append(links);app.append(bar);if(activeProfile&&(page==='dashboard'||page==='session'))dailyMilestoneView();if(activeProfile){let strip=E('div'),goal=g(),state=E('span',persistenceDirty?'Cambios sin confirmar':pendingWrites?'Guardando…':'Sincronizado');strip.className='context-strip';state.id='ruta-persistence-state';state.className='status-pill '+(persistenceDirty?'bad':pendingWrites?'warn':'good');strip.append(E('strong',goal?.goal||'Sin meta activa'),E('span','Perfil: '+activeProfile.name),state);app.append(strip);reminderNotice()}}
@@ -344,7 +421,7 @@ function renderGoalConnectionsHome(){
  for(let goal of store.goals){let count=relations.filter(x=>x.source?.goal_id===goal.id||x.target?.goal_id===goal.id).length,row=E('div');row.className='feedback-note';row.append(E('strong',goal.goal),E('p',`${goal.nodes?.length||0} habilidades · ${count} conexiones explícitas`),B('Explorar mapa',()=>openGoalMap(goal.id),true));box.append(row)}
  if(store.goals.length<2){box.append(E('p','Crea una segunda meta para relacionar habilidades concretas.'));return box}
  let entries=store.goals.flatMap(goal=>(goal.nodes||[]).map(node=>({goal,node,label:`${goal.goal} / ${node.name}`}))),source=E('select'),target=E('select'),type=E('select'),explanation=E('textarea');for(let [index,entry] of entries.entries()){let a=E('option',entry.label),b=E('option',entry.label);a.value=String(index);b.value=String(index);source.append(a);target.append(b)}if(entries.length>1)target.value='1';for(let value of GOAL_RELATION_TYPES){let option=E('option',value);option.value=value;type.append(option)}explanation.placeholder='Explica qué habilidad conecta las metas y por qué.';box.append(E('h3','Proponer una conexión manual'),E('label','Habilidad de origen'),source,E('label','Habilidad de destino'),target,E('label','Tipo de relación'),type,E('label','Explicación revisable'),explanation,B('Proponer conexión',()=>task('Guardando conexión…',async()=>{let before=relations.length,from=entries[Number(source.value)],to=entries[Number(target.value)];createGoalRelation({source:{goal_id:from?.goal.id,node_id:from?.node.id},target:{goal_id:to?.goal.id,node_id:to?.node.id},type:type.value,explanation:explanation.value,provenance:{source:'manual',label:'Creada explícitamente por el usuario'}},activeProfile.profile_id,store.goals,relations);if(!await save()){relations.splice(before);throw Error('No se guardó la conexión; no se aplicó al perfil.')}render()})));
- let list=E('div');list.append(E('h3','Conexiones registradas'));if(!relations.length)list.append(E('p','Todavía no hay conexiones.'));for(let relation of relations){let row=E('div'),other=relation.source.goal_id===store.active?relation.target:relation.source;row.className='feedback-note';row.append(E('strong',`${relation.type} · ${relation.status}`),E('p',`${relationEndpointLabel(relation.source)} → ${relationEndpointLabel(relation.target)}`),E('p',relation.explanation),E('small',`Procedencia: ${relation.provenance?.label||relation.provenance?.source||'no disponible'} · ${relation.endpoint_status==='missing'?'extremo ausente':'extremos disponibles'}`));if(relation.status==='proposed'){row.append(B('Confirmar',()=>task('Confirmando conexión…',async()=>{let prior=relation.status;setGoalRelationStatus(relation.relation_id,'confirmed',relations);if(!await save()){relation.status=prior;throw Error('No se confirmó la conexión porque falló el guardado.')}render()})),B('Rechazar',()=>task('Rechazando conexión…',async()=>{let prior=relation.status;setGoalRelationStatus(relation.relation_id,'rejected',relations);if(!await save()){relation.status=prior;throw Error('No se rechazó la conexión porque falló el guardado.')}render()}),true))}if(relation.endpoint_status!=='missing')row.append(B('Abrir meta relacionada',()=>openGoalMap(other.goal_id),true));list.append(row)}box.append(list);return box
+ let list=E('div');list.append(E('h3','Conexiones registradas'));if(!relations.length)list.append(E('p','Todavía no hay conexiones.'));for(let relation of relations){let row=E('div'),other=relation.source.goal_id===store.active?relation.target:relation.source;row.className='feedback-note';row.append(E('strong',`${relation.type} · ${relation.status}`),E('p',`${relationEndpointLabel(relation.source)} → ${relationEndpointLabel(relation.target)}`),X('p',relation.explanation),X('small',`Procedencia: ${relation.provenance?.label||relation.provenance?.source||'no disponible'} · ${relation.endpoint_status==='missing'?'extremo ausente':'extremos disponibles'}`));if(relation.status==='proposed'){row.append(B('Confirmar',()=>task('Confirmando conexión…',async()=>{let prior=relation.status;setGoalRelationStatus(relation.relation_id,'confirmed',relations);if(!await save()){relation.status=prior;throw Error('No se confirmó la conexión porque falló el guardado.')}render()})),B('Rechazar',()=>task('Rechazando conexión…',async()=>{let prior=relation.status;setGoalRelationStatus(relation.relation_id,'rejected',relations);if(!await save()){relation.status=prior;throw Error('No se rechazó la conexión porque falló el guardado.')}render()}),true))}if(relation.endpoint_status!=='missing')row.append(B('Abrir meta relacionada',()=>openGoalMap(other.goal_id),true));list.append(row)}box.append(list);return box
 }
 function home(){
  if(!activeProfile){page='profiles';profilesView();return}app.replaceChildren();nav();let heading=block('Perfil: '+activeProfile.name);heading.append(E('p',persistenceDirty?'Hay cambios visibles pendientes de guardar.':pendingWrites?'Guardando memoria durable…':'La memoria durable está sincronizada.'));let b=block('Una meta, no un curso genérico'),name=E('input'),context=E('textarea'),startSel=startLevelSelect(entryPrefill?.start_level),known=E('textarea');known.placeholder='Opcional: qué ya sabes o qué te cuesta (máximo 300 caracteres)';if(entryPrefill?.goal)name.value=entryPrefill.goal;if(entryPrefill?.start_known)known.value=entryPrefill.start_known;entryPrefill=null;name.placeholder='Ej. Entender el tratamiento superficial';context.placeholder='Opcional: experiencia previa, sin información interna';let depth=E('select');for(let [value,text] of DEPTH_OPTIONS){let o=E('option',text);o.value=value;depth.append(o)}depth.value='solido';b.append(name,E('p','¿Desde dónde empiezas?'),startSel,known,E('p','¿Hasta dónde quieres llegar?'),depth,context,B('Empezar ruta',()=>task('Construyendo solo el mapa inicial…',async()=>{let entryStart={start_level:startSel.value,start_known:known.value.trim()};let entryProblems=entryFormProblems(entryStart);if(entryProblems.length)throw Error(entryProblems[0]);if(name.value.trim().length<5)throw Error('Escribe una meta más concreta.');let depthValue=DEPTH_OPTIONS.some(o=>o[0]===depth.value)?depth.value:'solido';let d=await api('/api/map',{goal:name.value.trim(),context:context.value.trim(),depth:depthValue,...startLevelFields(entryStart)});let goal=goalRecordFromMap(d,{id:uuid(),profile_id:activeProfile.profile_id,goal:name.value.trim(),context:context.value.trim(),nodes:d.nodes,coverage:Array.isArray(d.coverage)?d.coverage:[],depth:d.depth||depthValue,...startLevelFields(entryStart),...(Array.isArray(d.split)&&d.split.length?{split_suggestion:d.split}:{}),map_version:d.map_version||1,...(Array.isArray(d.areas)&&d.areas.length?{areas:d.areas.map(a=>({...a,node_ids:[...(a.node_ids||[])]})),scope:String(d.scope||'')}:{}),map_updates:[],learner:{},lessons:{},reviews:[],events:[],placement:{version:PLACEMENT_VERSION,status:'offered'},session:{profile_id:activeProfile.profile_id,mode:'DIAGNOSTIC',node:null,stack:[],stage:'teach',tries:0}});let previous=store.active;store.goals.push(goal);store.active=goal.id;if(!await save()){store.goals=store.goals.filter(item=>item.id!==goal.id);store.active=previous;throw Error('No se creó la meta porque la memoria durable no pudo guardarse.')}page='session';render();requestExpertProfile(goal)})));
@@ -617,7 +694,7 @@ async function fetchPlacementItems(goal,first){let p=goal.placement,st=placement
 function markPlacementReported(goal,itemId){let it=goal.placement?.items?.[itemId];if(!it)return false;it.used=true;it.reported=true;save();return true}
 function renderPlacementItem(box,goal,item,opts={}){let route=opts.route||'/api/placement/answer',apply=opts.apply||applyPlacementAnswer,attemptId=newId('attempt'),selected=null,choices=E('div'),chosen=E('p',''),reasoning=E('textarea'),confidence=confidenceSelect(),feedback=E('div'),buttons=[];reasoning.placeholder='Opcional: piensa en voz alta. ¿Cómo lo razonaste?';let promptEl=X('h3',item.prompt);promptEl.className='item-prompt';box.append(promptEl);for(let o of item.options){let button=B('',()=>{selected=o.id;chosen.textContent='Elegiste: '+o.id;for(let x of buttons){x.className='option-card'+(x===button?' is-selected':'');x.setAttribute?.('aria-pressed',x===button?'true':'false')}},true);richInto(button,`${o.id}) ${o.text}`);button.className='option-card';button.setAttribute?.('aria-pressed','false');buttons.push(button);choices.append(button)}let send=choice=>task('Corrigiendo…',async()=>{if(choice!==null&&!choice)throw Error('Elige una opción o «No sé».');let conf=choice===null?null:normalizeLearnerConfidence(confidence.value),why=String(reasoning.value||'').trim().slice(0,1200),result;try{result=await api(route,{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:item.item_id,attempt_id:attemptId,selected_option_id:choice,learner_confidence:conf,reasoning:why})}catch(e){if(/ITEM_EXCLUDED/.test(String(e?.message||''))){markPlacementReported(goal,item.item_id);render();note('Esa pregunta fue reportada; te muestro otra.');return}throw e}for(let b of [...buttons,submit,dontKnow])b.disabled=true;submit.className='quiet';reasoning.disabled=true;confidence.disabled=true;apply(goal,item,result,attemptId,choice,conf,why);let extra=opts.after?opts.after({goal,item,result,attemptId,done:()=>render()}):null;feedback.replaceChildren(E('p',placementFeedbackText(result,conf)),X('p',String(result.explanation||'')),...(result.selected_misconception?[X('p','La opción que elegiste suele venir de esta idea: '+result.selected_misconception)]:[]),extra||B('Siguiente',()=>render()))}),submit=B('Responder',()=>send(selected)),dontKnow=B('No sé',()=>send(null),true);box.append(choices,chosen,reasoning,confidence,submit,dontKnow,feedback);if(!opts.route)reportButton(box,goal,item.node_id,'placement',item.prompt,()=>{markPlacementReported(goal,item.item_id);render()},item.item_id);return {attemptId,submit,dontKnow,choices}}
 async function ensurePlacementItem(goal,next,fetcher=fetchPlacementItems){let pick=()=>Object.values(goal.placement?.items||{}).find(x=>x.node_id===next&&!x.used),item=pick();for(let i=0;!item&&i<2;i++){await task(i?'Reintentando la pregunta de diagnóstico…':'Preparando preguntas de diagnóstico…',()=>fetcher(goal,next));item=pick()}return item}
-async function placementSession(goal){app.replaceChildren();nav();let p=goal.placement,b=block('Diagnóstico · '+goal.goal,'activity-panel');if(p.status==='offered'){b.append(E('p','Antes de enseñarte, veamos qué ya sabes para no repetir lo que dominas y empezar justo donde lo necesitas. Haré las preguntas que hagan falta y cada una se corrige al momento. «No sé» es una respuesta válida y útil.'),E('small','Lo que aciertes aquí solo decide por dónde empezar: no cuenta como dominio; lo comprobaremos al practicar.'),B('Hacer el diagnóstico (recomendado)',()=>{startPlacement(goal);render()}),B('Empezar desde el principio',()=>declinePlacement(goal),true));return}{let prodNode=placementPendingProduction(goal);if(prodNode){let it=await ensurePlacementProduction(goal,prodNode);if(it){b.append(E('p',`Confirmación abierta · ${(goal.nodes.find(n=>n.id===prodNode)||{}).name||prodNode}`));renderPlacementProductionItem(b,goal,it);b.append(B('Terminar diagnóstico y empezar a aprender',()=>finishPlacement(goal,'learner_stopped'),true));return}}}let next=nextPlacementNode(goal),answered=(p.answers||[]).length;if(!next||answered>=placementLimit(goal)){finishPlacement(goal,next?'limit':'resolved');return}let st=placementStatuses(goal),located=goal.nodes.filter(n=>!['unprobed','conflict'].includes(st[n.id])).length;b.append(E('p',`Pregunta ${answered+1} · temas ubicados ${located}/${goal.nodes.length}`));let pick=()=>Object.values(p.items||{}).find(x=>x.node_id===next&&!x.used),item=pick();if(!item)item=await ensurePlacementItem(goal,next);if(!item){b.append(E('p','No pude preparar una pregunta para este tema. Puede ser un fallo pasajero o un límite de uso del modelo; espera un momento y reintenta.'),B('Reintentar',()=>render()))}else renderPlacementItem(b,goal,item);b.append(B('Terminar diagnóstico y empezar a aprender',()=>finishPlacement(goal,'learner_stopped'),true))}
+async function placementSession(goal){app.replaceChildren();nav();let p=goal.placement,b=block('Diagnóstico · '+goal.goal,'activity-panel');if(p.status==='offered'){b.append(E('p','Antes de enseñarte, veamos qué ya sabes para no repetir lo que dominas y empezar justo donde lo necesitas. Haré las preguntas que hagan falta y cada una se corrige al momento. «No sé» es una respuesta válida y útil.'),E('small','Lo que aciertes aquí solo decide por dónde empezar: no cuenta como dominio; lo comprobaremos al practicar.'),B('Hacer el diagnóstico (recomendado)',()=>{startPlacement(goal);render()}),B('Empezar desde el principio',()=>declinePlacement(goal),true));return}{let prodNode=placementPendingProduction(goal);if(prodNode){let it=await ensurePlacementProduction(goal,prodNode);if(it){b.append(X('p',`Confirmación abierta · ${(goal.nodes.find(n=>n.id===prodNode)||{}).name||prodNode}`));renderPlacementProductionItem(b,goal,it);b.append(B('Terminar diagnóstico y empezar a aprender',()=>finishPlacement(goal,'learner_stopped'),true));return}}}let next=nextPlacementNode(goal),answered=(p.answers||[]).length;if(!next||answered>=placementLimit(goal)){finishPlacement(goal,next?'limit':'resolved');return}let st=placementStatuses(goal),located=goal.nodes.filter(n=>!['unprobed','conflict'].includes(st[n.id])).length;b.append(E('p',`Pregunta ${answered+1} · temas ubicados ${located}/${goal.nodes.length}`));let pick=()=>Object.values(p.items||{}).find(x=>x.node_id===next&&!x.used),item=pick();if(!item)item=await ensurePlacementItem(goal,next);if(!item){b.append(E('p','No pude preparar una pregunta para este tema. Puede ser un fallo pasajero o un límite de uso del modelo; espera un momento y reintenta.'),B('Reintentar',()=>render()))}else renderPlacementItem(b,goal,item);b.append(B('Terminar diagnóstico y empezar a aprender',()=>finishPlacement(goal,'learner_stopped'),true))}
 // domain_profiles_v1 (cliente): tipo de tema por meta. Solo cambia la pauta que se envía al servidor y el aviso de
 // lo que la app no puede comprobar. No toca evidencia, cobertura, placementStatuses, lecciones ni calendario.
 const DOMAIN_VERSION='domain_profiles_v1';
@@ -811,12 +888,12 @@ function renderWorkedNumeric(b,goal,item,apply){
  value.inputMode='decimal';value.placeholder='Valor';value.setAttribute?.('aria-label','Valor del resultado');unit.placeholder='Unidad';unit.setAttribute?.('aria-label','Unidad');feedback.setAttribute?.('aria-live','polite');
  const send=answered=>task('Corrigiendo…',async()=>{let result;try{result=await workedSend(goal,item,{attempt_id:attemptId,value:answered?value.value:'',unit:answered?unit.value:''})}catch(e){throw e}
   for(const x of [submit,unknown,value,unit])x.disabled=true;apply(goal,item,result,attemptId,answered&&value.value!==''?value.value:null,null);
-  feedback.replaceChildren(E('p',({CORRECT:'Correcto.',MISCONCEPTION:'No coincidió.',UNKNOWN:'Sin respuesta.'})[result.status]||''),E('p','Resultado: '+result.correct_value+' '+result.correct_unit),X('p',String(result.step_text||'')),B('Siguiente',()=>render()))});
+  feedback.replaceChildren(E('p',({CORRECT:'Correcto.',MISCONCEPTION:'No coincidió.',UNKNOWN:'Sin respuesta.'})[result.status]||''),X('p','Resultado: '+result.correct_value+' '+result.correct_unit),X('p',String(result.step_text||'')),B('Siguiente',()=>render()))});
  const submit=B('Responder',()=>send(true)),unknown=B('No sé',()=>send(false),true);
  slot.append(X('p',item.prompt),value,unit,submit,unknown);b.append(slot,feedback);
 }
 function renderWorkedOrdering(b,goal,item,apply){
- const attemptId=newId('attempt'),picked=[],feedback=E('div'),slot=E('div'),shown=E('p','Orden: 0 de '+item.steps.length);slot.className='wex-slot';feedback.setAttribute?.('aria-live','polite');
+ const attemptId=newId('attempt'),picked=[],feedback=E('div'),slot=E('div'),shown=X('p','Orden: 0 de '+item.steps.length);slot.className='wex-slot';feedback.setAttribute?.('aria-live','polite');
  const cards=item.steps.map(st=>{const x=B(st.text,()=>{if(picked.includes(st.id))return;picked.push(st.id);x.disabled=true;shown.textContent='Orden: '+picked.length+' de '+item.steps.length});x.className='option-card';return x});
  const send=order=>task('Corrigiendo…',async()=>{let result;try{result=await workedSend(goal,item,{attempt_id:attemptId,order})}catch(e){throw e}
   for(const x of [...cards,submit,unknown])x.disabled=true;apply(goal,item,result,attemptId,order,null);
@@ -847,7 +924,7 @@ function workedOpeningBlanks(b,goal,sw){
 }
 function workedSolutions(b,sw){
  b.append(E('h3','Así se resuelve el gemelo'));
- sw.view.blanks.forEach(bl=>{const r=(sw.results||{})[bl.item_id];if(!r)return;if(bl.blank_kind==='numeric')b.append(E('p','Resultado: '+r.correct_value+' '+r.correct_unit));if(r.step_text)b.append(X('p',String(r.step_text)));if(r.explanation)b.append(X('p',String(r.explanation)));if(Array.isArray(r.correct_order))b.append(X('p',r.correct_order.map(x=>x.text).join(' → ')))});
+ sw.view.blanks.forEach(bl=>{const r=(sw.results||{})[bl.item_id];if(!r)return;if(bl.blank_kind==='numeric')b.append(X('p','Resultado: '+r.correct_value+' '+r.correct_unit));if(r.step_text)b.append(X('p',String(r.step_text)));if(r.explanation)b.append(X('p',String(r.explanation)));if(Array.isArray(r.correct_order))b.append(X('p',r.correct_order.map(x=>x.text).join(' → ')))});
 }
 async function workedStage(b,goal,n,l,force=false){
  if(l.worked===undefined&&l.faded===undefined){b.append(E('p','Preparando un ejemplo resuelto…'));await task('Preparando un ejemplo resuelto…',async()=>{await fetchWorked(goal,n,l)});if(l.worked===undefined&&goal===g()){l.worked=null;save()}render();return true}
@@ -912,7 +989,7 @@ function abandonRepairEpisode(goal,episode,reason='La persona abandonó la repar
 function markStuck(goal,episode,kind='diagnosis'){let q=episode&&episode.parent_question,snap=episode&&episode.parent_context_snapshot||{},node=episode&&(episode.parent_node_id||snap.node);if(!q||!String(q.prompt||'').trim()||!node||topContext(goal))return false;goal.session.stuck={version:STUCK_VERSION,node_id:node,phase:snap.mode||goal.session.mode,question_prompt:String(q.prompt),question:{prompt:String(q.prompt),reference:String(q.reference||''),kind:String(q.kind||'')},kind,episode_id:episode.episode_id,source_attempt_id:episode.parent_attempt_id||null,at:now()};save();return true}
 function stuckClose(goal,episode,reason,kind='diagnosis'){let closed=closeRepairEpisode(goal,episode,'PARTIAL',reason);markStuck(goal,episode,kind);return closed}
 function stuckRespond(goal,accepted,otherWay=false){let s=goal.session,st=s.stuck;if(!st)return false;goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'STUCK_OFFER',node_id:st.node_id,episode_id:st.episode_id,accepted:Boolean(accepted),...(otherWay?{other_way:true}:{}),at:now()});s.stuck=null;if(accepted)return openDirect(goal,st.node_id,st.phase,st.question,st.source_attempt_id,otherWay?{trigger:'repair_partial',minRung:2}:{trigger:'repair_partial'});save();render();return true}
-function stuckOffer(b,goal){let st=goal.session.stuck,box=E('div');box.append(E('p',st.kind==='repair'?'La reparación no terminó de resolver esto. ¿Te lo enseño paso a paso?':'El diagnóstico no encontró la causa. ¿Te lo enseño paso a paso?'),X('small','Sobre: '+st.question_prompt),B('Enséñamelo',()=>stuckRespond(goal,true)),B('Explícamelo de otra forma',()=>stuckRespond(goal,true,true),true),B('Ahora no',()=>stuckRespond(goal,false),true));b.append(box);return box}
+function stuckOffer(b,goal){let st=goal.session.stuck,box=E('div');box.append(X('p',st.kind==='repair'?'La reparación no terminó de resolver esto. ¿Te lo enseño paso a paso?':'El diagnóstico no encontró la causa. ¿Te lo enseño paso a paso?'),X('small','Sobre: '+st.question_prompt),B('Enséñamelo',()=>stuckRespond(goal,true)),B('Explícamelo de otra forma',()=>stuckRespond(goal,true,true),true),B('Ahora no',()=>stuckRespond(goal,false),true));b.append(box);return box}
 function teachToCheck(goal,n,l){l.faded_requested=false;l.worked_requested=false;let s=goal.session;s.mode='COMPREHENSION';state(goal,n.id).level=Math.max(1,state(goal,n.id).level);save();extractLessonGraph(goal,n.id);render()}
 function directValid(res){return Boolean(res&&res.schema_version===DIRECT_VERSION&&Array.isArray(res.needs)&&res.needs.length>=1&&res.needs.length<=3&&Array.isArray(res.steps)&&res.steps.length>=2&&res.steps.length<=4&&res.steps.every(x=>x&&String(x.body||'').trim())&&res.worked&&String(res.worked.prompt||'').trim()&&Array.isArray(res.worked.steps)&&res.worked.steps.length>=2&&res.worked.steps.length<=5&&res.check&&res.check.item_id&&Array.isArray(res.check.options))}
 function ladderAnswerValid(res){return Boolean(res&&res.schema_version===DIRECT_VERSION&&res.rung===3&&String(res.model_answer||'').trim()&&Array.isArray(res.why)&&res.why.length>=2&&res.why.length<=4&&res.why.every(x=>typeof x==='string'&&x.trim()))}
@@ -923,7 +1000,7 @@ function directFull(goal,n){returnToFullSupport(goal,n.id);let d=goal.session.di
 function directOther(goal){let d=goal.session.direct;if(d&&d.status==='ready'&&d.rung===3)ladderRegenerate(goal,d);goal.session.direct=null;chooseNext(goal,{reselect:true})}
 async function directTeachingView(b,goal,n){
  let s=goal.session,d=s.direct,rung=Number(d.rung)||1;b.append(E('h3',rung===2?'Te lo explico de otra forma':rung===3&&d.status==='prereq'?'Primero conviene: '+(goal.nodes.find(x=>x.id===d.dep)?.name||'un tema previo'):rung===3&&d.status!=='exhausted'?'Respuesta comentada':'Vamos a construirlo'),X('small','Tu pregunta: '+d.question_prompt));
- if(d.reason)b.append(E('p',d.reason));
+ if(d.reason)b.append(X('p',d.reason));
  if(d.status==='exhausted'){b.append(E('p','Ya probamos varias formas de explicarlo. La pregunta queda para repasarla más adelante.'),B('Seguir con otro tema',()=>directOther(goal)));return}
  if(d.status==='prereq'){b.append(E('p','Este tema se apoya en uno que aún no está firme. Verlo primero suele destrabar esta pregunta.'),B('Ir a ese tema',()=>{s.direct=null;s.hints=0;s.hint_level_max=null;save();startTeach(goal,n.id)}),B('Seguir con otro tema',()=>directOther(goal),true));return}
  if(d.status==='pending'){let label=rung===2?'Preparando otra explicación…':rung===3?'Preparando la respuesta comentada…':'Preparando una explicación corta…';b.append(E('p',label));await task(label,async()=>{await fetchDirect(goal,n)});if(goal===g()&&s.direct===d&&d.status==='pending'){d.status='failed';save()}if(goal===g()&&s.direct===d&&d.status==='failed')note(rung===1?'No pude preparar la explicación ahora.':'No pude preparar este apoyo ahora.',true);render();return}
@@ -1067,7 +1144,7 @@ function scheduleSummary(goal,at=now()){let q=reviewQueue(goal,at);return {versi
 function schedulePanel(box,goal){
  let q=reviewQueue(goal,now(),{focus:goal.session&&goal.session.mode!=='DIAGNOSTIC'?goal.session.node:null}),panel=E('section');panel.className='schedule-panel';panel.setAttribute?.('aria-label','Calendario de repasos');
  panel.append(E('p',queueText(q)),E('p',personalText(schedulePersonal(goal))));
- let up=upcomingReviews(goal);if(up.length){let list=E('ul');list.className='schedule-list';for(let u of up){let li=E('li');li.append(E('strong',u.name),E('span',' · '+new Date(u.due).toLocaleDateString('es-MX')+' · '+u.reason));list.append(li)}panel.append(list)}
+ let up=upcomingReviews(goal);if(up.length){let list=E('ul');list.className='schedule-list';for(let u of up){let li=E('li');li.append(X('strong',u.name),X('span',' · '+new Date(u.due).toLocaleDateString('es-MX')+' · '+u.reason));list.append(li)}panel.append(list)}
  box.append(panel)
 }
 function mixedCandidates(goal,at=now(),confusable=null){let seen=new Set(),pool=[];for(let n of goal.nodes){let r=(goal.reviews||[]).find(x=>x&&x.id===n.id),exposed=lastExposure(goal,n.id)>0;if(!exposed||!(r||verified(goal,n.id)))continue;if(seen.has(n.id))continue;seen.add(n.id);pool.push({id:n.id,due:r&&r.due<=at?r.due:null,exposure:lastExposure(goal,n.id)})}pool.sort((a,b)=>(confusable?(confusable.has(a.id)?0:1)-(confusable.has(b.id)?0:1):0)||(a.due===null)-(b.due===null)||(a.due??0)-(b.due??0)||a.exposure-b.exposure||String(a.id).localeCompare(String(b.id)));return pool.slice(0,MIXED_MAX).map(x=>x.id)}
@@ -1106,7 +1183,7 @@ function applyProductionResult(goal,res,attemptId,answerText,confidence=null){le
 async function productionSession(goal){app.replaceChildren();nav();let p=goal.production,n=goal.nodes.find(x=>x.id===p.node_id),box=block('Práctica de cálculo · '+(n?.name||goal.goal),'activity-panel');if(!n){box.append(E('p','Ese tema ya no está en el mapa.'),B('Salir',()=>endProduction(goal)));return}
 if(!p.item){box.append(E('p','Preparando tu práctica…'));let ok=false;await task('Preparando tu práctica…',async()=>{ok=await fetchProduction(goal)});if(ok){render();return}if(p.unavailable){note('Este tema no admite este tipo de práctica.');endProduction(goal);return}box.append(E('p','No pude preparar la práctica ahora. No se registró nada.'),B('Reintentar',()=>render()),B('Salir',()=>endProduction(goal),true));return}
 box.append(E('small','Se corrige aquí con una clave exacta, sin modelo y sin pistas. Si aciertas, cuenta para tu nivel.'));if(PRACTICE_BANDS.includes(p.item.difficulty_band))box.append(difficultyLine(p.item.difficulty_band,p.item.difficulty_reason));box.append(X('p',p.item.prompt));
-if(p.status==='done'&&p.result){let r=p.result;box.append(E('h3',r.status==='CORRECT'?'Correcto':r.status==='UNKNOWN'?'Sin respuesta; no cuenta como evidencia':'No coincide'));if(r.status==='MISCONCEPTION')box.append(E('p',({units:'El número está bien, pero la unidad no coincide.',arithmetic:'El resultado no coincide (se tolera un 2 %).',procedure:'El orden no es el correcto.'})[r.error_type]||'Revisa tu respuesta.'));box.append(E('p',p.kind==='numeric'?'Resultado: '+r.correct_value+' '+r.correct_unit:'Orden correcto: '+(r.correct_order||[]).map((t,i)=>(i+1)+'. '+t).join(' · ')),X('p','Desarrollo: '+r.solution),B('Volver al mapa',()=>{page='dashboard';endProduction(goal)}));return}
+if(p.status==='done'&&p.result){let r=p.result;box.append(E('h3',r.status==='CORRECT'?'Correcto':r.status==='UNKNOWN'?'Sin respuesta; no cuenta como evidencia':'No coincide'));if(r.status==='MISCONCEPTION')box.append(E('p',({units:'El número está bien, pero la unidad no coincide.',arithmetic:'El resultado no coincide (se tolera un 2 %).',procedure:'El orden no es el correcto.'})[r.error_type]||'Revisa tu respuesta.'));box.append(X('p',p.kind==='numeric'?'Resultado: '+r.correct_value+' '+r.correct_unit:'Orden correcto: '+(r.correct_order||[]).map((t,i)=>(i+1)+'. '+t).join(' · ')),X('p','Desarrollo: '+r.solution),B('Volver al mapa',()=>{page='dashboard';endProduction(goal)}));return}
 let attemptId=newId('attempt'),conf=E('input');conf.type='number';conf.min='0';conf.max='100';conf.placeholder='Confianza 0–100 (opcional)';
 let submit=async answer=>{let payload={profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:p.item.item_id,attempt_id:attemptId,...answer};if(conf.value!==''&&answer.unknown!==true)payload.learner_confidence=Number(conf.value);delete payload.unknown;let res=await api('/api/practice/produce/answer',payload);applyProductionResult(goal,res,attemptId,answer.unknown===true?'No sé':productionAnswerText(p,answer),conf.value===''?null:Number(conf.value));render()};
 if(p.kind==='numeric'){let value=E('input'),unit=E('input');value.inputMode='decimal';value.placeholder='Resultado (puedes usar coma decimal)';unit.placeholder='Unidad (por ejemplo kg/m²)';box.append(value,unit,conf,B('Comprobar',()=>task('Comprobando…',async()=>{if(!value.value.trim())throw Error('Escribe un número o usa «No sé».');await submit({value:value.value.trim(),unit:unit.value.trim()})})),B('No sé',()=>task('Comprobando…',()=>submit({unknown:true})),true),B('Salir sin responder',()=>endProduction(goal),true));return}
@@ -1124,9 +1201,9 @@ function applyChallengeCommit(goal,res,attemptId){let c=goal.challenge;if(!c||c.
 function applyChallengeReport(goal,res,attemptId){let c=goal.challenge;if(!c||c.status!=='active'||c.stage!=='doing')throw policyError('STALE_CHALLENGE','Este reto ya no espera un informe.');if(!res||res.item_id!==c.item_id||res.node_id!==c.node_id||res.stage!=='report'||!['SUPPORTED','PARTIAL','NOT_SUPPORTED','INSUFFICIENT'].includes(res.status))throw policyError('INVALID_CHALLENGE_RESULT','La valoración no corresponde a este reto.');let at=now();if(res.status==='INSUFFICIENT'){c.note=String(res.feedback||'').slice(0,700);save();return 'INSUFFICIENT'}goal.events=Array.isArray(goal.events)?goal.events:[];if(goal.events.some(e=>e&&e.type==='CHALLENGE_REPORT'&&e.attempt_id===attemptId))return false;markReviewExposure(goal,c.node_id,at);goal.events.push({type:'CHALLENGE_REPORT',node_id:c.node_id,item_id:c.item_id,attempt_id:attemptId,status:CHALLENGE_STATUS[res.status],prediction_match:res.prediction_match,prediction_confidence:c.confidence,provisional:true,at,policy_version:CHALLENGE_VERSION});c.summary={status:res.status,prediction_match:res.prediction_match,feedback:String(res.feedback||'').slice(0,700),next_step:String(res.next_step||'').slice(0,400)};c.status='done';c.stage='done';if(res.status==='NOT_SUPPORTED')lapseReview(goal,c.node_id,at);save();return true}
 async function challengeSession(goal){app.replaceChildren();nav();let c=goal.challenge,n=goal.nodes.find(x=>x.id===c.node_id),box=block('Reto del mundo real · '+(n?.name||goal.goal),'activity-panel');if(!n){box.append(E('p','Ese tema ya no está en el mapa.'),B('Salir',()=>endChallenge(goal)));return}
 if(c.stage==='prepare'){box.append(E('p','Preparando tu reto…'));let ok=false;await task('Preparando tu reto…',async()=>{ok=await fetchChallenge(goal)});if(ok){render();return}box.append(E('p','No pude preparar el reto ahora. No se registró nada.'),B('Reintentar',()=>render()),B('Salir',()=>endChallenge(goal),true));return}
-box.append(E('small','Un reto se hace fuera de la app. Lo que cuentes es autoinformado: es una práctica y no cuenta como dominio.'),E('h3',c.pub.title),E('p',c.pub.scenario),E('small','Tiempo estimado: '+c.pub.minutes+' min'));
+box.append(E('small','Un reto se hace fuera de la app. Lo que cuentes es autoinformado: es una práctica y no cuenta como dominio.'),X('h3',c.pub.title),X('p',c.pub.scenario),X('small','Tiempo estimado: '+c.pub.minutes+' min'));
 if(c.stage==='prediction'){let pred=E('textarea'),conf=E('input'),attemptId=newId('attempt');conf.type='number';conf.min='0';conf.max='100';conf.placeholder='Confianza 0–100';pred.placeholder='Tu predicción, antes de ver los pasos…';box.append(X('p',c.pub.prediction_prompt),pred,conf,E('small','Al bloquear tu predicción verás los pasos. No podrás cambiarla.'),B('Bloquear predicción y ver los pasos',()=>task('Guardando tu predicción…',async()=>{let prediction=pred.value.trim(),confidence=Number(conf.value);if(prediction.length<15)throw Error('Escribe tu predicción con tus palabras antes de ver los pasos.');if(conf.value===''||!(confidence>=0&&confidence<=100))throw Error('Indica tu confianza de 0 a 100.');let res=await api('/api/challenge/commit',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:c.item_id,attempt_id:attemptId,prediction,confidence});applyChallengeCommit(goal,res,attemptId);render()})),B('Lo haré después',()=>{page='dashboard';render()},true),B('Descartar reto',()=>endChallenge(goal),true));return}
-if(c.stage==='doing'){let t=c.task;box.append(E('p','Tu predicción (bloqueada): '+c.prediction+' · confianza '+c.confidence+'%'));if(t.safety_note)box.append(E('small','Precaución: '+t.safety_note));box.append(E('h3','Materiales'),E('p',t.materials.join(', ')),E('h3','Pasos'));t.steps.forEach((s,i)=>box.append(E('p',(i+1)+'. '+s)));let inputs={};box.append(E('h3','Lo que observaste'));for(let f of t.evidence_fields){let inp=E('textarea');inp.placeholder=f.label;inputs[f.id]=inp;box.append(E('small',f.label),inp)}let refl=E('textarea'),attemptId=newId('attempt');refl.placeholder='¿Coincidió con tu predicción? ¿Por qué?';box.append(E('small','Reflexión'),refl);let photos=[],photoInput=E('input'),photoState=E('p','Sin fotos');photoInput.type='file';photoInput.accept='image/*';photoInput.multiple=true;photoInput.onchange=async()=>{try{photos=await preparePhotos(photoInput.files);photoState.textContent=photos.length?photos.length+' foto(s) lista(s)':'Sin fotos'}catch(e){photos=[];photoState.textContent='Sin fotos';note(e.message,true)}};box.append(E('small','Fotos opcionales (máximo 2)'),photoInput,E('small',PHOTO_NOTICE),photoState);if(c.note)box.append(E('p','Aún no alcanza para valorar: '+c.note));box.append(B('Enviar mi informe',()=>task('Valorando tu informe…',async()=>{let evidence={};for(let f of t.evidence_fields)evidence[f.id]=inputs[f.id].value.trim();let res=await api('/api/challenge/report',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:c.item_id,attempt_id:attemptId,prediction_attempt_id:c.commit_attempt_id,evidence,reflection:refl.value.trim(),photos});photos=[];photoInput.value='';applyChallengeReport(goal,res,attemptId);c.report_attempt_id=attemptId;rememberChallengeReport(goal,c,attemptId,evidence,refl.value.trim(),res);render()})),B('Lo haré después',()=>{page='dashboard';render()},true),B('Descartar reto',()=>endChallenge(goal),true));return}
+if(c.stage==='doing'){let t=c.task;box.append(E('p','Tu predicción (bloqueada): '+c.prediction+' · confianza '+c.confidence+'%'));if(t.safety_note)box.append(X('small','Precaución: '+t.safety_note));box.append(E('h3','Materiales'),X('p',t.materials.join(', ')),E('h3','Pasos'));t.steps.forEach((s,i)=>box.append(E('p',(i+1)+'. '+s)));let inputs={};box.append(E('h3','Lo que observaste'));for(let f of t.evidence_fields){let inp=E('textarea');inp.placeholder=f.label;inputs[f.id]=inp;box.append(X('small',f.label),inp)}let refl=E('textarea'),attemptId=newId('attempt');refl.placeholder='¿Coincidió con tu predicción? ¿Por qué?';box.append(E('small','Reflexión'),refl);let photos=[],photoInput=E('input'),photoState=E('p','Sin fotos');photoInput.type='file';photoInput.accept='image/*';photoInput.multiple=true;photoInput.onchange=async()=>{try{photos=await preparePhotos(photoInput.files);photoState.textContent=photos.length?photos.length+' foto(s) lista(s)':'Sin fotos'}catch(e){photos=[];photoState.textContent='Sin fotos';note(e.message,true)}};box.append(E('small','Fotos opcionales (máximo 2)'),photoInput,E('small',PHOTO_NOTICE),photoState);if(c.note)box.append(E('p','Aún no alcanza para valorar: '+c.note));box.append(B('Enviar mi informe',()=>task('Valorando tu informe…',async()=>{let evidence={};for(let f of t.evidence_fields)evidence[f.id]=inputs[f.id].value.trim();let res=await api('/api/challenge/report',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:c.item_id,attempt_id:attemptId,prediction_attempt_id:c.commit_attempt_id,evidence,reflection:refl.value.trim(),photos});photos=[];photoInput.value='';applyChallengeReport(goal,res,attemptId);c.report_attempt_id=attemptId;rememberChallengeReport(goal,c,attemptId,evidence,refl.value.trim(),res);render()})),B('Lo haré después',()=>{page='dashboard';render()},true),B('Descartar reto',()=>endChallenge(goal),true));return}
 let sm=c.summary||{};box.append(E('h3',sm.status==='SUPPORTED'?'Tu predicción se sostuvo':sm.status==='PARTIAL'?'Coincidencia parcial':'Lo observado no respaldó tu predicción'),X('p',sm.feedback||''));if(sm.next_step)box.append(E('p','Siguiente paso: '+sm.next_step));if(sm.status==='NOT_SUPPORTED')box.append(E('small','Adelanté el repaso de este tema.'));if(sm.status==='SUPPORTED'||sm.status==='PARTIAL'){let last=[...(goal.events||[])].reverse().find(e=>e&&e.type==='CHALLENGE_REPORT'&&e.node_id===c.node_id),cb=last&&confirmButton(goal,c.node_id,'CHALLENGE_REPORT',last.attempt_id,()=>{goal.challenge=null});if(cb)box.append(cb)}if(sm.status==='SUPPORTED'||sm.status==='PARTIAL'||sm.status==='NOT_SUPPORTED')box.append(B('Pedir validación a un mentor',()=>{startMentor(goal,{kind:'challenge',attempt_id:c.report_attempt_id});page='mentor';goal.challenge=null;save();render()},true));box.append(B('Volver al mapa',()=>{page='dashboard';endChallenge(goal)}))}
 function betoAvailable(goal){return !goal.beto&&!goal.mixed&&!goal.challenge&&!goal.production&&mixedCandidates(goal).length>=1}
 function startBeto(goal){let ids=mixedCandidates(goal);if(!ids.length)throw policyError('BETO_UNAVAILABLE','Aún no hay un tema aprendido para enseñarle a Beto.');if(goal.beto)throw policyError('BETO_ACTIVE','Ya hay una conversación con Beto en curso.');goal.beto={version:BETO_VERSION,id:newId('beto'),node_id:ids[0],item_id:null,opening:'',turns:[],status:'active',max_turns:BETO_MAX_TURNS,summary:null};save();return goal.beto}
@@ -1137,7 +1214,7 @@ async function fetchBeto(goal){let b=goal.beto,n=goal.nodes.find(x=>x.id===b.nod
 function applyBetoTurn(goal,result,attemptId,message){let b=goal.beto;if(!b||b.status!=='active'||!b.item_id)throw policyError('STALE_BETO','Esta conversación con Beto ya no está activa.');if(b.turns.some(t=>t&&t.attempt_id===attemptId))return false;if(!result||result.item_id!==b.item_id||result.node_id!==b.node_id||!BETO_STATUS[result.status]||typeof result.beto_reply!=='string')throw policyError('INVALID_BETO_RESULT','La respuesta de Beto no corresponde a esta conversación.');let learnerTurns=b.turns.filter(t=>t.role==='learner').length;if(result.turn!==learnerTurns+1||learnerTurns>=b.max_turns)throw policyError('STALE_BETO','Esta respuesta no corresponde al turno actual.');let at=now();b.turns.push({role:'learner',text:String(message||'').trim().slice(0,900),attempt_id:attemptId,at},{role:'beto',text:result.beto_reply.slice(0,600),status:result.status,at});recordFormativeExposure(goal,b.node_id,'BETO',b.id,at);if(result.final){b.status='done';b.summary={status:result.status,turns:result.turn,correct_idea:String(result.correct_idea||'').slice(0,300),issues:(Array.isArray(result.learner_issues)?result.learner_issues:[]).slice(0,3).map(x=>String(x).slice(0,200)),debrief:String(result.debrief||'').slice(0,700)};goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'BETO_SESSION',node_id:b.node_id,item_id:b.item_id,session_id:b.id,status:BETO_STATUS[result.status],turns:result.turn,provisional:true,at,policy_version:BETO_VERSION});if(result.status!=='CORRECTED')lapseReview(goal,b.node_id,at)}save();return true}
 async function betoSession(goal){app.replaceChildren();nav();let b=goal.beto,n=goal.nodes.find(x=>x.id===b.node_id),box=block('Enséñale a Beto · '+(n?.name||goal.goal),'activity-panel');if(!n){box.append(E('p','Ese tema ya no está en el mapa.'),B('Salir',()=>endBeto(goal)));return}if(!b.item_id){box.append(E('p','Preparando a Beto…'));let ok=false;await task('Preparando a Beto…',async()=>{ok=await fetchBeto(goal)});if(ok){render();return}box.append(E('p','No pude preparar la actividad ahora. No se registró nada.'),B('Reintentar',()=>render()),B('Salir',()=>endBeto(goal),true));return}box.append(E('small','Beto cree algo equivocado sobre este tema. Explícaselo con tus palabras hasta que lo entienda. Lo que pase aquí es una práctica: no cuenta como dominio.'));for(let t of b.turns)box.append(E('p',(t.role==='beto'?'Beto: ':'Tú: ')+t.text));if(b.status==='done'){let sm=b.summary||{};box.append(E('h3',sm.status==='CORRECTED'?'Beto lo entendió':sm.status==='PARTIAL'?'Beto entendió una parte':'Beto no quedó convencido'),E('p',sm.debrief||''),E('p','La idea correcta era: '+(sm.correct_idea||'')));if((sm.issues||[]).length)box.append(E('p','Para reforzar: '+sm.issues.join(' · ')));if(sm.status!=='CORRECTED')box.append(E('small','Adelanté el repaso de este tema.'));if(sm.status==='CORRECTED'){let cb=confirmButton(goal,b.node_id,'BETO_SESSION',b.id,()=>{goal.beto=null});if(cb)box.append(cb)}box.append(reportBetoButton(goal,b),B('Volver al mapa',()=>{page='dashboard';endBeto(goal)}));return}let learnerTurns=b.turns.filter(t=>t.role==='learner').length,text=E('textarea'),attemptId=newId('attempt');text.placeholder='Explícale a Beto con tus palabras…';box.append(E('small',`Intercambio ${learnerTurns+1} de ${b.max_turns}`),text,B('Enviar a Beto',()=>task('Beto está pensando…',async()=>{let message=text.value.trim();if(message.length<8)throw Error('Explícale algo a Beto con tus palabras.');let history=b.turns.map(t=>({role:t.role,text:t.text})),res=await api('/api/beto/turn',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:b.item_id,attempt_id:attemptId,message,history});applyBetoTurn(goal,res,attemptId,message);render()})),B('Salir sin terminar',()=>endBeto(goal),true))}
 function reportBetoButton(goal,b){let holder=E('div');reportButton(holder,goal,b.node_id,'question',b.opening);return holder}
-async function mixedSession(goal){app.replaceChildren();nav();let m=goal.mixed,b=block((m.kind==='composition'?'Práctica de composición · ':m.kind==='error_hunt'?'Encuentra el error · ':m.kind==='confirm'?'Confirmación · ':'Práctica intercalada · ')+goal.goal,'activity-panel');if(!m.items){b.append(E('p',m.kind==='composition'?'Preparando problemas que encadenan varias ideas…':m.kind==='error_hunt'?'Preparando una solución con un error escondido…':'Preparando preguntas que mezclan lo que ya aprendiste…'));let ok=false;await task('Preparando práctica intercalada…',async()=>{ok=await fetchMixedItems(goal)});if(ok){render();return}b.append(E('p','No pude preparar la práctica ahora. No se registró nada.'),B('Reintentar',()=>render()),B('Salir',()=>endMixed(goal),true));return}if(m.status==='done'||m.index>=m.items.length){let right=m.results.filter(x=>x.status==='CORRECT').length,wrong=m.results.filter(x=>x.status!=='CORRECT');b.append(E('h3','Práctica terminada'),E('p',m.kind==='composition'?`Resolviste bien ${right} de ${m.results.length}.`:m.kind==='error_hunt'?`Diagnosticaste bien ${right} de ${m.results.length} solución(es).`:m.kind==='confirm'?(right?'Acertaste la pregunta de confirmación.':'No acertaste esta vez; adelanté el repaso del tema.'):`Distinguiste bien ${right} de ${m.results.length}.`),E('small',m.kind==='confirm'?'Si acertaste sin ayuda, esto cuenta como evidencia de tu nivel en este tema.':'Esto no cambia tu dominio: sirve para decidir qué repasar antes.'));if(wrong.length)b.append(E('p','Conviene repasar pronto: '+[...new Set(wrong.map(x=>goal.nodes.find(n=>n.id===x.node_id)?.name||x.node_id))].join(', ')+'.'));b.append(B('Volver al mapa',()=>{page='dashboard';endMixed(goal)}));if(m.kind==='error_hunt'){let fx=[...(goal.events||[])].reverse().find(e=>e&&e.type==='ERROR_FIX'&&e.session_id===m.id&&e.status==='CORRECT'),cb=fx&&confirmButton(goal,fx.node_id,'ERROR_FIX',fx.attempt_id,()=>{goal.mixed=null});if(cb)b.append(cb)}return}b.append(E('small',m.kind==='composition'?`Problema ${m.index+1} de ${m.items.length} · usa varias ideas juntas`:m.kind==='error_hunt'?`Solución ${m.index+1} de ${m.items.length} · puede tener un error o estar bien`:m.kind==='confirm'?'Una pregunta nueva sobre el mismo tema · se califica localmente':`Pregunta ${m.index+1} de ${m.items.length} · ¿cuál idea aplica aquí?`));renderPlacementItem(b,goal,m.items[m.index],{route:m.kind==='composition'?'/api/practice/compose/answer':m.kind==='error_hunt'?'/api/practice/error/answer':m.kind==='confirm'?'/api/practice/confirm/answer':'/api/practice/discriminate/answer',apply:applyDiscrimination,...(m.kind==='error_hunt'?{after:errorFixPanel}:m.kind==='discrimination'?{after:contrastAfter}:{})})}
+async function mixedSession(goal){app.replaceChildren();nav();let m=goal.mixed,b=block((m.kind==='composition'?'Práctica de composición · ':m.kind==='error_hunt'?'Encuentra el error · ':m.kind==='confirm'?'Confirmación · ':'Práctica intercalada · ')+goal.goal,'activity-panel');if(!m.items){b.append(X('p',m.kind==='composition'?'Preparando problemas que encadenan varias ideas…':m.kind==='error_hunt'?'Preparando una solución con un error escondido…':'Preparando preguntas que mezclan lo que ya aprendiste…'));let ok=false;await task('Preparando práctica intercalada…',async()=>{ok=await fetchMixedItems(goal)});if(ok){render();return}b.append(E('p','No pude preparar la práctica ahora. No se registró nada.'),B('Reintentar',()=>render()),B('Salir',()=>endMixed(goal),true));return}if(m.status==='done'||m.index>=m.items.length){let right=m.results.filter(x=>x.status==='CORRECT').length,wrong=m.results.filter(x=>x.status!=='CORRECT');b.append(E('h3','Práctica terminada'),X('p',m.kind==='composition'?`Resolviste bien ${right} de ${m.results.length}.`:m.kind==='error_hunt'?`Diagnosticaste bien ${right} de ${m.results.length} solución(es).`:m.kind==='confirm'?(right?'Acertaste la pregunta de confirmación.':'No acertaste esta vez; adelanté el repaso del tema.'):`Distinguiste bien ${right} de ${m.results.length}.`),X('small',m.kind==='confirm'?'Si acertaste sin ayuda, esto cuenta como evidencia de tu nivel en este tema.':'Esto no cambia tu dominio: sirve para decidir qué repasar antes.'));if(wrong.length)b.append(X('p','Conviene repasar pronto: '+[...new Set(wrong.map(x=>goal.nodes.find(n=>n.id===x.node_id)?.name||x.node_id))].join(', ')+'.'));b.append(B('Volver al mapa',()=>{page='dashboard';endMixed(goal)}));if(m.kind==='error_hunt'){let fx=[...(goal.events||[])].reverse().find(e=>e&&e.type==='ERROR_FIX'&&e.session_id===m.id&&e.status==='CORRECT'),cb=fx&&confirmButton(goal,fx.node_id,'ERROR_FIX',fx.attempt_id,()=>{goal.mixed=null});if(cb)b.append(cb)}return}b.append(X('small',m.kind==='composition'?`Problema ${m.index+1} de ${m.items.length} · usa varias ideas juntas`:m.kind==='error_hunt'?`Solución ${m.index+1} de ${m.items.length} · puede tener un error o estar bien`:m.kind==='confirm'?'Una pregunta nueva sobre el mismo tema · se califica localmente':`Pregunta ${m.index+1} de ${m.items.length} · ¿cuál idea aplica aquí?`));renderPlacementItem(b,goal,m.items[m.index],{route:m.kind==='composition'?'/api/practice/compose/answer':m.kind==='error_hunt'?'/api/practice/error/answer':m.kind==='confirm'?'/api/practice/confirm/answer':'/api/practice/discriminate/answer',apply:applyDiscrimination,...(m.kind==='error_hunt'?{after:errorFixPanel}:m.kind==='discrimination'?{after:contrastAfter}:{})})}
 const EXPERT_VERSION='expert_panel_v1.1',EXPERT_LAYERS=Object.freeze([
  {id:'comprehension',name:'Comprensión',next:'Resuelve la comprobación de comprensión del tema.'},
  {id:'independence',name:'Independencia',next:'Resuelve dos actividades distintas sin pistas.'},
@@ -1243,7 +1320,7 @@ function expertProfileBlock(box,goal){
  box.append(E('p','Competencias propuestas por el modelo para esta meta: revísalas; no son una norma oficial.'));
  for(const comp of profile.competencies){
   const st=competencyState(goal,comp);
-  box.append(E('p',`${comp.name} · ${st.state}`),E('small',comp.criterion),E('p',`Temas abiertos: ${st.topics}`+(st.topics?' · '+Object.entries(st.labels).map(([k,v])=>`${k}: ${v}`).join(', '):'')+(st.unopened?` · ${st.unopened} ${st.unopened===1?'área sin abrir':'áreas sin abrir'}`:'')));
+  box.append(X('p',`${comp.name} · ${st.state}`),X('small',comp.criterion),X('p',`Temas abiertos: ${st.topics}`+(st.topics?' · '+Object.entries(st.labels).map(([k,v])=>`${k}: ${v}`).join(', '):'')+(st.unopened?` · ${st.unopened} ${st.unopened===1?'área sin abrir':'áreas sin abrir'}`:'')));
   if(comp.risk==='high'){
    box.append(E('p',HIGH_RISK_NOTE));
    for(const v of (goal.events||[]).filter(e=>e&&e.type==='EXTERNAL_VALIDATION'&&e.competency_id===comp.id))box.append(E('small',`Validación externa registrada: ${v.by} · ${v.date}${v.note?' · '+v.note:''}`));
@@ -1253,7 +1330,7 @@ function expertProfileBlock(box,goal){
  }
  return true
 }
-function expertView(){let goal=g();if(!goal){page='home';render();return}app.replaceChildren();nav();let b=block('Nivel experto · '+goal.goal),cal=calibrationSummary(goal),rows=expertPanel(goal);b.append(E('p','Lectura de la evidencia registrada en cada tema, no una certificación. ○ sin medir · ◐ indicios · ● cumplida. Que falte un dato significa «aún no medido».'));let c=block('Calibración: ¿tu confianza predice tus aciertos?');c.append(E('p',cal.decisive?`Coincidió en ${cal.aligned} de ${cal.decisive} respuestas decisivas (${Math.round(cal.rate*100)} %).`:'Aún no hay respuestas con confianza clara (≥ 70 % o ≤ 40 %).'),E('small',`Sobreconfianza: ${cal.overconfident} · Infraconfianza: ${cal.underconfident}`));for(let band of cal.bands)c.append(E('p',`Confianza ${band.from}–${band.to} %: `+(band.n?`${band.correct} de ${band.n} correctas (${Math.round(band.accuracy*100)} %)`:'sin respuestas')));expertProfileBlock(block('Qué significa ser experto aquí'),goal);for(let r of rows){let box=block(`${r.node.name} · ${r.label} (${r.met}/${r.total})`);box.append(E('p',EXPERT_LAYERS.map(l=>expertLayerText(r.layers[l.id],l.name)).join('   ')));if(r.next)box.append(E('small','Siguiente: '+r.next.action));authenticLine(box,goal,r.node.id)}b.append(B('Validaciones de mentores',()=>{page='mentor';render()},true),B('Volver al mapa',()=>{page='dashboard';render()},true))}
+function expertView(){let goal=g();if(!goal){page='home';render();return}app.replaceChildren();nav();let b=block('Nivel experto · '+goal.goal),cal=calibrationSummary(goal),rows=expertPanel(goal);b.append(E('p','Lectura de la evidencia registrada en cada tema, no una certificación. ○ sin medir · ◐ indicios · ● cumplida. Que falte un dato significa «aún no medido».'));let c=block('Calibración: ¿tu confianza predice tus aciertos?');c.append(E('p',cal.decisive?`Coincidió en ${cal.aligned} de ${cal.decisive} respuestas decisivas (${Math.round(cal.rate*100)} %).`:'Aún no hay respuestas con confianza clara (≥ 70 % o ≤ 40 %).'),E('small',`Sobreconfianza: ${cal.overconfident} · Infraconfianza: ${cal.underconfident}`));for(let band of cal.bands)c.append(E('p',`Confianza ${band.from}–${band.to} %: `+(band.n?`${band.correct} de ${band.n} correctas (${Math.round(band.accuracy*100)} %)`:'sin respuestas')));expertProfileBlock(block('Qué significa ser experto aquí'),goal);for(let r of rows){let box=block(`${r.node.name} · ${r.label} (${r.met}/${r.total})`);box.append(X('p',EXPERT_LAYERS.map(l=>expertLayerText(r.layers[l.id],l.name)).join('   ')));if(r.next)box.append(E('small','Siguiente: '+r.next.action));authenticLine(box,goal,r.node.id)}b.append(B('Validaciones de mentores',()=>{page='mentor';render()},true),B('Volver al mapa',()=>{page='dashboard';render()},true))}
 // ---- authentic_performance_v1: caso largo (A) y validación de un mentor (B). Contrato: docs/authentic_performance_v1.md ----
 const CASE_VERSION='authentic_case_v1',CASE_EVALUATOR='case-judge-v1',CASE_MIN_TOPICS=3,CASE_PICK_MAX=4,CASE_MIN_ANSWER=25,CASE_MAX_ANSWER=1500,MENTOR_VERSION='authentic_performance_v1',MENTOR_CODE_RE=/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/;
 const CASE_KIND_LABEL=Object.freeze({diagnose:'Diagnosticar la causa',measure:'Decidir qué medir',act:'Proponer la acción',justify:'Justificar con el principio',side_effect:'Prever un efecto secundario'});
@@ -1331,15 +1408,15 @@ async function caseSubmitStage(goal,view,text,help){
  const recorded=caseStageEvidence(goal,next.case_id,sr);goal.case_draft=null;caseUI.view=next;caseSyncIndex(goal,next);save();return {view:next,stage:sr,evidence:recorded.length}
 }
 function caseVerdictChip(v){const s=E('span',CASE_VERDICT_LABEL[v]||v);s.className='case-verdict '+(CASE_VERDICT_CLASS[v]||'v-no_evaluable');return s}
-function caseStageBlock(parent,s,open=false){const d=E('details'),sm=E('summary',`Etapa ${s.index+1} · ${CASE_KIND_LABEL[s.kind]}`);d.className='case-stage';if(open)d.open=true;d.append(sm,X('p',s.prompt),E('small','Tu respuesta:'),E('p',s.answer));if(s.help_used)d.append(E('small','Declaraste ayuda externa: esta etapa no cuenta como evidencia.'));if(s.dont_know)d.append(E('small','Dijiste «No sé»: no cuenta como evidencia.'));
+function caseStageBlock(parent,s,open=false){const d=E('details'),sm=X('summary',`Etapa ${s.index+1} · ${CASE_KIND_LABEL[s.kind]}`);d.className='case-stage';if(open)d.open=true;d.append(sm,X('p',s.prompt),E('small','Tu respuesta:'),E('p',s.answer));if(s.help_used)d.append(E('small','Declaraste ayuda externa: esta etapa no cuenta como evidencia.'));if(s.dont_know)d.append(E('small','Dijiste «No sé»: no cuenta como evidencia.'));
  for(const c of s.criteria){const row=E('p');row.className='case-criterion';row.append(caseVerdictChip(c.verdict),E('span',' '),X('span',c.label));d.append(row);if(c.quote)d.append(E('small','Tu frase: «'+c.quote+'»'));if(c.comment)d.append(X('small',c.comment))}
  if(s.feedback)d.append(X('p',s.feedback));parent.append(d)}
 function caseSummaryLines(view,goal){const by=new Map();for(const s of view.stages_done)for(const n of s.node_results){const r=by.get(n.node_id)||{CORRECT:0,PARTIAL:0,MISCONCEPTION:0,UNKNOWN:0};r[n.status]++;by.set(n.node_id,r)}return view.node_ids.map(id=>{const name=(view.topics.find(t=>t.node_id===id)||{}).name||goal.nodes.find(n=>n.id===id)?.name||id,r=by.get(id)||{CORRECT:0,PARTIAL:0,MISCONCEPTION:0,UNKNOWN:0};return `${name}: ${r.CORRECT} acierto(s), ${r.PARTIAL} parcial(es), ${r.MISCONCEPTION} fallo(s), ${r.UNKNOWN} sin veredicto`})}
 function caseActiveScreen(b,goal,view){
- const total=view.stage_count,done=view.stages_done.length,idx=view.current_stage?view.current_stage.index:done,bar=E('div'),stageLine=E('p',`Etapa ${idx+1} de ${total} · ${view.current_stage?CASE_KIND_LABEL[view.current_stage.kind]:''}`);bar.className='lesson-bar';for(let i=0;i<total;i++){const seg=E('span');seg.className='lesson-seg'+(i<done?' is-done':i===done?' is-current':'');bar.append(seg)}
+ const total=view.stage_count,done=view.stages_done.length,idx=view.current_stage?view.current_stage.index:done,bar=E('div'),stageLine=X('p',`Etapa ${idx+1} de ${total} · ${view.current_stage?CASE_KIND_LABEL[view.current_stage.kind]:''}`);bar.className='lesson-bar';for(let i=0;i<total;i++){const seg=E('span');seg.className='lesson-seg'+(i<done?' is-done':i===done?' is-current':'');bar.append(seg)}
  const prog=E('div');prog.className='lesson-progress';stageLine.className='lesson-stage';prog.append(stageLine,bar);b.append(prog,E('small','Puedes salir y volver otro día: tu caso queda guardado.'));
  b.append(X('h3',view.title),X('p',view.situation));const list=E('ul');list.className='case-data';for(const d of view.data)list.append(X('li',`${d.label}: ${d.value}`));b.append(E('small','Datos del caso (no todos son necesarios):'),list);
- if(view.topics.length)b.append(E('small','Temas que integra: '+view.topics.map(t=>t.name).join(', ')));
+ if(view.topics.length)b.append(X('small','Temas que integra: '+view.topics.map(t=>t.name).join(', ')));
  if(view.grounding&&view.grounding.status==='cited')for(const c of view.grounding.citations)b.append(E('small',`Fuente: ${c.title} — «${c.quote}»`));
  for(const s of view.stages_done)caseStageBlock(b,s);
  const stage=view.current_stage;if(!stage)return;const draft=caseDraft(goal,view),ta=E('textarea'),help=E('input'),label=E('label');ta.value=draft?draft.text:'';ta.placeholder='Tu respuesta, con tus palabras y sin ayuda. Explica qué decides y por qué.';ta.maxLength=CASE_MAX_ANSWER;ta.rows=7;help.type='checkbox';help.checked=draft?draft.external_help===true:false;label.append(help,E('span',' Usé apuntes, otra persona u otra IA en esta etapa (se califica, pero no cuenta como evidencia)'));
@@ -1351,11 +1428,11 @@ function caseActiveScreen(b,goal,view){
  b.append(B('Abandonar este caso',()=>task('Abandonando…',async()=>{const res=await api('/api/case/abandon',{goal_id:goal.id,case_id:view.case_id}),next=caseClean(res&&res.case,goal);if(next){caseUI.view=next;caseSyncIndex(goal,next)}goal.case_draft=null;save();render()}),true))
 }
 async function caseShowModel(goal,view,close){const res=await api('/api/case/model',{goal_id:goal.id,case_id:view.case_id,...(close?{confirm_close:true}:{})}),next=caseClean(res&&res.case,goal);if(!next||!Array.isArray(res.stages))throw Error('La respuesta modelo llegó incompleta.');caseUI.model=res.stages.slice(0,5).map(s=>({index:Number(s.index)||0,kind:CASE_KIND_LABEL[s.kind]?s.kind:'diagnose',prompt:String(s.prompt||'').slice(0,500),model_answer:String(s.model_answer||'').slice(0,700),commentary:String(s.commentary||'').slice(0,500)}));caseUI.view=next;caseUI.confirmClose=false;caseSyncIndex(goal,next);goal.case_draft=null;save();return next}
-function caseModelScreen(b,goal,view){b.append(X('h3','Respuesta modelo comentada · '+view.title),E('small','Es una forma razonada de resolverlo, no la única. Verla no cambia la evidencia ya registrada y cierra este caso.'));for(const s of caseUI.model){const d=E('details');d.className='case-stage';d.open=true;d.append(E('summary',`Etapa ${s.index+1} · ${CASE_KIND_LABEL[s.kind]}`),X('p',s.prompt),E('small','Respuesta modelo'),X('p',s.model_answer),E('small','Por qué'),X('p',s.commentary));const mine=view.stages_done.find(x=>x.index===s.index);if(mine)d.append(E('small','Tu respuesta:'),E('p',mine.answer));b.append(d)}b.append(B('Volver al caso',()=>{caseUI.model=null;render()},true))}
+function caseModelScreen(b,goal,view){b.append(X('h3','Respuesta modelo comentada · '+view.title),E('small','Es una forma razonada de resolverlo, no la única. Verla no cambia la evidencia ya registrada y cierra este caso.'));for(const s of caseUI.model){const d=E('details');d.className='case-stage';d.open=true;d.append(X('summary',`Etapa ${s.index+1} · ${CASE_KIND_LABEL[s.kind]}`),X('p',s.prompt),E('small','Respuesta modelo'),X('p',s.model_answer),E('small','Por qué'),X('p',s.commentary));const mine=view.stages_done.find(x=>x.index===s.index);if(mine)d.append(E('small','Tu respuesta:'),E('p',mine.answer));b.append(d)}b.append(B('Volver al caso',()=>{caseUI.model=null;render()},true))}
 function caseHome(b,goal){
  const ids=caseEvidencedNodes(goal);b.append(E('p','Un caso práctico es un problema auténtico de varias decisiones que integra varios temas que ya practicaste. Tú respondes cada etapa con tus palabras y se califica contra criterios que no ves de antemano.'),E('small','Cuenta como desempeño de aplicación e interpretación solo si respondes sin ayuda; no concede dominio por sí solo y su calificación del modelo necesita una confirmación local.'));
  if(ids.length<CASE_MIN_TOPICS){b.append(E('p',`Aún no hay suficientes temas con evidencia propia (${ids.length} de ${CASE_MIN_TOPICS}). Practica más temas de esta meta y vuelve.`));return}
- const pick=casePick(goal);b.append(E('p','Temas que integraría: '+pick.map(id=>goal.nodes.find(n=>n.id===id)?.name||id).join(', ')),B('Empezar un caso',()=>task('Preparando tu caso…',async()=>{await caseStart(goal);render()})))
+ const pick=casePick(goal);b.append(X('p','Temas que integraría: '+pick.map(id=>goal.nodes.find(n=>n.id===id)?.name||id).join(', ')),B('Empezar un caso',()=>task('Preparando tu caso…',async()=>{await caseStart(goal);render()})))
 }
 async function caseViewPage(){
  const goal=g();if(!goal){page='home';render();return}app.replaceChildren();nav();if(caseUI.goal_id!==goal.id)caseReset(goal);const b=block('Caso práctico · '+goal.goal,'activity-panel');
@@ -1444,8 +1521,8 @@ function mentorForm(parent,goal,pack){
 function mentorListBlock(goal){
  const b=block('Validaciones registradas');b.append(E('small','Siempre se muestran como declaradas por ti. No cuentan como evidencia, dominio ni cobertura.'));const items=mentorAttestations(goal);if(!items.length)b.append(E('p','Aún no hay validaciones.'));
  for(const a of items){const box=E('div');box.className='mentor-item';const state=mentorStateOf(a),chip=E('span',state==='voided'?'Anulada':MENTOR_STATE_TEXT[state]);chip.className='mentor-state '+(state==='declared'?'s-declared':state==='observed'?'s-observed':state==='expired'?'s-expired':'s-none');
-  box.append(chip,E('p',mentorLine(a)),E('small','Temas: '+a.node_ids.map(id=>goal.nodes.find(n=>n.id===id)?.name||id).join(', ')+' · Niveles: '+Object.entries(a.levels).map(([k,v])=>`${k.replace(/^c_/,'')} ${v}`).join(', ')));if(a.comment)box.append(E('small','Comentario: '+a.comment));if(a.voided)box.append(E('small','Motivo de la anulación: '+a.void_reason));
-  for(const h of a.history)box.append(E('small',(h.action==='void'?'Anulada':'Editada')+' el '+new Date(h.at).toISOString().slice(0,10)+(h.reason?' · '+h.reason:'')+(h.before?` · antes: ${h.before.mentor_name}, ${h.before.mentor_role}, ${h.before.date}`:'')));
+  box.append(chip,E('p',mentorLine(a)),X('small','Temas: '+a.node_ids.map(id=>goal.nodes.find(n=>n.id===id)?.name||id).join(', ')+' · Niveles: '+Object.entries(a.levels).map(([k,v])=>`${k.replace(/^c_/,'')} ${v}`).join(', ')));if(a.comment)box.append(E('small','Comentario: '+a.comment));if(a.voided)box.append(E('small','Motivo de la anulación: '+a.void_reason));
+  for(const h of a.history)box.append(X('small',(h.action==='void'?'Anulada':'Editada')+' el '+new Date(h.at).toISOString().slice(0,10)+(h.reason?' · '+h.reason:'')+(h.before?` · antes: ${h.before.mentor_name}, ${h.before.mentor_role}, ${h.before.date}`:'')));
   if(!a.voided){
    if(mentorUI.editing===a.id){const name=E('input'),role=E('input'),date=E('input'),comment=E('textarea'),reason=E('input'),sels={};name.value=a.mentor_name;role.value=a.mentor_role;date.value=a.date;comment.value=a.comment;reason.placeholder='Motivo de la edición (opcional)';box.append(name,role,date);for(const k of Object.keys(a.levels)){const sel=E('input');sel.type='number';sel.min='0';sel.max='3';sel.value=String(a.levels[k]);sels[k]=sel;box.append(E('small','Nivel · '+k.replace(/^c_/,'')),sel)}box.append(comment,reason,B('Guardar edición',()=>{try{const levels={};for(const k of Object.keys(sels))levels[k]=Number(sels[k].value);mentorRevise(goal,a.id,'edit',{mentor_name:name.value,mentor_role:role.value,date:date.value,levels,comment:comment.value,reason:reason.value});mentorUI.editing=null;render()}catch(e){note(e&&e.message||String(e),true)}}),B('Cancelar',()=>{mentorUI.editing=null;render()},true))}
    else if(mentorUI.voiding===a.id){const reason=E('input');reason.placeholder='Motivo (obligatorio)';box.append(reason,B('Confirmar anulación',()=>{try{mentorRevise(goal,a.id,'void',{reason:reason.value});mentorUI.voiding=null;render()}catch(e){note(e&&e.message||String(e),true)}}),B('Cancelar',()=>{mentorUI.voiding=null;render()},true))}
@@ -1457,13 +1534,13 @@ function mentorView(){
  const b=block('Validación de un mentor · '+goal.goal,'activity-panel');
  b.append(E('p','Un mentor es una persona real que ve lo que hiciste y dictamina lo que observa. Generas un paquete para compartir (archivo o texto), el mentor llena su hoja y te devuelve un código; tú registras lo que dictaminó.'),E('small','Importante: esto es una atestación declarada por ti, no una certificación. La app no verifica quién es el mentor y no impide validarte a ti mismo. El paquete no incluye la rúbrica ni la respuesta modelo.'));
  if(mentorUI.notice)b.append(E('p',mentorUI.notice));
- if(mentorUI.pack){const pack=mentorUI.pack;b.append(E('h3','Paquete: '+pack.title),E('p','Código de verificación:'));const code=E('p',pack.code);code.className='mentor-code';b.append(code,B('Descargar paquete (HTML)',()=>mentorDownload(pack)),B('Copiar como texto',()=>task('Copiando…',async()=>{note(await mentorCopy(pack)?'Texto copiado.':'Tu navegador no permitió copiar; descarga el archivo.')}),true),B('Descartar este paquete',()=>{mentorUI.pack=null;render()},true));mentorForm(b,goal,pack)}
+ if(mentorUI.pack){const pack=mentorUI.pack;b.append(X('h3','Paquete: '+pack.title),E('p','Código de verificación:'));const code=E('p',pack.code);code.className='mentor-code';b.append(code,B('Descargar paquete (HTML)',()=>mentorDownload(pack)),B('Copiar como texto',()=>task('Copiando…',async()=>{note(await mentorCopy(pack)?'Texto copiado.':'Tu navegador no permitió copiar; descarga el archivo.')}),true),B('Descartar este paquete',()=>{mentorUI.pack=null;render()},true));mentorForm(b,goal,pack)}
  else{if(!mentorUI.synced){mentorUI.synced=true;caseRefresh(goal).then(()=>{if(page==='mentor')render()}).catch(()=>{})}const finished=caseList(goal).filter(c=>c&&c.status==='FINISHED'&&(!caseUI.loaded||caseUI.history.some(h=>h.case_id===c.case_id))),reports=(goal.challenge_reports||[]).filter(r=>r&&r.attempt_id);b.append(E('h3','¿Qué quieres que valide?'));if(!finished.length&&!reports.length)b.append(E('p','Aún no tienes un caso terminado ni un reto del mundo real con informe.'));
-  for(const c of finished)b.append(E('p','Caso: '+c.title),B('Generar paquete de este caso',()=>task('Preparando el paquete…',async()=>{await mentorRequestPackage(goal,{kind:'case',id:c.case_id});render()}),true));
-  for(const r of reports)b.append(E('p','Reto: '+(r.title||'sin título')),B('Generar paquete de este reto',()=>task('Preparando el paquete…',async()=>{await mentorRequestPackage(goal,{kind:'challenge',attempt_id:r.attempt_id});render()}),true))}
+  for(const c of finished)b.append(X('p','Caso: '+c.title),B('Generar paquete de este caso',()=>task('Preparando el paquete…',async()=>{await mentorRequestPackage(goal,{kind:'case',id:c.case_id});render()}),true));
+  for(const r of reports)b.append(X('p','Reto: '+(r.title||'sin título')),B('Generar paquete de este reto',()=>task('Preparando el paquete…',async()=>{await mentorRequestPackage(goal,{kind:'challenge',attempt_id:r.attempt_id});render()}),true))}
  b.append(B('Volver al caso práctico',()=>{page='case';render()},true),B('Volver al mapa',()=>{page='dashboard';render()},true));mentorListBlock(goal)
 }
-function authenticLine(box,goal,nodeId){const st=mentorNodeState(goal,nodeId),row=E('p'),chip=E('span',st.label);chip.className='mentor-state '+(st.state==='declared'?'s-declared':st.state==='observed'?'s-observed':st.state==='expired'||st.state==='unverified'?'s-expired':'s-none');row.append(E('span','Desempeño auténtico (ejercer): '),chip);box.append(row);if(st.attestation)box.append(E('small',st.line+' · declarada, no verificada; no cuenta en las 7 capas ni concede dominio.'))}
+function authenticLine(box,goal,nodeId){const st=mentorNodeState(goal,nodeId),row=E('p'),chip=X('span',st.label);chip.className='mentor-state '+(st.state==='declared'?'s-declared':st.state==='observed'?'s-observed':st.state==='expired'||st.state==='unverified'?'s-expired':'s-none');row.append(E('span','Desempeño auténtico (ejercer): '),chip);box.append(row);if(st.attestation)box.append(E('small',st.line+' · declarada, no verificada; no cuenta en las 7 capas ni concede dominio.'))}
 function normalizeCaseIndex(list){return (Array.isArray(list)?list:[]).filter(c=>c&&typeof c==='object'&&typeof c.case_id==='string'&&c.case_id).slice(0,50).map(c=>({case_id:c.case_id.slice(0,120),title:String(c.title||'').slice(0,100),status:CASE_STATUS_LABEL[c.status]?c.status:'ACTIVE',node_ids:(Array.isArray(c.node_ids)?c.node_ids:[]).map(String).slice(0,5),stage_count:Number(c.stage_count)||0,created_at:Number(c.created_at)||0}))}
 function normalizeCaseDraft(d){return d&&typeof d==='object'&&typeof d.case_id==='string'&&Number.isInteger(d.stage)?{case_id:d.case_id.slice(0,120),stage:d.stage,attempt_id:typeof d.attempt_id==='string'&&d.attempt_id?d.attempt_id.slice(0,120):newId('attempt'),text:String(d.text||'').slice(0,1500),external_help:d.external_help===true}:null}
 const stepsUnavailable=new Set();
@@ -1477,7 +1554,7 @@ function areaEstimate(goal){let areas=goalAreas(goal);return areas.reduce((t,a)=
 function applyAreaExpansion(goal,areaId,res){let area=goalAreas(goal).find(a=>a.id===areaId);if(!area)throw policyError('INVALID_AREA','El área no pertenece a esta meta.');if(area.status==='expanded')return false;let nodes=Array.isArray(res?.nodes)?res.nodes:[],coverage=Array.isArray(res?.coverage)?res.coverage:[];if(res?.area_id!==areaId||nodes.length<4)throw policyError('INVALID_AREA_EXPANSION','La expansión no corresponde al área pedida.');let existing=new Set(goal.nodes.map(n=>n.id)),fresh=new Set();for(let n of nodes){if(!n||typeof n.id!=='string'||!n.id.startsWith(areaId+'-')||existing.has(n.id)||fresh.has(n.id))throw policyError('INVALID_AREA_EXPANSION','La expansión trae identidades inválidas o repetidas.');fresh.add(n.id)}for(let n of nodes)if(!Array.isArray(n.prerequisites)||n.prerequisites.some(d=>d===n.id||(!existing.has(d)&&!fresh.has(d))))throw policyError('INVALID_AREA_EXPANSION','La expansión trae prerrequisitos inexistentes.');if(coverage.some(c=>!c||!fresh.has(c.id)))throw policyError('INVALID_AREA_EXPANSION','La cobertura no corresponde a los temas nuevos.');goal.nodes.push(...nodes.map(n=>({...n,prerequisites:[...n.prerequisites],probe:n.probe&&typeof n.probe==='object'?{...n.probe}:null})));goal.coverage=Array.isArray(goal.coverage)?goal.coverage:[];goal.coverage.push(...coverage);area.status='expanded';area.node_ids=nodes.map(n=>n.id);goal.map_updates=Array.isArray(goal.map_updates)?goal.map_updates:[];goal.map_updates.push({type:'AREA_EXPANDED',area_id:areaId,added:nodes.length,at:Date.now()});save();return true}
 async function expandArea(goal,areaId){let key=goal.id+':'+areaId,area=goalAreas(goal).find(a=>a.id===areaId);if(!area||area.status==='expanded'||expandingAreas.has(key))return false;let failed=expandFailures.get(key);if(failed&&Date.now()-failed<AREA_RETRY_MS)return false;expandingAreas.add(key);try{let res=await api('/api/map/expand',{goal:goal.goal,context:goal.context||'',area_id:areaId,areas:goalAreas(goal).map(a=>({id:a.id,name:a.name,outcome:a.outcome||''})),existing_nodes:goal.nodes.map(n=>({id:n.id,name:n.name,outcome:n.outcome||''})),depth:goal.depth||'experto'});if(!store.goals.includes(goal))return false;let done=applyAreaExpansion(goal,areaId,res);expandFailures.delete(key);return done}catch(e){expandFailures.set(key,Date.now());return false}finally{expandingAreas.delete(key)}}
 function maybeExpandArea(goal){if(!shouldAutoExpand(goal))return Promise.resolve(false);return expandArea(goal,pendingAreas(goal)[0].id).then(done=>{if(done&&goal===g())note('Se abrió una nueva área del mapa.');return done})}
-function renderAreas(box,goal){let areas=goalAreas(goal);if(!areas.length)return;box.append(E('p',`${goal.scope||''} ✓ verificada · ≈ saltada por diagnóstico, sin comprobar. ${areas.filter(a=>a.status==='expanded').length} de ${areas.length} áreas abiertas · ${goal.nodes.length} temas ahora · ≈${areaEstimate(goal)} en total.`.trim()));for(let a of areas){let open=a.status==='expanded',done=open&&(a.node_ids||[]).length&&(a.node_ids||[]).every(id=>settled(goal,id)),approx=open&&!done&&(a.node_ids||[]).length&&(a.node_ids||[]).every(id=>settled(goal,id)||curriculumContinued(goal,id)),line=E('p',`${done?'✓':approx?'≈':open?'→':'○'} ${a.name}${open?` · ${(a.node_ids||[]).length} temas`:` · ≈${a.estimated_topics||8} temas (sin abrir)`}`);box.append(line);if(!open)box.append(areaOpenButton(goal,a))}}
+function renderAreas(box,goal){let areas=goalAreas(goal);if(!areas.length)return;box.append(E('p',`${goal.scope||''} ✓ verificada · ≈ saltada por diagnóstico, sin comprobar. ${areas.filter(a=>a.status==='expanded').length} de ${areas.length} áreas abiertas · ${goal.nodes.length} temas ahora · ≈${areaEstimate(goal)} en total.`.trim()));for(let a of areas){let open=a.status==='expanded',done=open&&(a.node_ids||[]).length&&(a.node_ids||[]).every(id=>settled(goal,id)),approx=open&&!done&&(a.node_ids||[]).length&&(a.node_ids||[]).every(id=>settled(goal,id)||curriculumContinued(goal,id)),line=X('p',`${done?'✓':approx?'≈':open?'→':'○'} ${a.name}${open?` · ${(a.node_ids||[]).length} temas`:` · ≈${a.estimated_topics||8} temas (sin abrir)`}`);box.append(line);if(!open)box.append(areaOpenButton(goal,a))}}
 function areaOpenButton(goal,a){return B('Abrir ahora',()=>task('Abriendo el área…',async()=>{expandFailures.delete(goal.id+':'+a.id);let ok=await expandArea(goal,a.id);if(!ok)throw Error('No se pudo abrir el área ahora; reintenta en un momento.');render()}),true)}
 const STUDY_PLAN_VERSION='study_plan_v1',PLAN_STATE_TEXT={done:'Hecho',skipped:'Saltado por diagnóstico',review:'Repaso pendiente',ready:'Listo para empezar',locked:'Te conviene esperar'};
 function studyPlan(goal,at){
@@ -1507,7 +1584,7 @@ function focusTopic(goal,id){chooseNext(goal,{focus:id,reselect:true,newVisit:tr
 function planOverride(goal,t){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'PLAN_OVERRIDE',node_id:t.node_id,missing:t.missing.map(x=>x.id),at:now()});focusTopic(goal,t.node_id)}
 function planHeader(box,goal,plan,canStart=true,primary=true){
  const t=plan.next&&plan.groups.flatMap(x=>x.topics).find(x=>x.node_id===plan.next.node_id);
- if(t){box.append(E('p','Te recomiendo seguir con: '+t.name),E('p','Por qué: '+humanReason(plan.next.reason)));if(canStart)box.append(B('Empezar lo recomendado',()=>chooseNext(goal,{reselect:true,newVisit:true}),!primary))}
+ if(t){box.append(X('p','Te recomiendo seguir con: '+t.name),X('p','Por qué: '+humanReason(plan.next.reason)));if(canStart)box.append(B('Empezar lo recomendado',()=>chooseNext(goal,{reselect:true,newVisit:true}),!primary))}
  else box.append(E('p','Por ahora no hay un tema recomendado: revisa los pendientes o abre otra área.'));
  box.append(E('small',`Quedan ≈${plan.remaining} temas en el plan. El orden es una recomendación: puedes elegir otro tema.`));
 }
@@ -1524,14 +1601,14 @@ function planTopicBody(box,goal,t,canStart,withStart=true){
  box.append(holder);return holder;
 }
 function planRow(goal,t,canStart=true){
- const li=E('li'),name=E('p',t.name);li.className='plan-topic is-'+t.state;name.className='plan-name';
- li.append(name,E('small',planTopicLabel(t)));if(t.review_reason)li.append(E('small',t.review_reason));planTopicBody(li,goal,t,canStart);return li;
+ const li=E('li'),name=X('p',t.name);li.className='plan-topic is-'+t.state;name.className='plan-name';
+ li.append(name,E('small',planTopicLabel(t)));if(t.review_reason)li.append(X('small',t.review_reason));planTopicBody(li,goal,t,canStart);return li;
 }
 let pathDrawn=false;
 function pathNode(goal,t,isNext,canStart,reason,primary=true){
  const li=E('li'),dot=E('span'),label=planTopicLabel(t);li.className='path-node is-'+t.state+(isNext?' is-next':'');dot.className='path-dot';dot.setAttribute?.('aria-hidden','true');
- if(isNext){const name=E('p',t.name);name.className='path-name';li.append(dot,name,E('small',label+' · es el siguiente paso'));if(t.review_reason&&!reason)li.append(E('p',t.review_reason));if(reason)li.append(E('p','Por qué: '+humanReason(reason)));planTopicBody(li,goal,t,canStart,false);if(canStart)li.append(B('Seguir: '+t.name,()=>chooseNext(goal,{reselect:true,newVisit:true}),!primary))}
- else{const det=E('details');det.className='path-more';det.append(E('summary',t.name+' · '+label));if(t.review_reason)det.append(E('small',t.review_reason));planTopicBody(det,goal,t,canStart);li.append(dot,det)}
+ if(isNext){const name=X('p',t.name);name.className='path-name';li.append(dot,name,E('small',label+' · es el siguiente paso'));if(t.review_reason&&!reason)li.append(X('p',t.review_reason));if(reason)li.append(E('p','Por qué: '+humanReason(reason)));planTopicBody(li,goal,t,canStart,false);if(canStart)li.append(B('Seguir: '+t.name,()=>chooseNext(goal,{reselect:true,newVisit:true}),!primary))}
+ else{const det=E('details');det.className='path-more';det.append(X('summary',t.name+' · '+label));if(t.review_reason)det.append(X('small',t.review_reason));planTopicBody(det,goal,t,canStart);li.append(dot,det)}
  const related=caseRelatedLine(goal,t.id);if(related)li.append(related);// case_log_v1: enlace a los casos del tema (sin efecto en progreso)
  return li;
 }
@@ -1539,7 +1616,7 @@ function pathView(box,plan,goal,canStart=true,primary=true){
  const wrap=E('div'),nextId=plan.next&&plan.next.node_id;wrap.className='path-wrap';
  const ordered=[...plan.groups.filter(x=>x.status!=='pending'),...plan.groups.filter(x=>x.status==='pending')];
  for(const grp of ordered){
-  const sec=E('section');sec.className='path-area'+(grp.status==='pending'?' is-pending':'');sec.append(E('h3',grp.name));
+  const sec=E('section');sec.className='path-area'+(grp.status==='pending'?' is-pending':'');sec.append(X('h3',grp.name));
   if(grp.status==='pending'){sec.append(E('p',`≈${grp.estimated_topics} temas · se abre al terminar el área anterior`));const area=goalAreas(goal).find(a=>a.id===grp.area_id);if(area)sec.append(areaOpenButton(goal,area));wrap.append(sec);continue}
   if(!grp.topics.length){sec.append(E('p','Esta área aún no tiene temas.'));wrap.append(sec);continue}
   const ol=E('ol'),idx=grp.topics.findIndex(t=>t.node_id===nextId);ol.className='path';
@@ -1578,7 +1655,7 @@ const FUTURE_MARGIN_MS=5*60000; // C6: un instante más de unos minutos adelanta
 function eventTime(e){let t=Number(e&&(e.timestamp??e.at));return Number.isFinite(t)&&t>0&&t<=now()+FUTURE_MARGIN_MS?t:null}
 // Solo la producción escrita calificada localmente confirma lo diferido: ni la clave de colocación ni el modelo.
 // R2 (D2): solo una producción escrita numeric, u ordering de al menos 4 pasos, confirma lo diferido. Sin esos campos (legado) no confirma.
-function writtenDeterministic(e){return e.evaluator_trust==='deterministic'&&/^local-production/.test(String(e.evaluator_version||''))&&(e.production_kind==='numeric'||(e.production_kind==='ordering'&&Number(e.ordering_steps)>=4))}
+function writtenDeterministic(e){return e.evaluator_trust==='deterministic'&&((/^local-production/.test(String(e.evaluator_version||''))&&(e.production_kind==='numeric'||(e.production_kind==='ordering'&&Number(e.ordering_steps)>=4)))||(e.production_kind==='code_tests'&&e.evaluator_version==='code-tests-v1'&&Number(e.code_cases)>=4))}
 // Referencia de un acierto: la última exposición de enseñanza anterior a él; si no hay ninguna, la evidencia más antigua del tema (sin TRUST).
 function delayedReference(c,events,at){
  let ref=null;
@@ -1990,7 +2067,7 @@ function acceptConfirmation(goal,id,question,target,difficulty=null){
 async function confirmationView(box,goal,node){
  let pending=pendingEvidenceDimensions(goal,node.id),s=goal.session,c=s.confirmation;
  if(!c||c.node_id!==node.id)c=s.confirmation={node_id:node.id,attempts:0,question:null,target_dimension:null};
- box.append(E('p','Un acierto no basta: buscamos dos respuestas independientes en preguntas distintas por dimensión. Es evidencia inicial, no certificación de expertise.'),E('p','Pendiente: '+(pending.map(d=>d.name||d.id).join(', ')||'ninguna dimensión')));
+ box.append(E('p','Un acierto no basta: buscamos dos respuestas independientes en preguntas distintas por dimensión. Es evidencia inicial, no certificación de expertise.'),X('p','Pendiente: '+(pending.map(d=>d.name||d.id).join(', ')||'ninguna dimensión')));
  box.append(B('Continuar la ruta con pendientes visibles',()=>{closureFromPractice(goal,node.id,'continued',lastEvidenceEvent(goal));finishPractice(goal,node.id)},true),B('Volver a aprender esta habilidad',()=>{delete goal.lessons[node.id];s.confirmation=null;s.mode='TEACH';save();render()},true));
  if(c.purpose==='delayed'){
   const leave=B('Seguir',()=>{s.confirmation=null;s.mode='DIAGNOSTIC';s.node=null;save();render()},true);
@@ -2096,7 +2173,7 @@ function continuePending(goal){
  const id=goal.session.node;if(id){goal.events.push({type:'CURRICULUM_CONTINUED',node_id:id,pending_dimensions:pendingEvidenceDimensions(goal,id).map(d=>d.id),at:Date.now(),policy_version:TUTOR_POLICY_VERSION});schedule(goal,id)}
  goal.session.confirmation=null;goal.session.mode='DIAGNOSTIC';goal.session.node=null;goal.session.target_dimension=null;save();page='dashboard';render();return true
 }
-function tutorExplanation(box,goal){const d=goal.session.tutor_decision;if(!d||d.node_id!==goal.session.node)return;box.append(E('p','Ahora te conviene: '+({CONFIRM:'comprobar',CHALLENGE:'un desafío',REVIEW:'recuperar lo aprendido',REPAIR:'reparar un error',PREREQUISITE:'reforzar un prerrequisito',SCAFFOLD:'practicar con apoyo gradual',TEACH:'aprender con un ejemplo',INTRODUCE:'explorar una habilidad',RESUME_REPAIR:'retomar la reparación',GUIDED:'practicar con apoyo',INDEPENDENT:'intentar sin ayuda',INTEGRATE:'integrar lo aprendido'}[d.action]||'continuar')+(d.target_dimension?' · '+humanLabel(d.target_dimension):'')),E('p','Por qué: '+humanReason(d.reason)),E('small',d.after))}
+function tutorExplanation(box,goal){const d=goal.session.tutor_decision;if(!d||d.node_id!==goal.session.node)return;box.append(E('p','Ahora te conviene: '+({CONFIRM:'comprobar',CHALLENGE:'un desafío',REVIEW:'recuperar lo aprendido',REPAIR:'reparar un error',PREREQUISITE:'reforzar un prerrequisito',SCAFFOLD:'practicar con apoyo gradual',TEACH:'aprender con un ejemplo',INTRODUCE:'explorar una habilidad',RESUME_REPAIR:'retomar la reparación',GUIDED:'practicar con apoyo',INDEPENDENT:'intentar sin ayuda',INTEGRATE:'integrar lo aprendido'}[d.action]||'continuar')+(d.target_dimension?' · '+humanLabel(d.target_dimension):'')),X('p','Por qué: '+humanReason(d.reason)),E('small',d.after))}
 
 function pendingActivityDimension(goal,id){let c=coverageOf(goal,id);return (c.dimensions||[]).find(d=>d.required!==false&&Object.values(TARGETED_ACTIVITY_FAMILIES).some(values=>values.includes(d.id))&&!sufficient(d))?.id||null}
 function pendingReviewDimension(goal,id){let c=coverageOf(goal,id);return (c.dimensions||[]).find(d=>d.required!==false&&Object.prototype.hasOwnProperty.call(REVIEW_ACTIVITY_KINDS,d.id)&&!sufficient(d))?.id||null}
@@ -2172,20 +2249,20 @@ function renderEvidenceMap(box,goal){
  function select(node){
   for(const [id,button] of buttons)button.ariaPressed=String(id===node.id);
   for(const [id,view] of nodeViews){let muted=view.getAttribute?.('class')?.includes('is-muted');view.setAttribute?.('class','network-node'+(muted?' is-muted':'')+(id===node.id?' is-selected':''))}
-   let status=E('p',evidenceMapLabel(node)+(node.current?' · Habilidad de la sesión actual.':''));status.className='detail-status';detail.replaceChildren(E('span','Detalle de habilidad'),E('h3',node.name),E('p',node.outcome),status);if(closureAvailable(goal,node.id)&&!awaitingDelayed(goal,node.id))detail.append(B('Ideas clave del tema',()=>openTopicClosure(goal,node.id,'map','dashboard'),true));
-  detail.append(E('p','Prerrequisitos: '+(node.prerequisites.map(id=>snapshot.nodes.find(n=>n.id===id)?.name||id).join(', ')||'ninguno registrado')+'.'));
+   let status=E('p',evidenceMapLabel(node)+(node.current?' · Habilidad de la sesión actual.':''));status.className='detail-status';detail.replaceChildren(E('span','Detalle de habilidad'),X('h3',node.name),X('p',node.outcome),status);if(closureAvailable(goal,node.id)&&!awaitingDelayed(goal,node.id))detail.append(B('Ideas clave del tema',()=>openTopicClosure(goal,node.id,'map','dashboard'),true));
+  detail.append(X('p','Prerrequisitos: '+(node.prerequisites.map(id=>snapshot.nodes.find(n=>n.id===id)?.name||id).join(', ')||'ninguno registrado')+'.'));
   if(!node.has_contract)detail.append(E('p','No se inventa cobertura para los datos antiguos que no conservan un contrato.'));
-   for(const dim of node.dimensions){let row=E('div');row.className='network-dim';row.append(E('strong',humanLabel(dim.name||dim.id)),E('p',`${dim.required?'Requerida':'Opcional'} · ${dim.mastered?'suficiente según la política vigente':'pendiente'} · ${dim.independent_attempt_ids.length} comprobaciones independientes admisibles.`));if(dim.independent_attempt_ids.length)row.append(E('small','Intentos: '+dim.independent_attempt_ids.join(', ')));detail.append(row)}
+   for(const dim of node.dimensions){let row=E('div');row.className='network-dim';row.append(X('strong',humanLabel(dim.name||dim.id)),E('p',`${dim.required?'Requerida':'Opcional'} · ${dim.mastered?'suficiente según la política vigente':'pendiente'} · ${dim.independent_attempt_ids.length} comprobaciones independientes admisibles.`));if(dim.independent_attempt_ids.length)row.append(E('small','Intentos: '+dim.independent_attempt_ids.join(', ')));detail.append(row)}
   detail.append(E('p','La suficiencia no certifica expertise. Leer este mapa no aporta evidencia.'));
   if(node.attempts.length){let history=E('details');history.append(E('summary',`Registros de la habilidad (${node.attempts.length})`));for(const event of node.attempts)history.append(E('p',`${event.attempt_id||'Sin ID'} · ${event.phase} · ${event.result} · ayudas: ${event.help_used} · alcance: ${event.scope} · dimensiones: ${event.observed_dimensions.map(humanLabel).join(', ')||'ninguna declarada'}.`));detail.append(history)}else detail.append(E('p','No hay intentos registrados para esta habilidad.'));
-  let connections=goalRelationsForNode(goal.id,node.id);if(connections.length){detail.append(E('h3','Conexiones con otras metas'));for(let relation of connections){let outgoing=relation.source.goal_id===goal.id&&relation.source.node_id===node.id,other=outgoing?relation.target:relation.source,row=E('div');row.className='network-dim';row.append(E('strong',`${relation.type} · ${relation.status}`),E('p',relation.explanation),E('small',`${outgoing?'Hacia':'Desde'} ${relationEndpointLabel(other)} · procedencia: ${relation.provenance?.label||relation.provenance?.source||'no disponible'}`));if(relation.endpoint_status!=='missing')row.append(B('Explorar meta relacionada',()=>openGoalMap(other.goal_id),true));else row.append(E('p','El extremo relacionado no está disponible; no se reasigna por nombre ni por ID local.'));detail.append(row)}}
+  let connections=goalRelationsForNode(goal.id,node.id);if(connections.length){detail.append(E('h3','Conexiones con otras metas'));for(let relation of connections){let outgoing=relation.source.goal_id===goal.id&&relation.source.node_id===node.id,other=outgoing?relation.target:relation.source,row=E('div');row.className='network-dim';row.append(E('strong',`${goalRelationLabel(relation.type)} · ${goalRelationLabel(relation.status)}`),X('p',relation.explanation),X('small',`${outgoing?'Hacia':'Desde'} ${relationEndpointLabel(other)} · procedencia: ${relation.provenance?.label||relation.provenance?.source||'no disponible'}`));if(relation.endpoint_status!=='missing')row.append(B('Explorar meta relacionada',()=>openGoalMap(other.goal_id),true));else row.append(E('p','El extremo relacionado no está disponible; no se reasigna por nombre ni por ID local.'));detail.append(row)}}
  }
  // Native SVG is sufficient for the small, real curriculum graph and avoids a runtime dependency.
  let workspace=E('div'),main=E('div'),toolbar=E('div'),viewport=E('div'),search=E('input'),searchState=E('span'),legend=E('div'),list=E('details'),listGrid=E('div');workspace.className='network-workspace';main.className='network-main';toolbar.className='network-toolbar';viewport.className='network-viewport';detail.className='network-details';detail.ariaLive='polite';search.type='search';search.placeholder='Buscar habilidad';search.setAttribute?.('aria-label','Buscar habilidad en el mapa');searchState.className='network-search-state';list.className='network-list';listGrid.className='network-list-grid';list.append(E('summary','Alternativa de lista accesible'),listGrid);
  if(typeof document.createElementNS==='function'&&snapshot.nodes.length<=40){
   const svg=(tag,attributes={})=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,value] of Object.entries(attributes))el.setAttribute(key,String(value));return el},layout=evidenceNetworkLayout(snapshot),scene=svg('g'),defs=svg('defs'),marker=svg('marker',{id:'ruta-arrow',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:6,markerHeight:6,orient:'auto-start-reverse'}),arrow=svg('path',{d:'M 0 0 L 10 5 L 0 10 z',fill:'#627d8f'});marker.append(arrow);defs.append(marker);drawing=svg('svg',{viewBox:`0 0 ${layout.width} ${layout.height}`,role:'img','aria-label':'Red de prerrequisitos. También está disponible como lista.',class:'network-canvas'});drawing.append(defs,scene);
   for(const edge of layout.edges){let x1=edge.from_point.x+46,x2=edge.to_point.x-46,y1=edge.from_point.y,y2=edge.to_point.y,curve=Math.max(55,(x2-x1)*.44);scene.append(svg('path',{d:`M ${x1} ${y1} C ${x1+curve} ${y1}, ${x2-curve} ${y2}, ${x2} ${y2}`,class:'network-edge','marker-end':'url(#ruta-arrow)','data-relation':'prerequisite'}))}
-  for(const node of layout.nodes){let group=svg('g',{class:'network-node',transform:`translate(${node.x} ${node.y})`,tabindex:0,role:'button','aria-label':node.name+', '+evidenceMapLabel(node),'data-node-id':node.id}),title=svg('title'),halo=svg('circle',{class:'node-halo',r:48,fill:colors[node.status]||colors.UNKNOWN}),core=svg('circle',{class:'node-core',r:34,fill:'#0b1d2a',stroke:colors[node.status]||colors.UNKNOWN,'stroke-width':2}),name=svg('text',{x:0,y:58,fill:'#eaf3f7','font-size':12,'text-anchor':'middle'}),badge=svg('text',{x:0,y:5,fill:colors[node.status]||colors.UNKNOWN,'font-size':16,'font-weight':750,'text-anchor':'middle'});title.textContent=node.name+' · '+evidenceMapLabel(node);name.textContent=node.name.length>27?node.name.slice(0,26)+'…':node.name;badge.textContent=node.status==='MASTERED'?'✓':node.status==='UNKNOWN'?'○':'→';group.onclick=()=>select(node);group.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault?.();select(node)}};group.append(title,halo,core,badge,name);nodeViews.set(node.id,group);scene.append(group)}
+  for(const node of layout.nodes){let group=svg('g',{class:'network-node',transform:`translate(${node.x} ${node.y})`,tabindex:0,role:'button','aria-label':texStrip(String(node.name||'')).replace(/[{}$]/g,'')+', '+evidenceMapLabel(node),'data-node-id':node.id}),title=svg('title'),halo=svg('circle',{class:'node-halo',r:48,fill:colors[node.status]||colors.UNKNOWN}),core=svg('circle',{class:'node-core',r:34,fill:'#0b1d2a',stroke:colors[node.status]||colors.UNKNOWN,'stroke-width':2}),name=svg('text',{x:0,y:58,fill:'#eaf3f7','font-size':12,'text-anchor':'middle'}),badge=svg('text',{x:0,y:5,fill:colors[node.status]||colors.UNKNOWN,'font-size':16,'font-weight':750,'text-anchor':'middle'});title.textContent=node.name+' · '+evidenceMapLabel(node);name.textContent=node.name.length>27?node.name.slice(0,26)+'…':node.name;badge.textContent=node.status==='MASTERED'?'✓':node.status==='UNKNOWN'?'○':'→';group.onclick=()=>select(node);group.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault?.();select(node)}};group.append(title,halo,core,badge,name);nodeViews.set(node.id,group);scene.append(group)}
   let transform={x:0,y:0,scale:1},drag=null;const update=()=>scene.setAttribute('transform',`translate(${transform.x} ${transform.y}) scale(${transform.scale})`),zoom=delta=>{transform.scale=Math.max(.55,Math.min(2.2,transform.scale+delta));update()},reset=()=>{transform={x:0,y:0,scale:1};update()};drawing.onwheel=event=>{event.preventDefault?.();zoom(event.deltaY<0?.12:-.12)};viewport.onpointerdown=event=>{drag={x:event.clientX,y:event.clientY,originX:transform.x,originY:transform.y};viewport.className='network-viewport is-panning';viewport.setPointerCapture?.(event.pointerId)};viewport.onpointermove=event=>{if(!drag)return;transform.x=drag.originX+(event.clientX-drag.x);transform.y=drag.originY+(event.clientY-drag.y);update()};viewport.onpointerup=event=>{drag=null;viewport.className='network-viewport';viewport.releasePointerCapture?.(event.pointerId)};viewport.append(drawing);toolbar.append(search,B('−',()=>zoom(-.16),true),B('+',()=>zoom(.16),true),B('Centrar',reset,true),searchState);main.append(toolbar,viewport)
  }else{search.disabled=true;searchState.textContent='Vista de lista para mapas amplios';main.append(toolbar,E('p','Este mapa amplio se muestra como lista para conservar su legibilidad.'))}
  controls.ariaLabel='Habilidades del mapa';for(const node of snapshot.nodes){const button=B(node.name,()=>select(node),true);button.ariaPressed='false';buttons.set(node.id,button);listGrid.append(button)}
@@ -2254,9 +2331,9 @@ function dailyRun(goal){
 }
 function dailyPanel(box,goal,opts={}){
  const d=dailyToday(goal);if(!d)return false;
- box.append(E('small',streakText(streak(store,now(),dailyTarget()))));
+ box.append(E('small',streakText(streak(store,now(),dailyTarget()))));const motorDue=motorReminderDue(goal,now());if(motorDue){const mf=motorFind(goal,motorDue);box.append(E('small','Sugerencia: una habilidad manual retenida lleva 30 días sin práctica; una prueba en frío la confirma (autodeclarado).'));box.append(B('Hacer prueba en frío',()=>{try{motorReminderAct(goal,now(),'cold');save();motorGoto(mf.node_id,motorDue,'cold')}catch(e){note(e.message||String(e),true)}},true));box.append(B('Descartar',()=>{try{motorReminderAct(goal,now(),'dismiss');save();render()}catch(e){note(e.message||String(e),true)}},true))}
  if(d.low_quota)box.append(E('p','Hoy queda poca cuota: solo repasos guardados y lectura.'));
- d.plan.forEach((b,i)=>{const mark=b.status==='done'?'✓':b.status==='skipped'?'↷':i===d.index?'→':'○';box.append(E('p',`${mark} ${DAILY_LABELS[b.kind]||b.kind}${b.variant?' ('+humanLabel(b.variant)+')':''}`))});
+ d.plan.forEach((b,i)=>{const mark=b.status==='done'?'✓':b.status==='skipped'?'↷':i===d.index?'→':'○';box.append(X('p',`${mark} ${DAILY_LABELS[b.kind]||b.kind}${b.variant?' ('+humanLabel(b.variant)+')':''}`))});
  const b=dailyCurrent(goal);
  if(b&&!opts.blocked){box.append(B('Empezar: '+(DAILY_LABELS[b.kind]||b.kind),()=>dailyRun(goal),true),B('Saltar bloque',()=>{dailySkip(goal);render()},true))}
  else if(!b){const sum=dailySummary(goal);box.append(E('p',`Sesión de hoy completa. Repasos hechos: ${sum.reviews_done}. Aciertos: ${sum.correct}.${sum.skipped?' Bloques saltados: '+sum.skipped+'.':''}${sum.next_review?' Próximo repaso: '+sum.next_review+'.':''}`))}
@@ -2268,12 +2345,12 @@ function dailyHero(actions,goal,activeRepair,blocked,primary=true){
  const head=rest.slice(0,1),tail=rest.slice(1),more=E('details');if(!primary)for(const x of tail)if(x.type==='button'&&!x.className)x.className='quiet';more.className='more-practice';if(tail.length)more.append(E('summary','Más práctica'),...tail);
  actions.replaceChildren(btn,...head);return tail.length?more:null
 }
-function dashboard(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];app.replaceChildren();nav();entryCards(goal);app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(caseLogCard(goal));app.append(sysModelCard(goal));let b=block(goal.goal,'goal-hero'),rq=reviewQueue(goal,Date.now()),due=rq.ordered.map(id=>goal.reviews.find(r=>r.id===id)),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),copy=E('div'),stats=E('div'),actions=E('div');copy.className='hero-copy';stats.className='goal-stats';actions.className='action-row';copy.append(E('p',blockedByOther?`La reparación pendiente de «${blocker.goal}» se conserva. Puedes explorar este mapa, pero debes volver a ella antes de iniciar otra práctica.`:activeRepair?'Hay una reparación activa. La siguiente acción continúa ese contexto antes de abrir otra práctica.':'Tu mapa combina estructura del objetivo y evidencia individual sin inferir dominio por cercanía.'));{let notice=policyNoticeView(goal);if(notice)copy.append(notice)}for(let [value,label] of [[due.length,'repasos pendientes'],[masteredCount(goal),'habilidades con evidencia inicial suficiente'],[goal.nodes.length,'habilidades en el mapa']]){let stat=E('div');stat.className='stat';stat.append(E('strong',String(value)),E('span',label));stats.append(stat)}let continueButton=blockedByOther?B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id)):B(activeRepair?'Continuar reparación':'Seguir aprendiendo',()=>{page='session';activeRepair?render():chooseNext(goal)});actions.append(continueButton);{let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(activeRepair&&!blockedByOther&&ep&&!ep.closed_at)actions.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}if(!activeRepair&&!blockedByOther){actions.append(B('Tengo siete minutos',()=>startBrief(goal)));if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)actions.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));if(goal.criterion_draft?.activity)actions.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')){actions.append(B('Continuar la práctica en curso',()=>{page='session';render()}));let wait=E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).');actions.append(wait)}if(compositionAvailable(goal))actions.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));if(mixedAvailable(goal))actions.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));if(errorHuntAvailable(goal))actions.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));if(betoAvailable(goal))actions.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));if(challengeAvailable(goal))actions.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));if(caseAvailable(goal))actions.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));if(productionAvailable(goal))actions.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));if(goal.challenge&&goal.challenge.status==='active')actions.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));actions.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()}))}else{let message=E('p',blockedByOther?'La exploración no cambió la reparación pendiente ni el borrador de esta meta.':'Para proteger el contexto activo, las nuevas prácticas y repasos están disponibles después de pausar o cerrar la reparación.');message.className='feedback-note';copy.append(message)}const plan=studyPlan(goal,now()),pathPrimary=Boolean(!blockedByOther&&!activeRepair&&plan.next&&plan.groups.some(x=>x.topics.some(t=>t.node_id===plan.next.node_id)));if(pathPrimary&&continueButton.className!=='quiet')continueButton.className='quiet';const more=dailyHero(actions,goal,activeRepair,blockedByOther,!pathPrimary);copy.append(actions);b.append(copy);if(dailySync(goal))save();if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);dailyGoalPanel(block('Tu constancia'));if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);{const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,!pathPrimary);pathView(box,plan,goal,!blockedByOther,pathPrimary);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}if(more){const holder=E('section');holder.className='box';holder.append(more);app.append(holder)}{const holder=E('section');holder.className='box';holder.append(stats);app.append(holder)}if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);let list=block('Cobertura del objetivo');for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}app.append(B('Guardar respaldo',()=>task('Preparando respaldo…',backup),true))}
+function dashboard(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];app.replaceChildren();nav();entryCards(goal);app.append(domainCard(goal,{changed:()=>{save();render()}}));const lightTools=!['engineering','science'].includes(domainProfileOf(goal));let toolsBox=null;if(lightTools){toolsBox=E('details');toolsBox.className='box';toolsBox.append(E('summary','Más herramientas'))}const placeTool=x=>(toolsBox||app).append(x);placeTool(caseLogCard(goal));{let lc=langCard(goal);if(lc)app.append(lc)}placeTool(sysModelCard(goal));if(goal.domain_profile==='motor'||(Array.isArray(goal.motor_log)&&goal.motor_log.length))app.append(motorCard(goal));{let cc=codeCard(goal);if(cc){if(domainProfileOf(goal)==='code')app.append(cc);else placeTool(cc)}}if(toolsBox)app.append(toolsBox);let b=block(goal.goal,'goal-hero'),rq=reviewQueue(goal,Date.now()),due=rq.ordered.map(id=>goal.reviews.find(r=>r.id===id)),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),copy=E('div'),stats=E('div'),actions=E('div');copy.className='hero-copy';stats.className='goal-stats';actions.className='action-row';copy.append(E('p',blockedByOther?`La reparación pendiente de «${blocker.goal}» se conserva. Puedes explorar este mapa, pero debes volver a ella antes de iniciar otra práctica.`:activeRepair?'Hay una reparación activa. La siguiente acción continúa ese contexto antes de abrir otra práctica.':'Tu mapa combina estructura del objetivo y evidencia individual sin inferir dominio por cercanía.'));{let notice=policyNoticeView(goal);if(notice)copy.append(notice)}for(let [value,label] of [[due.length,'repasos pendientes'],[masteredCount(goal),'habilidades con evidencia inicial suficiente'],[goal.nodes.length,'habilidades en el mapa']]){let stat=E('div');stat.className='stat';stat.append(E('strong',String(value)),E('span',label));stats.append(stat)}let continueButton=blockedByOther?B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id)):B(activeRepair?'Continuar reparación':'Seguir aprendiendo',()=>{page='session';activeRepair?render():chooseNext(goal)});actions.append(continueButton);{let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(activeRepair&&!blockedByOther&&ep&&!ep.closed_at)actions.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}if(!activeRepair&&!blockedByOther){actions.append(B('Tengo siete minutos',()=>startBrief(goal)));if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)actions.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));if(goal.criterion_draft?.activity)actions.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')){actions.append(B('Continuar la práctica en curso',()=>{page='session';render()}));let wait=E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).');actions.append(wait)}if(compositionAvailable(goal))actions.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));if(mixedAvailable(goal))actions.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));if(errorHuntAvailable(goal))actions.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));if(betoAvailable(goal))actions.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));if(challengeAvailable(goal))actions.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));if(caseAvailable(goal))actions.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));if(productionAvailable(goal))actions.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));if(goal.challenge&&goal.challenge.status==='active')actions.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));actions.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()}))}else{let message=E('p',blockedByOther?'La exploración no cambió la reparación pendiente ni el borrador de esta meta.':'Para proteger el contexto activo, las nuevas prácticas y repasos están disponibles después de pausar o cerrar la reparación.');message.className='feedback-note';copy.append(message)}const plan=studyPlan(goal,now()),pathPrimary=Boolean(!blockedByOther&&!activeRepair&&plan.next&&plan.groups.some(x=>x.topics.some(t=>t.node_id===plan.next.node_id)));if(pathPrimary&&continueButton.className!=='quiet')continueButton.className='quiet';const more=dailyHero(actions,goal,activeRepair,blockedByOther,!pathPrimary);copy.append(actions);b.append(copy);if(dailySync(goal))save();if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);dailyGoalPanel(block('Tu constancia'));if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);{const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,!pathPrimary);pathView(box,plan,goal,!blockedByOther,pathPrimary);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}if(more){const holder=E('section');holder.className='box';holder.append(more);app.append(holder)}{const holder=E('section');holder.className='box';holder.append(stats);app.append(holder)}if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);let list=block('Cobertura del objetivo');for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}app.append(B('Guardar respaldo',()=>task('Preparando respaldo…',backup),true))}
 async function session(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);let s=goal.session;if(goal.placement?.summary_pending&&!topContext(goal)){placementSummaryView(goal);return}if(goal.placement&&PLACEMENT_ACTIVE_STATES.has(goal.placement.status)&&!topContext(goal)){await placementSession(goal);return}if(goal.challenge&&goal.challenge.status&&!topContext(goal)){await challengeSession(goal);return}if(goal.beto&&goal.beto.status&&!topContext(goal)){await betoSession(goal);return}if(goal.production&&goal.production.status&&!topContext(goal)){await productionSession(goal);return}if(goal.mixed&&goal.mixed.status&&!topContext(goal)){await mixedSession(goal);return}if(s.mode==='DIAGNOSTIC'&&(!s.tutor_decision||s.tutor_decision.node_id!==s.node)){chooseNext(goal,{reselect:true});return}app.replaceChildren();nav();topicHintCard(goal);let b=block(goal.goal,'activity-panel'),action=nextLearningAction(goal),kicker=E('p',topContext(goal)?'Reparación activa':'Actividad principal');kicker.className='activity-kicker';b.prepend?.(kicker);if((milestoneActive(goal)||closureActive(goal))&&!topContext(goal)){topicClosureScreen(b,goal);return}let why=E('details'),attachWhy=()=>{if(why.children.length>1&&!why.attached){why.attached=true;b.append(why)}};why.className='why';why.append(E('summary','Por qué esta actividad'));if(s.brief_mode)b.append(E('p','Sesión breve: '+(s.brief_reason||'continuar el punto pendiente de mayor prioridad.')),B('Pausar y volver a la ruta',()=>pauseBrief(goal),true));
 if(pendingRepairDiagnosisPanel(b,goal))return;
 tutorExplanation(why,goal);if(s.node&&!topContext(goal)&&s.mode!=='CONFIRMATION')b.append(B('Continuar con pendientes',()=>continuePending(goal),true));
-if(s.mode==='DIAGNOSTIC'){let n=goal.nodes.find(n=>n.id===s.node)||nextNode(goal);if(!n){b.append(E('p','Por ahora recorrimos esta ruta. Las dimensiones pendientes siguen visibles: puedes comprobarlas desde la cobertura sin repetir todas las lecciones.'));return}s.node=n.id;save();lessonProgressView(b,goal,n);attachWhy();let p=b.appendChild(E('p',`Antes de avanzar, veamos si ya conoces «${n.name}». Si nunca lo has visto, te lo enseño.`));renderQuestion(b,n.probe,n.id,'DIAGNOSTIC','diagnostic_probe');b.append(B('No sé; enséñamelo',()=>{let activity=activityContract(n.probe,n.id,'diagnostic_probe');record(goal,n.id,'DIAGNOSTIC','No sé',{status:'UNKNOWN',error_type:'lack_of_exposure'},0,activity,newId('attempt'));startTeach(goal,n.id)},true));return}
-let n=goal.nodes.find(x=>x.id===s.node);if(!n){s.mode='DIAGNOSTIC';render();return}let coverage=coverageOf(goal,n.id),progress=deriveCoverage(coverage,{events:goal.events||[]});lessonProgressView(b,goal,n);b.append(E('p',`Ahora: ${n.name} · ${humanLabel(action)}`));why.append(E('p',`Cobertura: ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name)+': '+coverageLabel(d.status)).join(', ')}`));attachWhy();{let offer=anchorOffer(goal,n.id);if(offer)b.append(offer)}if(s.direct&&(s.direct.status==='repeat'||!s.direct.question||!String(s.direct.question.prompt||'').trim())){s.direct=null;save()}if(s.direct&&s.direct.node_id===n.id){await directTeachingView(b,goal,n);return}if(s.stuck&&s.stuck.node_id===n.id&&s.stuck.phase===s.mode)stuckOffer(b,goal);if(s.mode==='REVIEW'){await reviewView(b,goal,n);return}if(s.mode==='CONFIRMATION'){await confirmationView(b,goal,n);return}
+if(s.mode==='DIAGNOSTIC'){let n=goal.nodes.find(n=>n.id===s.node)||nextNode(goal);if(!n){b.append(E('p','Por ahora recorrimos esta ruta. Las dimensiones pendientes siguen visibles: puedes comprobarlas desde la cobertura sin repetir todas las lecciones.'));return}s.node=n.id;save();lessonProgressView(b,goal,n);attachWhy();let p=b.appendChild(X('p',`Antes de avanzar, veamos si ya conoces «${n.name}». Si nunca lo has visto, te lo enseño.`));renderQuestion(b,n.probe,n.id,'DIAGNOSTIC','diagnostic_probe');b.append(B('No sé; enséñamelo',()=>{let activity=activityContract(n.probe,n.id,'diagnostic_probe');record(goal,n.id,'DIAGNOSTIC','No sé',{status:'UNKNOWN',error_type:'lack_of_exposure'},0,activity,newId('attempt'));startTeach(goal,n.id)},true));return}
+let n=goal.nodes.find(x=>x.id===s.node);if(!n){s.mode='DIAGNOSTIC';render();return}let coverage=coverageOf(goal,n.id),progress=deriveCoverage(coverage,{events:goal.events||[]});lessonProgressView(b,goal,n);b.append(X('p',`Ahora: ${n.name} · ${humanLabel(action)}`));why.append(E('p',`Cobertura: ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name)+': '+coverageLabel(d.status)).join(', ')}`));attachWhy();{let offer=anchorOffer(goal,n.id);if(offer)b.append(offer)}if(s.direct&&(s.direct.status==='repeat'||!s.direct.question||!String(s.direct.question.prompt||'').trim())){s.direct=null;save()}if(s.direct&&s.direct.node_id===n.id){await directTeachingView(b,goal,n);return}if(s.stuck&&s.stuck.node_id===n.id&&s.stuck.phase===s.mode)stuckOffer(b,goal);if(s.mode==='REVIEW'){await reviewView(b,goal,n);return}if(s.mode==='CONFIRMATION'){await confirmationView(b,goal,n);return}
 let request=lessonRequest(goal,n),targetDimension=request.target_dimension,lesson=goal.lessons[n.id];if(!s.target_dimension&&targetDimension)s.target_dimension=targetDimension;if(!lesson||(targetDimension&&lesson.target_dimension!==targetDimension)||(s.mode==='TEACH'&&lessonBandStale(goal,n,lesson))){let loading=b.appendChild(E('p','Preparando solo esta microlección…')),generated=false,failure='';await task('Preparando una explicación breve…',async()=>{const response=await api('/api/lesson',{...request,reported:(goal.flagged_content||[]).filter(f=>f.node_id===n.id).slice(-2).map(f=>f.note||f.excerpt).filter(Boolean)});if(goal!==g()||s.node!==n.id)return;{const decision=practiceBand(goal,n.id,'lesson');response.difficulty_reason=PRACTICE_BANDS.includes(response.difficulty_band)?lessonDifficultyReason(decision,response.difficulty_band):'';response.first_created_at=teachingFirstCreated(goal,n.id,goal.lessons[n.id])??now();response.created_at=now();goal.lessons[n.id]=response}generated=true;save();render()});if(!generated){failure=statusEl.className==='err'?statusEl.textContent:'';loading.textContent='No se pudo preparar una actividad válida.';if(failure)b.append(E('small','Motivo: '+failure));b.append(B('Reintentar microlección',()=>render(),true))}return}
 let l=goal.lessons[n.id];
 if(s.mode==='TEACH')freezeTeachingSupport(goal,n.id,l);
@@ -2281,7 +2358,7 @@ let stepsKey=goal.id+':'+n.id;if(s.mode==='TEACH'&&!l.steps_skipped&&!stepsUnava
 if(s.mode==='TEACH'){if(l.worked_requested){if(workedAllowed(l)){if(await workedStage(b,goal,n,l))return}teachToCheck(goal,n,l);return}if(l.faded_requested){if(fadedAllowed(l)){if(await fadedStage(b,goal,n,l))return}teachToCheck(goal,n,l);return}noteTeachingExposure(goal,n.id,Date.now());save();if(l.memory_reason)why.append(E('small','Por qué se eligió: '+l.memory_reason));if(l.adaptation_reason)why.append(E('p','Adaptación: '+l.adaptation_reason));attachWhy();b.append(E('h3','Una idea a la vez'),X('p',l.explanation));if(l.support==='lean'){let det=E('details');det.className='worked-example';det.append(E('summary','Ver un ejemplo resuelto'),X('div',l.example,'lesson-example'));b.append(det,B('Prefiero ir paso a paso',()=>{l.support='full';l.support_optin=true;l.support_reasons=['opt_in'];save();render()},true))}else b.append(E('p','Ejemplo'),X('div',l.example,'lesson-example'));b.append(X('p',`Error habitual: ${l.common_error}`));if(l.explore)exploreView(b,goal,n,l);else if(exploreFailed.has(exploreKey(goal,n)))b.append(E('small','No se pudo preparar una exploración para este tema; puedes continuar sin ella.'));else if(exploreCandidate(l))b.append(B('Explorar con valores',()=>requestExplore(goal,n,l),true));groundingBadge(b,l);sourcesOffer(b,goal,n);reportButton(b,goal,n.id,'lesson',`${l.explanation} ${l.example}`,()=>regenerateLesson(goal,n));b.append(B('Ahora lo intento',()=>{if(workedAllowed(l)&&!l.worked_exposed){l.worked_requested=true;save();render();return}if(fadedAllowed(l)&&!l.faded_exposed){l.faded_requested=true;save();render();return}teachToCheck(goal,n,l)}));if(stepsUnavailable.has(stepsKey)&&l.steps===undefined)b.append(B('Probar la lección por pasos otra vez',()=>{stepsUnavailable.delete(stepsKey);render()},true));return}
 let phase=s.mode,question=phase==='COMPREHENSION'?l.check:phase==='GUIDED'?l.guided:(phase==='INDEPENDENT'||phase==='CHALLENGE')?l.independent:l.integration,role=phase==='COMPREHENSION'?'comprehension_check':phase==='GUIDED'?'guided_practice':(phase==='INDEPENDENT'||phase==='CHALLENGE')?'independent_practice':'integration';
 renderQuestion(b,bandedQuestion(question,l,phase),n.id,phase,role);reportButton(b,goal,n.id,'question',question?.prompt,()=>regenerateLesson(goal,n));
-if(phase==='GUIDED')b.append(B('Dame una pista',async()=>{let level=Math.min(3,(s.hints||0)+1),x=b.appendChild(E('p','Preparando la pista…')),hint=null;try{hint=(await api('/api/hint',{goal:goal.goal,name:n.name,question,level,previous:(s.hint_texts||[]).slice(-3)})).hint}catch{}x.textContent='Pista (cuenta como ayuda): '+(hint||'Vuelve a leer la pregunta, identifica qué dato o idea te falta y prueba el primer paso.');if(hint)s.hint_texts=[...(s.hint_texts||[]),hint].slice(-5);s.hints=(s.hints||0)+1;s.hint_level_max=maxHintLevel(s.hint_level_max,hint?HINT_LEVELS.MODEL_UNVERIFIED:HINT_LEVELS.REPAIR_GENERIC);save()},true));
+if(phase==='GUIDED')b.append(B('Dame una pista',async()=>{let level=Math.min(3,(s.hints||0)+1),x=b.appendChild(E('p','Preparando la pista…')),hint=null;try{hint=(await api('/api/hint',{goal:goal.goal,name:n.name,question,level,previous:(s.hint_texts||[]).slice(-3)})).hint}catch{}richInto(x,'Pista (cuenta como ayuda): '+(hint||'Vuelve a leer la pregunta, identifica qué dato o idea te falta y prueba el primer paso.'));if(hint)s.hint_texts=[...(s.hint_texts||[]),hint].slice(-5);s.hints=(s.hints||0)+1;s.hint_level_max=maxHintLevel(s.hint_level_max,hint?HINT_LEVELS.MODEL_UNVERIFIED:HINT_LEVELS.REPAIR_GENERIC);save()},true));
 if(phase==='COMPREHENSION')b.append(B('No lo entendí; vuelve al ejemplo',()=>{returnToFullSupport(goal,n.id);if(openDirect(goal,n.id,'COMPREHENSION',directQuestion(goal,n.id,'COMPREHENSION'),null,{trigger:'not_understood'}))return;s.mode='TEACH';save();render()},true));
 }
 function reportButton(box,goal,nodeId,kind,excerpt,onSent,itemId=''){let holder=E('div'),open=B('Esto está mal',()=>{open.disabled=true;let why=E('textarea');why.placeholder='Opcional: ¿qué está mal?';holder.append(why,B('Enviar reporte',async()=>{let sent=false;await task('Enviando reporte…',async()=>{let text=why.value.trim().slice(0,200);await api('/api/content/report',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,node_id:nodeId,kind,item_id:itemId,excerpt:String(excerpt||'').slice(0,600),note:text});goal.flagged_content=[...(goal.flagged_content||[]),{node_id:nodeId,kind,excerpt:String(excerpt||'').slice(0,200),note:text,at:Date.now()}].slice(-30);save();holder.replaceChildren(E('small','Reporte guardado. Gracias: se usará para revisar este contenido.'));sent=true});if(sent&&onSent)onSent()},true))},true);box.append(open,holder)}
@@ -2317,7 +2394,7 @@ async function sourcesView(){
 function regenerateLesson(goal,n){delete goal.lessons[n.id];goal.session.mode='TEACH';save();render();note('Reporte guardado. Preparo otra versión de esta lección sin ese error.')}
 const LESSON_STAGES=[['TEACH','Aprender'],['COMPREHENSION','Comprobar'],['GUIDED','Con apoyo'],['INDEPENDENT','Por tu cuenta'],['INTEGRATE','Aplicar']];
 function lessonProgress(goal,nodeId){const mode=goal?.session?.mode,idx=LESSON_STAGES.findIndex(x=>x[0]===mode);if(idx<0){const label=HUMAN_LABELS[mode]||'Actividad';return {stages:[{id:mode||'OTHER',label,state:'current'}],current_label:label}}return {stages:LESSON_STAGES.map(([id,label],i)=>({id,label,state:i<idx?'done':i===idx?'current':'todo'})),current_label:LESSON_STAGES[idx][1]}}
-function lessonProgressView(box,goal,n){const p=lessonProgress(goal,n?.id),multi=p.stages.length>1,cur=p.stages.findIndex(x=>x.state==='current'),wrap=E('div'),bar=E('div'),text=E('p',(n?n.name+' · ':'')+(multi?`Etapa ${cur+1} de ${p.stages.length}: `:'')+p.current_label);wrap.className='lesson-progress';wrap.setAttribute?.('role','group');wrap.setAttribute?.('aria-label','Progreso de la lección');text.className='lesson-stage';bar.className='lesson-bar';for(const st of p.stages){const seg=E('span');seg.className='lesson-seg is-'+st.state;seg.title=st.label+': '+({done:'hecha',current:'ahora',todo:'pendiente'}[st.state]);bar.append(seg)}wrap.append(text,bar);box.append(wrap);return wrap}
+function lessonProgressView(box,goal,n){const p=lessonProgress(goal,n?.id),multi=p.stages.length>1,cur=p.stages.findIndex(x=>x.state==='current'),wrap=E('div'),bar=E('div'),text=X('p',(n?n.name+' · ':'')+(multi?`Etapa ${cur+1} de ${p.stages.length}: `:'')+p.current_label);wrap.className='lesson-progress';wrap.setAttribute?.('role','group');wrap.setAttribute?.('aria-label','Progreso de la lección');text.className='lesson-stage';bar.className='lesson-bar';for(const st of p.stages){const seg=E('span');seg.className='lesson-seg is-'+st.state;seg.title=st.label+': '+({done:'hecha',current:'ahora',todo:'pendiente'}[st.state]);bar.append(seg)}wrap.append(text,bar);box.append(wrap);return wrap}
 function verdictInfo(status){const st=resultStatus(status);if(st==='CORRECT')return {cls:'good',head:'Correcto'};if(st==='PARTIAL')return {cls:'bad',head:'Casi: falta una parte'};if(LEARNING_FAILURE_STATUSES.has(st))return {cls:'bad',head:'No es correcto'};return {cls:'unknown',head:'Sin evaluar'}}
 function verdictPanel(assessment){const info=verdictInfo(assessment?.status),panel=E('div'),head=E('p',info.head);panel.className='verdict '+info.cls;panel.setAttribute?.('role','status');head.className='verdict-head';panel.append(head,X('p',assessment.feedback));if(assessment.hint)panel.append(X('p',`Pista: ${assessment.hint}`));return panel}
 const MOTIVATION_VERSION='motivation_v1',MIN_STUDY_ANSWERS=3,DAILY_TARGETS=Object.freeze([5,10,20]),DEFAULT_DAILY_TARGET=10;
@@ -2545,7 +2622,7 @@ function explainBox(goal,id,ctx){
 }
 function closureCard(goal,id,ctx){
  const lesson=goal.lessons?.[id],n=goal.nodes.find(x=>x.id===id),sec=E('section');
- sec.className='closure';sec.append(E('h3','Ideas clave de «'+(n?.name||'este tema')+'»'));
+ sec.className='closure';sec.append(X('h3','Ideas clave de «'+(n?.name||'este tema')+'»'));
  const body=E('div');sec.append(body);
  const cached=closureCache.get(goal)?.get(id);
  if(cached!==undefined){body.append(closureBody(goal,id,cached,lesson))}
@@ -2553,7 +2630,7 @@ function closureCard(goal,id,ctx){
  sec.append(explainBox(goal,id,ctx));
  return sec;
 }
-function milestonePanel(m){const panel=E('section');panel.className='milestone';panel.setAttribute?.('role','status');panel.append(E('h3',m.awaiting_delayed?'Por confirmar otro día':m.supported?'Completado con apoyo':'Tema completado'),E('p',m.name),E('p',m.awaiting_delayed?'Lo resolviste hoy. Para darlo por aprendido falta acertarlo por tu cuenta otro día; te pondremos un repaso corto.':milestoneUnaidedText(m.unaided)),E('p',m.next_review?'Próximo repaso: '+new Date(m.next_review).toLocaleDateString('es-MX'):'Próximo repaso: aún sin fecha'),...(m.next_reason?[E('small',m.next_reason)]:[]));return panel}
+function milestonePanel(m){const panel=E('section');panel.className='milestone';panel.setAttribute?.('role','status');panel.append(E('h3',m.awaiting_delayed?'Por confirmar otro día':m.supported?'Completado con apoyo':'Tema completado'),X('p',m.name),E('p',m.awaiting_delayed?'Lo resolviste hoy. Para darlo por aprendido falta acertarlo por tu cuenta otro día; te pondremos un repaso corto.':milestoneUnaidedText(m.unaided)),E('p',m.next_review?'Próximo repaso: '+new Date(m.next_review).toLocaleDateString('es-MX'):'Próximo repaso: aún sin fecha'),...(m.next_reason?[E('small',m.next_reason)]:[]));return panel}
 function topicClosureScreen(box,goal){
  const active=closureActive(goal),m=milestoneActive(goal)?milestone:null;
  if(m)box.append(milestonePanel(m));
@@ -2580,7 +2657,7 @@ function topicClosurePage(){
 }
 // topic_closure_v1 END
 const RESTORABLE_PAGES=new Set(['session','dashboard','plan','expert','learning','criteria','report','sources','case','mentor']);
-function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
+function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(page==='idiomas')langView();else if(page==='motor')motorPracticeView();else if(page==='codigo')codeView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
 function setClockForTests(fn){clock=typeof fn==='function'?fn:()=>Date.now();return clock}
 function setStoreForTests(value){store=value;page='session';return store}
 function setProfileForTests(value,currentRevision=1){activeProfile=value;revision=currentRevision;return activeProfile}
@@ -2843,7 +2920,7 @@ function bitacoraFormView(){
   box.append(E('p','La causa raíz no se encontró'),unknown);
   let picks=[];
   box.append(E('p','Temas relacionados (máximo '+CASE_LOG_NODES_MAX+')'));
-  for(let n of goal.nodes||[]){let c=E('input');c.type='checkbox';c.value=n.id;c.checked=(existing?.node_ids||[]).includes(n.id);picks.push(c);box.append(E('small',n.name),c)}
+  for(let n of goal.nodes||[]){let c=E('input');c.type='checkbox';c.value=n.id;c.checked=(existing?.node_ids||[]).includes(n.id);picks.push(c);box.append(X('small',n.name),c)}
   box.append(B('Guardar caso',()=>{
     try{
       let input={node_ids:picks.filter(c=>c.checked).map(c=>c.value),root_cause_unknown:unknown.checked};
@@ -2862,7 +2939,7 @@ function caseDebriefPanel(box,goal,rec){
   }
   box.append(E('p','Debrief'));
   if(!d.closed){
-    let inputs=d.questions.map((q,i)=>{let a=E('textarea');a.value=d.answers[i]||'';a.maxLength=CASE_DEBRIEF_LIMITS.answer;box.append(E('p',q),a);return a});
+    let inputs=d.questions.map((q,i)=>{let a=E('textarea');a.value=d.answers[i]||'';a.maxLength=CASE_DEBRIEF_LIMITS.answer;const ddp=activeProfile?.profile_id||goal.profile_id,ddk='bitacora:debrief:'+rec.id+':'+i;if(!d.answers[i])a.value=draftLoad(ddp,ddk)||'';a.oninput=()=>draftSave(ddp,ddk,a.value);box.append(E('p',q),a);return a});
     box.append(B('Guardar respuestas',()=>{try{caseDebriefAnswers(goal,rec.id,inputs.map(a=>a.value),now());save();render()}catch(e){note(e.message||String(e),true)}},true));
     box.append(B('Cerrar debrief',async()=>{
       try{
@@ -2900,7 +2977,7 @@ function caseReviewView(){
     box.append(E('p','Síntoma: '+rec.symptom));
     if(rec.context)box.append(E('p','Contexto: '+rec.context));
     box.append(E('p','¿Cuál fue la causa y qué revisarías primero?'));
-    let a=E('textarea');a.maxLength=CASE_DEBRIEF_LIMITS.answer;a.value=ui.answer||'';box.append(a);
+    let a=E('textarea');a.maxLength=CASE_DEBRIEF_LIMITS.answer;a.value=ui.answer||'';const bdp=activeProfile?.profile_id||goal.profile_id,bdk='bitacora:answer:'+rec.id;if(!ui.answer)a.value=draftLoad(bdp,bdk)||'';a.oninput=()=>draftSave(bdp,bdk,a.value);box.append(a);
     box.append(B('Ver mi registro original',()=>{bitacoraUI={...bitacoraUI,phase:'compare',answer:a.value};render()}));
     return;
   }
@@ -3109,7 +3186,7 @@ function sysModelView(){
   for(let t of SYS_TYPE_ORDER){
     let col=E('section');col.append(E('h3',SYS_TYPE_LABEL[t]));
     for(let v of cols[t]){
-      let vb=E('div');vb.append(E('strong',v.name+(v.unit?` (${v.unit})`:'')));
+      let vb=E('div');vb.append(X('strong',v.name+(v.unit?` (${v.unit})`:'')));
       for(let r of model.relations.filter(x=>x.from===v.id))vb.append(sysRelationLine(model,r));
       for(let r of model.relations.filter(x=>x.from===v.id)){
         if(sysFlaggedKeys(model).has(sysRelKey(r)))continue;
@@ -3125,13 +3202,13 @@ function sysModelView(){
   box.append(grid);
   if(model.failure_modes?.length){
     box.append(E('h3','Modos de falla'));
-    for(let f of model.failure_modes)box.append(E('p',`${f.name}: ${f.symptom}`));
+    for(let f of model.failure_modes)box.append(X('p',`${f.name}: ${f.symptom}`));
   }
   let askBtn=B('¿Qué pasa si…?',()=>{sysUI={...sysUI,question:sysQuestion(model,sysPredictionsToday(goal)),diag:null};render()});askBtn.disabled=!canAsk;box.append(askBtn);
   if(sysUI.question){
     let q=sysUI.question;
-    box.append(E('p',q.prompt));
-    if(sysAnsweredToday(goal,q)){box.append(E('p','Ya respondiste esta pregunta hoy. Respuesta: '+q.key+'.'));box.append(E('small',q.explanation))}
+    box.append(X('p',q.prompt));
+    if(sysAnsweredToday(goal,q)){box.append(X('p','Ya respondiste esta pregunta hoy. Respuesta: '+q.key+'.'));box.append(X('small',q.explanation))}
     else if(!canAsk)box.append(E('small',`Llegaste al máximo de ${SYS_MAX_PREDICTIONS} preguntas hoy.`));
     else for(let o of q.options)box.append(B(o,()=>{
       try{let ev=sysRecordPrediction(goal,q,o);save();sysUI={...sysUI,lastFeedback:ev.correct?'Acertaste.':`La respuesta era: ${q.key}.`};render()}
@@ -3145,7 +3222,7 @@ function sysModelView(){
   }
   if(sysUI.diag){
     let dq=sysUI.diag;
-    box.append(E('p',`Síntoma: ${dq.symptom}. ¿Qué variable revisarías primero?`));
+    box.append(X('p',`Síntoma: ${dq.symptom}. ¿Qué variable revisarías primero?`));
     if(sysAnsweredToday(goal,dq))box.append(E('p','Ya respondiste este diagnóstico hoy.'));
     else if(!canAsk)box.append(E('small',`Llegaste al máximo de ${SYS_MAX_PREDICTIONS} preguntas hoy.`));
     else for(let o of dq.options)box.append(B(o.name,()=>{
@@ -3164,3 +3241,771 @@ function sysModelView(){
 }
 
 if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{SYSTEM_MODEL_VERSION,SYS_MAX_PREDICTIONS,SYS_CHAIN_MAX,SYS_OPTIONS,SYS_TYPE_ORDER,sysModel,sysChains,sysQuestionFor,sysQuestion,sysDiagnosticQuestion,sysDiagnosticEvent,sysColumns,sysAccuracy,sysFlagRelation,sysSetModel,sysRecordPrediction,sysActiveRelations,sysModelCard,sysModelView,sysAllQuestions,sysPredictionsToday,sysCanAsk,sysAnsweredToday});}
+// code_practice_v1 (cliente): práctica de código calificada en el servidor con casos ejecutados. Solo textContent y createElement.
+const CODE_VERSION='code_practice_v1',CODE_EVALUATOR='code-tests-v1';
+const CODE_RUN_NOTE='Ejecuta código en tu PC: actívalo solo si eres el único que usa este servidor. Para activarlo, el dueño del servidor define LEARNSCIENCE_CODE_RUN=1 al arrancarlo.';
+const CODE_KIND_LABELS={predict:'Predecir la salida',parsons:'Ordenar las líneas',write:'Escribir la función'};
+let codeUI={goalId:null,nodeId:null,kind:null,item:null,result:null,answer:null};
+// Salida: se compara sin espacios finales ni saltos sobrantes; cualquier otra diferencia cuenta.
+function codeOutputMatches(expected,got){const norm=s=>String(s??'').replace(/\r\n/g,'\n').split('\n').map(x=>x.replace(/\s+$/,'')).join('\n').replace(/\n+$/,'');return norm(expected)===norm(got)}
+// Parsons: cada línea aparece una vez, y la sangría es un entero de 0 a 3. El servidor decide si el orden pasa.
+function codeParsonsOrder(ids,picks){
+ const bad=()=>policyError('CODE_ORDER','Cada línea debe aparecer exactamente una vez.');
+ if(!Array.isArray(picks)||picks.length!==ids.length)throw bad();
+ const seen=new Set();
+ return picks.map(p=>{const id=p&&p.id,indent=p&&p.indent;if(!ids.includes(id)||seen.has(id))throw bad();seen.add(id);if(!Number.isInteger(indent)||indent<0||indent>3)throw policyError('CODE_INDENT','La sangría debe ser de 0 a 3.');return {id,indent}})
+}
+// Sangría del editor: añade o quita cuatro espacios al inicio de la línea donde está el cursor.
+function codeIndentText(value,pos,delta){
+ const text=String(value??''),start=text.lastIndexOf('\n',Math.max(0,pos-1))+1;
+ if(delta>0)return {text:text.slice(0,start)+'    '+text.slice(start),pos:pos+4};
+ const lead=(text.slice(start).match(/^ {0,4}/)||[''])[0].length;
+ return {text:text.slice(0,start)+text.slice(start+lead),pos:Math.max(start,pos-lead)}
+}
+// Evidencia: solo escritura, primera respuesta, sin ayuda y todos los casos. Entra por el registro local existente.
+// Cada ítem tiene su propio enunciado y id: la deduplicación de éxitos por enunciado no los une.
+function codeEvidenceEvent(goal,node,res,attemptId,answerText,confidence,item){
+ if(!res||res.evidence_eligible!==true||res.status!=='CORRECT'||(res.help_used||0)>0||!(Number(res.code_cases)>=4))return null;
+ const itemId=String(item?.item_id||res.item_id||attemptId),prompt=String(item?.prompt||'Escribir una función verificada con casos')+' ['+itemId+']';
+ const activity=activityContract({prompt,activity_id:'code-'+itemId,reference:'[casos privados en el servidor]',kind:'procedure',observable_dimensions:['procedure'],difficulty_band:'standard'},node.id,'independent_practice');
+ const prepared=prepareRecord(goal,node.id,'INDEPENDENT',answerText,{status:'CORRECT',error_type:'none',evaluator_version:CODE_EVALUATOR,_learner_confidence:normalizeLearnerConfidence(confidence)},0,activity,attemptId);
+ prepared.event.evaluator_trust='deterministic';prepared.event.purpose='practice';prepared.event.production_kind='code_tests';prepared.event.code_practice_version=CODE_VERSION;prepared.event.code_cases=Number(res.code_cases);
+ return prepared
+}
+function applyCodeResult(goal,node,res,attemptId,answerText,confidence,item){
+ const prepared=codeEvidenceEvent(goal,node,res,attemptId,answerText,confidence,item);
+ if(!prepared)return false;
+ goalTransaction(goal,()=>commitRecord(goal,node.id,prepared));save();return true
+}
+// Estado de ejecución del servidor: se pregunta una vez. Sin ejecución no se ofrece la práctica, solo el aviso.
+let codeRunState=null,codeRunChecking=false;
+// Consulta directa (sin api()): no toca el estado de la tienda y solo vuelve a pintar si la pantalla de la meta sigue abierta.
+function codeRunCheck(){
+ if(codeRunState!==null||codeRunChecking)return;
+ codeRunChecking=true;
+ const settle=enabled=>{codeRunState=enabled;codeRunChecking=false;if(page==='dashboard'||page==='codigo')render()};
+ fetch('/api/code/status',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(d=>settle(!!(d&&d.enabled===true))).catch(()=>settle(false));
+}
+// Entrada desde el mapa: solo navega; no crea nada.
+function codeCard(goal){
+ const box=E('section');box.className='box';
+ codeRunCheck();
+ if(codeRunState===null)return box;
+ if(codeRunState!==true){box.append(E('p','La práctica de código está apagada en este servidor.'),E('small',CODE_RUN_NOTE));return box}
+ box.append(E('p','Práctica de código: predecir una salida, ordenar líneas o escribir una función. Se corrige ejecutando casos en el servidor.'));
+ box.append(B('Practicar código',()=>{codeUI={goalId:goal.id,nodeId:null,kind:null,item:null,result:null,answer:null,attemptId:null};page='codigo';render()},true));
+ return box
+}
+function codeGoal(){return store?.goals?.find(x=>x&&x.id===codeUI?.goalId)||g()}
+function codeView(){
+ const goal=codeGoal();
+ if(!goal){page='home';render();return}
+ app.replaceChildren();nav();
+ const box=block('Práctica de código · '+goal.goal,'activity-panel');
+ box.append(E('small',CODE_RUN_NOTE));
+ codeRunCheck();
+ if(codeRunState!==true){box.append(E('p',codeRunState===null?'Comprobando la práctica de código…':'La práctica de código está apagada en este servidor.'),B('Volver',()=>{page='dashboard';render()},true));return}
+ if(!codeUI.nodeId){
+  box.append(E('p','Elige un tema:'));
+  for(const n of (goal.nodes||[]).slice(0,12))box.append(B(n.name,()=>{codeUI={...codeUI,nodeId:n.id,kind:null,item:null,result:null};render()},true));
+  box.append(B('Volver',()=>{page='dashboard';render()},true));
+  return
+ }
+ const node=(goal.nodes||[]).find(n=>n&&n.id===codeUI.nodeId);
+ if(!node){codeUI={goalId:goal.id,nodeId:null,kind:null,item:null,result:null,answer:null};render();return}
+ if(!codeUI.kind){
+  box.append(E('p','Tema: '+node.name));
+  for(const kind of ['predict','parsons','write'])box.append(B(CODE_KIND_LABELS[kind],()=>task('Preparando tu práctica…',async()=>{
+   const item=await api('/api/code/item',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,goal:goal.goal,node:{id:node.id,name:node.name,outcome:node.outcome||''},kind});
+   codeUI={...codeUI,kind,item,result:null,answer:null,attemptId:newId('attempt')};render()
+  }),true));
+  box.append(B('Cambiar de tema',()=>{codeUI={...codeUI,nodeId:null};render()},true));
+  return
+ }
+ if(codeUI.result){codeResultView(box,goal,node);return}
+ codeItemView(box,goal,node)
+}
+function codeItemView(box,goal,node){
+ const item=codeUI.item;
+ box.append(E('h3',CODE_KIND_LABELS[codeUI.kind]));
+ box.append(X('p',item.prompt||''));
+ box.append(E('small','Esta versión no da pistas. El resultado crea evidencia solo si escribes la función sin ayuda y pasan todos los casos.'));
+ const attemptId=codeUI.attemptId||(codeUI.attemptId=newId('attempt'));
+ const send=(payload,answerText)=>task('Comprobando…',async()=>{
+  const res=await api('/api/code/check',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:item.item_id,attempt_id:attemptId,...payload});
+  applyCodeResult(goal,node,res,attemptId,answerText,null,item);
+  codeUI={...codeUI,result:res,answer:answerText};render()
+ });
+ if(codeUI.kind==='predict'){
+  box.append(X('pre',item.code));
+  const out=E('textarea');out.rows=4;out.setAttribute('spellcheck','false');out.setAttribute('aria-label','Salida esperada, línea por línea');out.placeholder='Escribe la salida exacta, línea por línea';box.append(out);
+  box.append(B('Comprobar',()=>{if(!out.value.trim()){note('Escribe la salida o usa «No sé».',true);return}send({output:out.value},out.value)}));
+  box.append(B('No sé',()=>send({unknown:true},'No sé'),true));
+ } else if(codeUI.kind==='parsons'){
+  const ids=item.lines.map(x=>x.id),texts={};item.lines.forEach(x=>{texts[x.id]=x.text});
+  let picks=ids.map(id=>({id,indent:0}));
+  const list=E('div');
+  const draw=()=>{list.replaceChildren();picks.forEach((p,i)=>{const row=E('div');row.append(X('pre','    '.repeat(p.indent)+texts[p.id]),B('Subir',()=>{if(i>0){[picks[i-1],picks[i]]=[picks[i],picks[i-1]];draw()}},true),B('Bajar',()=>{if(i<picks.length-1){[picks[i+1],picks[i]]=[picks[i],picks[i+1]];draw()}},true),B('⇥',()=>{if(p.indent<3)p.indent+=1;draw()},true),B('⇤',()=>{if(p.indent>0)p.indent-=1;draw()},true));list.append(row)})};
+  draw();box.append(E('small','Ordena las líneas y elige la sangría con ⇥ y ⇤. Sin indentar, la función no se ejecuta.'),list);
+  for(const t of (item.visible_tests||[]))box.append(E('small',`Caso: ${item.function}(${(t.args||[]).join(', ')}) debe dar ${t.expected}`));
+  box.append(B('Comprobar orden',()=>{let order;try{order=codeParsonsOrder(ids,picks)}catch(e){note(e.message,true);return}send({order},JSON.stringify(order))}));
+  box.append(B('No sé',()=>send({unknown:true},'No sé'),true));
+ } else {
+  const area=E('textarea');area.className='code-editor';area.setAttribute('spellcheck','false');area.setAttribute('aria-label','Código de la función');area.value=`def ${item.function}():\n    `;
+  area.rows=10;
+  box.append(X('pre',`Firma: ${item.function}(...)`));
+  box.append(area);
+  const shift=delta=>{const r=codeIndentText(area.value,area.selectionStart||0,delta);area.value=r.text;area.selectionStart=area.selectionEnd=r.pos;area.focus?.()};
+  box.append(B('⇥ Sangrar',()=>shift(1),true),B('⇤ Quitar sangría',()=>shift(-1),true));
+  for(const t of (item.visible_cases||[]))box.append(E('small',`Caso visible: ${item.function}(${(t.args||[]).join(', ')}) debe dar ${t.expected}`));
+  if(item.hidden_count)box.append(E('small',`Hay ${item.hidden_count} casos ocultos.`));
+  box.append(B('Comprobar',()=>{if(!area.value.trim()){note('Escribe la función antes de comprobar.',true);return}send({code:area.value},area.value)}));
+  box.append(B('No sé',()=>send({unknown:true},'No sé'),true));
+ }
+ box.append(B('Salir sin responder',()=>{codeUI={...codeUI,kind:null,item:null};render()},true));
+}
+function codeResultView(box,goal,node){
+ const r=codeUI.result;
+ box.append(E('h3',r.status==='CORRECT'?'Correcto':r.status==='UNKNOWN'?'Sin respuesta; no cuenta como evidencia':'No coincide'));
+ if(r.retry)box.append(E('small','Reintento: se corrige para practicar; no cambia tu primer resultado ni crea evidencia.'));
+ else if(r.evidence_eligible)box.append(E('small','Cuenta como evidencia: escribiste la función sin ayuda y pasaron todos los casos.'));
+ else if(codeUI.kind!=='write')box.append(E('small','Esta práctica no crea evidencia de dominio en esta versión.'));
+ if(typeof r.passed==='number')box.append(E('p',`Casos que pasan: ${r.passed} de ${r.total}.`));
+ for(const c of (r.visible_results||[]))box.append(E('p',`Caso visible: ${codeUI.item.function}(${(c.args||[]).join(', ')}) esperaba ${c.expected}; obtuviste ${c.error?'un error ('+c.error+')':String(c.got)}.`));
+ if(r.hidden_count)box.append(E('small',`Casos ocultos sin mostrar: ${r.hidden_count}.`));
+ if(r.correct_output!==undefined&&r.correct_output!==null)box.append(E('p','Salida real del programa:'),X('pre',r.correct_output));
+ if(Array.isArray(r.correct_order))box.append(E('p','Orden correcto:'),X('pre',r.correct_order.map(x=>x.text).join('\n')));
+ box.append(B('Otra práctica de este tema',()=>{codeUI={...codeUI,kind:null,item:null,result:null,answer:null};render()},true));
+ box.append(B('Volver al mapa',()=>{page='dashboard';render()},true));
+}
+
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{CODE_VERSION,CODE_EVALUATOR,CODE_RUN_NOTE,codeOutputMatches,codeParsonsOrder,codeIndentText,codeEvidenceEvent,applyCodeResult,codeCard,codeView,writtenDeterministic});}
+// language_practice_v1 (cliente): vocabulario con repaso espaciado, escritura con autocorrección, dictado y métricas.
+// Todo es formativo: nada de esto crea EVIDENCE, cobertura, placementStatuses ni lecciones. Cada registro queda como
+// evento LANG_* con creates_evidence:false. La calificación de palabras y dictado es determinista y vive aquí;
+// el servidor solo propone palabras y señala errores (idiomas.py).
+const LANG_VERSION='language_practice_v1',LANG_VOCAB_MAX=3000,LANG_INTERVALS=Object.freeze([1,3,7,14,30]),LANG_REVIEWS_KEEP=60;
+const LANG_MCER=Object.freeze(['','A1','A2','B1','B2','C1','C2']);
+const LANG_ERROR_TYPES=Object.freeze(['concordancia','tiempo verbal','preposición','vocabulario','ortografía','orden']);
+const LANG_NOTICE='Esto practica escucha con voz sintética; no reemplaza voces reales. La app no puede comprobar tu pronunciación.';
+let langUI=null;
+
+// Normalización base: sin mayúsculas, sin signos, espacios colapsados. Los acentos se conservan.
+function langNorm(text){return String(text??'').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+// Para detectar «casi»: igual que langNorm pero sin acentos.
+function langFold(text){return langNorm(text).normalize('NFD').replace(/\p{M}/gu,'')}
+function langAddDays(day,n){let [y,m,d]=String(day).split('-').map(Number),t=new Date(Date.UTC(y,m-1,d+n));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')}
+function langDayDiff(a,b){let [ya,ma,da]=a.split('-').map(Number),[yb,mb,db]=b.split('-').map(Number);return Math.round((Date.UTC(yb,mb-1,db)-Date.UTC(ya,ma-1,da))/86400000)}
+
+// Calificación: «ok» acierto; «casi» solo falla un acento (no cuenta como acierto y se avisa); «fallo» en otro caso.
+// español→meta: solo la palabra. meta→español: la traducción o sus alternativas.
+function langGrade(answer,card,direction){
+  let expected=direction==='native_to_target'?[card.word]:[card.translation,...(card.alts||[])];
+  let typed=langNorm(answer);
+  if(!typed)return 'fallo';
+  if(expected.some(e=>langNorm(e)===typed))return 'ok';
+  if(expected.some(e=>langFold(e)===langFold(answer)))return 'casi';
+  return 'fallo';
+}
+
+// Leitner: acierto sube de nivel y programa el siguiente repaso; fallo vuelve al nivel 0 (repaso a 1 día); «casi» no cambia nada.
+function langSchedule(card,result,day){
+  if(result==='casi')return {...card};
+  if(result==='ok'){let level=Math.min((card.level||0)+1,LANG_INTERVALS.length-1);return {...card,level,due:langAddDays(day,LANG_INTERVALS[level])}}
+  return {...card,level:0,due:langAddDays(day,LANG_INTERVALS[0])};
+}
+
+// Dominio: 2 aciertos sin ayuda en días distintos, y el último al menos 7 días después del primero.
+function langMastered(card){
+  let days=[...new Set((card.reviews||[]).filter(r=>r.result==='ok'&&r.unaided).map(r=>r.day))].sort();
+  return days.length>=2&&langDayDiff(days[0],days[days.length-1])>=7;
+}
+function langMetrics(goal){let vocab=Array.isArray(goal?.vocab)?goal.vocab:[];return {dominated:vocab.filter(langMastered).length,total:vocab.length,dictation:langDictationMetrics(goal)}}
+
+function langCardAvailable(goal){return Boolean(goal?.domain_profile==='language'&&goal.language?.target&&Array.isArray(goal.vocab)&&goal.vocab.length)}
+function langVoiceAvailable(lang,voices){
+  let base=String(lang||'').toLowerCase().split('-')[0];
+  return Array.isArray(voices)&&voices.some(v=>String(v?.lang||'').toLowerCase().split(/[-_]/)[0]===base);
+}
+function langDictationAvailable(goal,voices){return langCardAvailable(goal)&&langVoiceAvailable(goal.language.target,voices)}
+
+function langFind(goal,id){let card=(goal.vocab||[]).find(c=>c&&c.id===id);if(!card)throw Error('Esa palabra ya no existe.');return card}
+function langEvent(goal,type,fields,at){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type,version:LANG_VERSION,...fields,creates_evidence:false,at})}
+
+// Alta de palabras. Rechaza duplicados normalizados (guardados o del mismo lote) y el límite de 3000.
+function langAddWords(goal,words,at=now()){
+  goal.vocab=Array.isArray(goal.vocab)?goal.vocab:[];
+  if(goal.vocab.length+words.length>LANG_VOCAB_MAX)throw Error(`Esta meta ya tiene ${LANG_VOCAB_MAX} palabras; no caben más.`);
+  let seen=new Set(goal.vocab.map(c=>langNorm(c.word)));
+  let day=dailyDate(at),added=[];
+  for(let w of words){
+    let key=langNorm(w.word);
+    if(!key)throw Error('Una palabra está vacía.');
+    if(seen.has(key))throw Error(`La palabra «${w.word}» ya está guardada.`);
+    seen.add(key);
+    added.push({id:newId('vocab'),word:w.word,translation:w.translation,example:w.example,alts:[...(w.alts||[])],note:w.note||'',level:0,due:day,created_at:at,reviews:[]});
+  }
+  goal.vocab=[...goal.vocab,...added];
+  langEvent(goal,'LANG_WORDS_ADDED',{count:added.length},at);
+  return added;
+}
+
+// Repaso de una tarjeta. «casi» no registra revisión ni mueve la tarjeta: se vuelve a pedir.
+function langReview(goal,cardId,direction,answer,at=now()){
+  let card=langFind(goal,cardId),result=langGrade(answer,card,direction);
+  if(result==='casi')return result;
+  let day=dailyDate(at),next=langSchedule(card,result,day);
+  next.reviews=[...(card.reviews||[]),{day,direction,result,unaided:true}].slice(-LANG_REVIEWS_KEEP);
+  goal.vocab=goal.vocab.map(c=>c.id===cardId?next:c);
+  langEvent(goal,'LANG_REVIEW',{card_id:cardId,direction,result,day},at);
+  return result;
+}
+
+// Dictado: alineación por distancia de edición entre palabras (no posicional). Sustituir cuesta 1; faltar o sobrar, 1 cada una.
+function langAlign(exp,got){
+  let n=exp.length,m=got.length,d=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=0;i<=n;i++)d[i][0]=i;for(let j=0;j<=m;j++)d[0][j]=j;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)d[i][j]=Math.min(d[i-1][j-1]+(exp[i-1]===got[j-1]?0:1),d[i-1][j]+1,d[i][j-1]+1);
+  let i=n,j=m,ops=[];
+  while(i>0||j>0){
+    if(i>0&&j>0&&d[i][j]===d[i-1][j-1]+(exp[i-1]===got[j-1]?0:1)){let ok=exp[i-1]===got[j-1];ops.push({op:ok?'match':'sub',expected:exp[i-1],typed:got[j-1],ok});i--;j--}
+    else if(i>0&&d[i][j]===d[i-1][j]+1){ops.push({op:'missing',expected:exp[i-1],typed:'',ok:false});i--}
+    else{ops.push({op:'extra',expected:'',typed:got[j-1],ok:false});j--}
+  }
+  return ops.reverse();
+}
+function langDictationDiff(expected,typed){
+  let exp=langNorm(expected).split(' ').filter(Boolean),got=langNorm(typed).split(' ').filter(Boolean);
+  let words=langAlign(exp,got);
+  let correct=words.filter(w=>w.ok).length,missing=words.filter(w=>w.op==='missing').length,extra=words.filter(w=>w.op==='extra').length;
+  return {ok:correct===exp.length&&extra===0,words,correct,total:exp.length,missing,extra};
+}
+function langDictationMetrics(goal){
+  let ev=(goal?.events||[]).filter(e=>e&&e.type==='LANG_DICTATION');
+  return {sentences:ev.length,correct:ev.reduce((a,e)=>a+(e.correct_words||0),0),total:ev.reduce((a,e)=>a+(e.total_words||0),0)};
+}
+
+// Retroalimentación: el paso 1 solo muestra fragmento, tipo y pista (nunca la forma correcta).
+function langFeedbackView(errors){return (errors||[]).map(e=>({id:e.id,fragment:e.fragment,type:e.type,hint:e.hint}))}
+// El paso 2 da la forma correcta solo para lo que no se resolvió.
+function langRecheckMerge(errors,results){
+  return (errors||[]).map(e=>{let r=(results||[]).find(x=>x.id===e.id)||{resolved:false};let resolved=r.resolved===true;
+    return {id:e.id,fragment:e.fragment,type:e.type,hint:e.hint,resolved,...(resolved?{}:{correct:r.correct})}});
+}
+
+// Interfaz: tarjeta en el mapa y página de práctica. Solo para metas con perfil de idiomas.
+function langGoto(p,ui={}){langUI={...(langUI||{}),...ui};page=p;render()}
+function langGoal(){return store.goals.find(x=>x&&x.id===langUI?.goalId)||g()}
+// Campos de respuesta: sin corrector ni mayúsculas automáticas, con el idioma meta.
+function langInput(el,lang){el.spellcheck=false;el.autocapitalize='none';el.autocomplete='off';el.autocorrect='off';el.setAttribute?.('autocorrect','off');el.lang=lang||'';return el}
+// Las voces suelen llegar después de la primera lectura: se escucha «voiceschanged» una sola vez y se vuelve a pintar.
+let langVoiceWatch=false;
+function langVoices(){
+  if(typeof speechSynthesis==='undefined'||!speechSynthesis.getVoices)return [];
+  let voices=speechSynthesis.getVoices()||[];
+  if(!voices.length&&!langVoiceWatch&&speechSynthesis.addEventListener){
+    langVoiceWatch=true;
+    speechSynthesis.addEventListener('voiceschanged',()=>{if(page==='idiomas')render()},{once:true});
+  }
+  return voices;
+}
+function langCard(goal){
+  if(!goal||goal.domain_profile!=='language')return null;
+  let box=E('section');box.className='box';
+  let m=langMetrics(goal);
+  box.append(E('p',`Vocabulario: ${m.total} palabras · dominadas: ${m.dominated} de ${m.total}`));
+  box.append(E('small',`Dictado: ${m.dictation.correct} de ${m.dictation.total} palabras correctas en ${m.dictation.sentences} frases`));
+  box.append(B('Vocabulario y escritura',()=>langGoto('idiomas',{goalId:goal.id}),true));
+  return box;
+}
+function langHighlight(text,errors){
+  let out=E('p'),pos=0;
+  let marks=errors.map(e=>({e,at:text.indexOf(e.fragment)})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
+  for(let {e,at} of marks){
+    if(at<pos)continue;
+    out.append(text.slice(pos,at));
+    let mark=E('u',e.fragment);mark.title=e.type;out.append(mark);
+    pos=at+e.fragment.length;
+  }
+  out.append(text.slice(pos));
+  return out;
+}
+function langSetupBlock(goal){
+  let box=block('Idioma y nivel');
+  let target=E('input'),native=E('input'),mcer=E('select');
+  target.value=goal.language?.target||'';target.placeholder='Idioma meta, p. ej. en';
+  native.value=goal.language?.native||'es';native.placeholder='Tu lengua materna';
+  for(let level of LANG_MCER){let o=E('option',level||'No lo sé');o.value=level;if((goal.language?.mcer||'')===level)o.selected=true;mcer.append(o)}
+  box.append(E('p','Idioma meta'),target,E('p','Lengua materna'),native,E('p','Nivel MCER (si lo sabes)'),mcer);
+  box.append(B('Guardar idioma',()=>{try{let t=target.value.trim();if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(t))throw Error('Escribe el idioma meta con código, p. ej. en o pt-BR.');goal.language={target:t,native:native.value.trim()||'es',mcer:mcer.value};save();render()}catch(e){note(e.message||String(e),true)}},true));
+  return box;
+}
+function langWordsBlock(goal){
+  let box=block('Palabras nuevas por frecuencia');
+  let topic=E('input'),band=E('select');topic.placeholder='Tema, p. ej. compras en la tienda';
+  for(let i=1;i<=10;i++){let o=E('option',`Banda ${i}`);o.value=String(i);band.append(o)}
+  box.append(topic,band);
+  let list=E('div');box.append(list);
+  if(langUI?.proposal)for(let w of langUI.proposal.words){list.append(E('p',`${w.word} — ${w.translation}`),X('small',w.example))}
+  box.append(B('Pedir hasta 12 palabras',()=>task('Preparando palabras…',async()=>{
+    let out=await api('/api/lang/words',{goal_id:goal.id,topic:topic.value,band:Number(band.value)});
+    langUI={...(langUI||{}),proposal:out};render();
+  })));
+  if(langUI?.proposal)box.append(B('Guardar este lote',()=>{try{langAddWords(goal,langUI.proposal.words,now());langUI={...langUI,proposal:null};save();render()}catch(e){note(e.message||String(e),true)}}),B('Descartar',()=>{langUI={...langUI,proposal:null};render()},true));
+  return box;
+}
+function langReviewBlock(goal){
+  let box=block('Repaso de hoy');
+  if(langUI?.reveal){let r=langUI.reveal;box.append(E('p',`Respuesta correcta: ${r.word} = ${r.translation}${r.alts?.length?' (también: '+r.alts.join(', ')+')':''}`))}
+  let today=dailyDate(now());
+  let due=(goal.vocab||[]).filter(c=>c.due<=today).slice(0,10);
+  if(!due.length){box.append(E('p','No hay palabras para repasar hoy.'));return box}
+  let card=due[0],direction=(card.reviews||[]).length%2?'native_to_target':'target_to_native';
+  let prompt=direction==='native_to_target'?card.translation:card.word;
+  box.append(E('p',`${direction==='native_to_target'?'Escribe en '+goal.language.target:'Escribe en '+goal.language.native}: ${prompt}`));
+  let input=langInput(E('input'),direction==='native_to_target'?goal.language.target:goal.language.native);box.append(input);
+  let reveal=(result)=>({word:card.word,translation:card.translation,alts:card.alts||[],result});
+  box.append(B('Comprobar',()=>{try{let r=langReview(goal,card.id,direction,input.value,now());langUI={...(langUI||{}),reveal:r==='fallo'?reveal(r):null};save();render();if(r==='casi')note('Casi: solo falla un acento. Escríbela de nuevo; no cuenta como acierto.',true)}catch(e){note(e.message||String(e),true)}}),
+    B('Ver respuesta (cuenta como fallo)',()=>{langReview(goal,card.id,direction,'',now());langUI={...(langUI||{}),reveal:reveal('fallo')};save();render()},true));
+  return box;
+}
+function langWritingBlock(goal){
+  let box=block('Escribe y corrige');
+  let text=langInput(E('textarea'),goal.language.target);text.maxLength=600;text.value=langUI?.draft||'';const langDp=activeProfile?.profile_id||goal.profile_id,langDk='lang:write:'+goal.id;if(!text.value)text.value=draftLoad(langDp,langDk)||'';
+  text.oninput=()=>{langUI={...(langUI||{}),draft:text.value};draftSave(langDp,langDk,text.value)};
+  box.append(text);
+  let out=E('div');box.append(out);
+  box.append(B('Pedir revisión',()=>task('Revisando…',async()=>{
+    let draft=text.value;
+    let res=await api('/api/lang/feedback',{goal_id:goal.id,text:draft});
+    langUI={...(langUI||{}),draft,feedback:{text:draft,errors:res.errors,corrected:draft,results:null}};
+    render();
+  })));
+  let fb=langUI?.feedback;
+  if(fb&&fb.errors.length){
+    out.append(langHighlight(fb.text,fb.errors));
+    for(let e of langFeedbackView(fb.errors))out.append(X('p',`${e.fragment}: ${e.type}. ${e.hint}`));
+    let corrected=langInput(E('textarea'),goal.language.target);corrected.maxLength=600;corrected.value=fb.corrected||fb.text;
+    corrected.oninput=()=>{langUI={...langUI,feedback:{...langUI.feedback,corrected:corrected.value}}};
+    box.append(E('p','Corrige tu texto, sin ver la respuesta:'),corrected);
+    box.append(B('Comprobar mi corrección',()=>task('Comprobando…',async()=>{
+      let cur=langUI.feedback;
+      let res=await api('/api/lang/feedback/recheck',{goal_id:goal.id,text:cur.text,corrected:corrected.value,errors:cur.errors});
+      let merged=langRecheckMerge(cur.errors,res.results);
+      langEvent(goal,'LANG_FEEDBACK',{errors:cur.errors.length,resolved:merged.filter(m=>m.resolved).length},now());save();
+      langUI={...langUI,feedback:{...cur,corrected:corrected.value,results:merged}};
+      render();
+    })));
+    if(fb.results)for(let m of fb.results)out.append(E('p',m.resolved?`✓ ${m.fragment}: resuelto`:`○ ${m.fragment}: forma correcta «${m.correct}»`));
+  }
+  return box;
+}
+function langDictationBlock(goal){
+  let box=block('Escucha (dictado)');
+  let voices=langVoices();
+  if(!langDictationAvailable(goal,voices)){box.append(E('p','Esta actividad necesita una voz del navegador para tu idioma meta, y no hay ninguna en este dispositivo.'));return box}
+  let cards=(goal.vocab||[]).filter(c=>c.example);
+  let card=cards[(langUI?.dictIndex||0)%cards.length];
+  box.append(E('small',LANG_NOTICE));
+  let speak=(rate)=>{if(typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined')return;let u=new SpeechSynthesisUtterance(card.example);u.lang=goal.language.target;u.rate=rate;speechSynthesis.speak(u)};
+  box.append(B('Escuchar',()=>speak(1)),B('Más lento',()=>speak(0.6),true));
+  let input=langInput(E('input'),goal.language.target);box.append(input);
+  let result=E('div');box.append(result);
+  box.append(B('Comprobar dictado',()=>{let d=langDictationDiff(card.example,input.value);
+    result.replaceChildren(E('p',d.ok?'Dictado completo':`${d.correct} de ${d.total} palabras correctas`));
+    for(let w of d.words)if(!w.ok)result.append(E('p',w.op==='extra'?`Sobra «${w.typed}»`:w.op==='missing'?`Falta «${w.expected}»`:`Esperaba «${w.expected}», escribiste «${w.typed}»`));
+    langEvent(goal,'LANG_DICTATION',{card_id:card.id,correct_words:d.correct,total_words:d.total},now());save();
+  }));
+  box.append(B('Otra frase',()=>{langUI={...(langUI||{}),dictIndex:(langUI?.dictIndex||0)+1};render()},true));
+  return box;
+}
+function langView(){
+  let goal=langGoal();
+  if(!goal||goal.domain_profile!=='language'){page='dashboard';render();return}
+  app.replaceChildren();nav();
+  let m=langMetrics(goal);
+  let head=block('Vocabulario y escritura · '+goal.goal);
+  head.append(E('p',`Dominadas: ${m.dominated} de ${m.total} palabras. Dominio = acertadas sin ayuda en 2 repasos en días distintos, el último al menos 7 días después del primero.`));
+  head.append(E('p',`Dictado: ${m.dictation.correct} de ${m.dictation.total} palabras correctas en ${m.dictation.sentences} frases.`));
+  head.append(B('Volver al mapa',()=>{page='dashboard';render()},true));
+  app.append(head);
+  app.append(langSetupBlock(goal));
+  if(goal.language?.target){app.append(langWordsBlock(goal),langReviewBlock(goal),langWritingBlock(goal),langDictationBlock(goal))}
+}
+
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{LANG_VERSION,LANG_VOCAB_MAX,LANG_INTERVALS,LANG_MCER,LANG_ERROR_TYPES,LANG_NOTICE,langNorm,langFold,langAddDays,langGrade,langSchedule,langMastered,langMetrics,langDictationMetrics,langCardAvailable,langVoiceAvailable,langDictationAvailable,langAddWords,langReview,langDictationDiff,langFeedbackView,langRecheckMerge,langCard,langView,langVoices,langWritingBlock,langReviewBlock,langDictationBlock,langHighlight,setLangUIForTests:v=>{langUI=v;return langUI}});}
+// motor_practice_v1 (cliente): práctica de habilidades manuales. Todo es autodeclarado: la app no puede ver la ejecución.
+// Nada de esto crea EVIDENCE, cobertura, ancla, placementStatuses, lecciones ni calendario de temas.
+// Las funciones puras no guardan ni pintan: la pantalla llama a save() y render() después.
+const MOTOR_VERSION='motor_practice_v1',MOTOR_LOG_MAX=1000,MOTOR_NOTE_MAX=400,MOTOR_SAFETY_MIN=20,MOTOR_SAFETY_MAX=400;
+const MOTOR_CHECK_MIN=3,MOTOR_CHECK_MAX=6,MOTOR_PLAN_MAX=4,MOTOR_SUMMARY_EVERY=3,MOTOR_COLD_DAYS=2,MOTOR_RETAIN_DAYS=30,MOTOR_PHOTO_MAX_BYTES=1000000;
+const MOTOR_METRICS=Object.freeze(['bpm','repeticiones','tiempo','precision','mm','si_no']);
+const MOTOR_METRIC_LABEL=Object.freeze({bpm:'ritmo (bpm)',repeticiones:'repeticiones limpias',tiempo:'tiempo (s)',precision:'precisión (%)',mm:'error (mm)',si_no:'sí o no'});
+// Dirección: en bpm, repeticiones y precisión se mejora al subir; en tiempo y mm, al bajar; en si_no la meta es «si».
+const MOTOR_METRIC_DIRECTION=Object.freeze({bpm:'max',repeticiones:'max',precision:'max',tiempo:'min',mm:'min',si_no:'si'});
+const MOTOR_SELF_VALUES=Object.freeze(['si','a_veces','no']);
+const MOTOR_SELF_LABEL=Object.freeze({si:'Sí',a_veces:'A veces',no:'No'});
+const MOTOR_MODES=Object.freeze(['bloque','variable']);
+const MOTOR_PHOTO_TYPES=Object.freeze(['image/jpeg','image/png','image/webp']);
+// Palabras clave de riesgo sobre texto normalizado (minúsculas, sin acentos). Idéntica a MOTOR_DANGER_RE de learnscience/motor.py.
+const MOTOR_DANGER_RE=/sierr|soldad|electri|electrost|quim|acido|altura|andamio|esmeril|amoladora|taladr|rectificad|cortador|cuchill|\btorno\b|fresadora|horno|curado|pistola|solvente|thinner|disolvente|inflamab|\bgas\b|alta tension|voltaje|compresor|aire comprimido|(pintura|recubrimiento)s? (en )?polvo/;
+const MOTOR_NOTICE='La app no puede comprobar la ejecución física. Lo que registras aquí es autodeclarado y no cuenta como dominio verificado.';
+let motorUI={nodeId:null,exId:null,form:null,assess:[],draft:{},photo:null,comment:null,error:'',acked:null};
+
+function motorFold(text){return String(text??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
+function motorDangerous(...texts){return MOTOR_DANGER_RE.test(texts.map(motorFold).join(' '))}
+function motorDaysBetween(a,b){const p=d=>{let [y,m,x]=d.split('-').map(Number);return Date.UTC(y,m-1,x)};return Math.round((p(b)-p(a))/86400000)}
+function motorTarget(metric,value){
+  if(metric==='si_no'){if(value!=='si')throw Error('La meta de sí o no debe ser «si».');return 'si'}
+  if(typeof value==='boolean')throw Error('La meta numérica debe ser positiva.');
+  const n=typeof value==='string'?Number(value.trim().replace(',','.')):typeof value==='number'?value:NaN;
+  if(!Number.isFinite(n)||n<=0)throw Error('La meta numérica debe ser positiva.');
+  return n;
+}
+function motorChecklist(raw){
+  if(!Array.isArray(raw)||raw.length<MOTOR_CHECK_MIN||raw.length>MOTOR_CHECK_MAX)throw Error('La lista de verificación debe tener de 3 a 6 puntos.');
+  const items=raw.map(x=>typeof x==='string'?x.trim():'');
+  if(items.some(x=>x.length<8||x.length>140))throw Error('Cada punto de la lista debe medir de 8 a 140 caracteres.');
+  if(new Set(items.map(motorFold)).size!==items.length)throw Error('Los puntos de la lista no pueden repetirse.');
+  return items;
+}
+function motorSigns(raw){
+  if(raw==null||(Array.isArray(raw)&&raw.length===0))return [];
+  if(!Array.isArray(raw)||raw.length>4||raw.some(x=>typeof x!=='string'||x.trim().length<3||x.trim().length>120))throw Error('Las señales de error deben ser de 0 a 4 textos de máximo 120 caracteres.');
+  return raw.map(x=>x.trim());
+}
+// Validador de un ejercicio editado por el aprendiz. Las mismas reglas que el servidor; el tema sirve para detectar riesgo.
+function motorExerciseClean(input,{topic=''}={}){
+  const name=String(input?.name??'').trim();
+  if(name.length<3||name.length>80)throw Error('El nombre del ejercicio debe tener de 3 a 80 caracteres.');
+  const metric=input?.goal?.metric;
+  if(!MOTOR_METRICS.includes(metric))throw Error('La métrica debe ser una de: '+MOTOR_METRICS.join(', ')+'.');
+  const target=motorTarget(metric,input.goal.target);
+  const checklist=motorChecklist(input.checklist),signs=motorSigns(input.error_signs);
+  const safety=input.safety==null?'':String(input.safety).trim();
+  if(safety.length>MOTOR_SAFETY_MAX)throw Error('La nota de seguridad es demasiado larga (máximo 400 caracteres).');
+  const dangerous=input.dangerous===true||motorDangerous(topic,name,...checklist);
+  if(dangerous&&safety.length<MOTOR_SAFETY_MIN)throw Error('Este tema tiene riesgo: la nota de seguridad es obligatoria (mínimo 20 caracteres).');
+  return {id:String(input.id||newId('mx')).slice(0,40),name,goal:{metric,target},checklist,error_signs:signs,safety,dangerous};
+}
+// Cumple la meta según la dirección de la métrica. Un valor ausente nunca cumple.
+function motorMet(exercise,value){
+  const metric=exercise.goal.metric;
+  if(metric==='si_no')return value==='si';
+  if(value==null||!Number.isFinite(Number(value)))return false;
+  return MOTOR_METRIC_DIRECTION[metric]==='max'?Number(value)>=exercise.goal.target:Number(value)<=exercise.goal.target;
+}
+function motorScore(exercise,value){
+  if(exercise.goal.metric==='si_no')return value==='si'?1:0;
+  return Number(value);
+}
+function motorPlanSet(goal,nodeId,exercises,at=now(),topic=''){
+  if(!Array.isArray(exercises)||exercises.length<1||exercises.length>MOTOR_PLAN_MAX)throw Error('El plan debe tener de 1 a 4 ejercicios.');
+  const node=(goal.nodes||[]).find(n=>n.id===nodeId);
+  const clean=exercises.map(x=>motorExerciseClean(x,{topic:topic||node?.name||''}));
+  goal.motor_plans=(Array.isArray(goal.motor_plans)?goal.motor_plans:[]).filter(p=>p.node_id!==nodeId);
+  goal.motor_plans.push({node_id:nodeId,exercises:clean,created_at:at});
+  goal.events=Array.isArray(goal.events)?goal.events:[];
+  goal.events.push({type:'MOTOR_PLAN_SAVED',version:MOTOR_VERSION,node_id:nodeId,exercise_ids:clean.map(x=>x.id),creates_evidence:false,at});
+  return clean;
+}
+function motorPlanFor(goal,nodeId){return (goal.motor_plans||[]).find(p=>p.node_id===nodeId)?.exercises||[]}
+function motorFind(goal,exId){
+  for(const p of goal.motor_plans||[]){const ex=(p.exercises||[]).find(x=>x.id===exId);if(ex)return {exercise:ex,node_id:p.node_id}}
+  throw Error('Ese ejercicio ya no existe en esta meta.');
+}
+function motorTrimLog(goal){if(Array.isArray(goal.motor_log)&&goal.motor_log.length>MOTOR_LOG_MAX)goal.motor_log=goal.motor_log.slice(-MOTOR_LOG_MAX)}
+function motorAppend(goal,entry){goal.motor_log=[...(Array.isArray(goal.motor_log)?goal.motor_log:[]),entry];motorTrimLog(goal);return entry}
+function motorEvent(goal,fields,at){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({version:MOTOR_VERSION,...fields,creates_evidence:false,at})}
+function motorLogFor(goal,exId){return (Array.isArray(goal.motor_log)?goal.motor_log:[]).filter(e=>e&&e.exercise_id===exId).sort((a,b)=>a.at-b.at)}
+function motorSessions(goal,exId){return motorLogFor(goal,exId).filter(e=>!e.cold)}
+function motorLastEntry(goal,exId){const all=motorLogFor(goal,exId);return all.length?all[all.length-1]:null}
+function motorMetricValue(exercise,raw){
+  if(exercise.goal.metric==='si_no'){if(raw!=='si'&&raw!=='no')throw Error('Marca si lo lograste (sí) o no (no).');return raw}
+  const n=typeof raw==='string'?Number(raw.trim().replace(',','.')):raw;
+  if(typeof raw==='boolean'||raw===''||raw==null||!Number.isFinite(n)||n<0)throw Error('Escribe el valor de la métrica como número.');
+  return n;
+}
+function motorMinutes(raw){const n=Number(raw);if(!Number.isInteger(n)||n<1||n>600)throw Error('Los minutos deben ser un número entero de 1 a 600.');return n}
+function motorAssessment(exercise,raw){
+  if(!Array.isArray(raw)||raw.length!==exercise.checklist.length)throw Error('Marca cada punto de la lista antes de ver el resumen.');
+  if(raw.some(v=>!MOTOR_SELF_VALUES.includes(v)))throw Error('Cada punto se marca como sí, a veces o no.');
+  return [...raw];
+}
+// Sesión de bloque o variable. La autoevaluación es obligatoria y se guarda antes de cualquier resumen.
+function motorRecordSession(goal,exId,input,at=now()){
+  const {exercise,node_id}=motorFind(goal,exId);
+  const minutes=motorMinutes(input?.minutes);
+  if(!MOTOR_MODES.includes(input?.mode))throw Error('El modo debe ser bloque o variable.');
+  const value=motorMetricValue(exercise,input?.metric_value);
+  const self=motorAssessment(exercise,input?.self_assessment);
+  const entry={id:newId('mot'),exercise_id:exId,node_id,date:dailyDate(at),at,mode:input.mode,cold:false,minutes,metric_value:value,self_assessment:self,notes:String(input.notes||'').trim().slice(0,MOTOR_NOTE_MAX)};
+  motorAppend(goal,entry);
+  motorEvent(goal,{type:'MOTOR_SESSION',exercise_id:exId,node_id,mode:input.mode},at);
+  return entry;
+}
+// Prueba en frío: al menos dos días naturales desde la última entrada del ejercicio; una sola ejecución.
+function motorColdAvailable(goal,exId,at=now()){
+  const last=motorLastEntry(goal,exId);
+  return Boolean(last)&&motorDaysBetween(dailyDate(last.at),dailyDate(at))>=MOTOR_COLD_DAYS;
+}
+function motorRecordCold(goal,exId,input,at=now()){
+  const {exercise,node_id}=motorFind(goal,exId);
+  if(!motorColdAvailable(goal,exId,at))throw Error('Aún no pasan dos días desde la última sesión de este ejercicio.');
+  const value=motorMetricValue(exercise,input?.metric_value);
+  const entry={id:newId('mot'),exercise_id:exId,node_id,date:dailyDate(at),at,mode:'frio',cold:true,minutes:null,metric_value:value,self_assessment:[],notes:''};
+  motorAppend(goal,entry);
+  motorEvent(goal,{type:'MOTOR_COLD_TEST',exercise_id:exId,node_id},at);
+  return entry;
+}
+function motorRetention(goal,exId){
+  const colds=motorLogFor(goal,exId).filter(e=>e.cold);
+  if(!colds.length)return null;
+  const {exercise}=motorFind(goal,exId);
+  return motorMet(exercise,colds[colds.length-1].metric_value)?'retenido':'no_retenido';
+}
+// Sugerencia de progresión sin modelo: se basa solo en la métrica y en el modo de las últimas sesiones.
+function motorSuggest(goal,exId){
+  const sessions=motorSessions(goal,exId);
+  if(!sessions.length)return null;
+  const {exercise}=motorFind(goal,exId);
+  const last=sessions[sessions.length-1].mode;
+  const met=e=>motorMet(exercise,e.metric_value);
+  if(last==='bloque'){
+    const tail=sessions.slice(-3);
+    return tail.length===3&&tail.every(e=>e.mode==='bloque'&&met(e))?{action:'variable'}:null;
+  }
+  const tail3=sessions.slice(-3),tail2=sessions.slice(-2);
+  if(tail3.length===3&&tail3.every(e=>e.mode==='variable'&&met(e)))return {action:'subir_meta'};
+  if(tail2.length===2&&tail2.every(e=>e.mode==='variable'&&!met(e)))return {action:'bloque'};
+  return null;
+}
+// Resumen cada 3 sesiones de un ejercicio. Solo aparece después de guardar la sesión (la autoevaluación ya está).
+function motorSummary(goal,exId){
+  const sessions=motorSessions(goal,exId),n=sessions.length;
+  if(!n||n%MOTOR_SUMMARY_EVERY!==0)return null;
+  const {exercise}=motorFind(goal,exId);
+  const scores=sessions.map(e=>motorScore(exercise,e.metric_value));
+  const avg=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
+  const last3=scores.slice(-3),prev3=scores.slice(-6,-3);
+  let trend='sin_base';
+  if(prev3.length===3){
+    const diff=avg(last3)-avg(prev3);
+    trend=Math.abs(diff)<1e-9?'estable':(MOTOR_METRIC_DIRECTION[exercise.goal.metric]==='min'?diff<0:diff>0)?'mejora':'empeora';
+  }
+  const tail=sessions.slice(-3);
+  const unmet=exercise.checklist.map((_,i)=>i).filter(i=>tail.filter(e=>e.self_assessment[i]==='no').length>=2);
+  return {count:n,trend,unmet,suggestion:motorSuggest(goal,exId)};
+}
+// Recordatorio: un ejercicio retenido con 30 días o más sin práctica. Como máximo uno por día local.
+function motorReminderDue(goal,at=now()){
+  const today=dailyDate(at);
+  if(goal.motor_reminded===today)return null;
+  for(const p of goal.motor_plans||[])for(const ex of p.exercises||[]){
+    if(motorRetention(goal,ex.id)!=='retenido')continue;
+    const last=motorLastEntry(goal,ex.id);
+    if(last&&motorDaysBetween(dailyDate(last.at),today)>=MOTOR_RETAIN_DAYS)return ex.id;
+  }
+  return null;
+}
+// Registrar el recordatorio solo tras una acción explícita («Hacer prueba en frío» o «Descartar»). Pintar nunca lo registra.
+function motorReminderAct(goal,at=now(),action='dismiss'){
+  const exId=motorReminderDue(goal,at);
+  if(!exId)throw Error('No hay recordatorio pendiente para hoy.');
+  if(!['cold','dismiss'].includes(action))throw Error('Acción de recordatorio desconocida.');
+  goal.motor_reminded=dailyDate(at);
+  motorEvent(goal,{type:'MOTOR_REMINDER',exercise_id:exId,action},at);
+  return exId;
+}
+// La nota de seguridad se confirma antes de empezar cuando el ejercicio es de riesgo.
+function motorStartAllowed(exercise,acknowledged){
+  if(exercise.dangerous&&(!acknowledged||!exercise.safety))return false;
+  return true;
+}
+// Solo la huella sha256 de la foto llega al almacén. Los bytes nunca se guardan.
+function motorPhotoRecorded(goal,exId,shaList,at=now()){
+  const {node_id}=motorFind(goal,exId);
+  if(!Array.isArray(shaList)||shaList.length<1||shaList.length>2)throw Error('Adjunta una foto para registrar su huella.');
+  if(shaList.some(h=>typeof h!=='string'||!/^[a-f0-9]{64}$/.test(h)))throw Error('La huella de la foto no es válida.');
+  const event={type:'MOTOR_PHOTO',version:MOTOR_VERSION,exercise_id:exId,node_id,photo_sha256:[...shaList],creates_evidence:false,at};
+  goal.events=Array.isArray(goal.events)?goal.events:[];
+  goal.events.push(event);
+  return event;
+}
+function motorPhotoAllowed(mime,size){return MOTOR_PHOTO_TYPES.includes(mime)&&size>0&&size<=MOTOR_PHOTO_MAX_BYTES}
+
+// Pantalla: un tema, sus ejercicios, la sesión, la prueba en frío y el comentario de foto.
+// El borrador de un formulario vive en motorUI: así sobrevive a los re-renders de los botones de la lista.
+function motorGoto(nodeId=null,exId=null,form=null){motorUI={nodeId,exId,form,assess:[],draft:{},photo:null,comment:null,error:'',acked:null};page='motor';render()}
+function motorStatusText(goal,exId){
+  const r=motorRetention(goal,exId);
+  if(r==='retenido')return 'Retenido (autodeclarado)';
+  if(r==='no_retenido')return 'No retenido (autodeclarado)';
+  return 'Sin prueba en frío';
+}
+function motorChart(exercise,sessions){
+  if(typeof document?.createElementNS!=='function'||sessions.length<2)return null;
+  const NS='http://www.w3.org/2000/svg',W=320,H=160,L=44,R=12,T=12,BOT=28;
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.setAttribute('style','max-width:100%;height:auto');
+  const vals=sessions.map(e=>motorScore(exercise,e.metric_value));
+  const lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1;
+  const x=i=>L+i*((W-L-R)/Math.max(1,vals.length-1));
+  const y=v=>T+(H-T-BOT)*(1-(v-lo)/span);
+  const el=(tag,attrs)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n};
+  const label=(tx,ty,str,anchor='start')=>{const t=el('text',{x:tx,y:ty,'font-size':10,fill:'#c5d1e0','text-anchor':anchor});t.textContent=str;return t};
+  svg.append(el('line',{x1:L,y1:T,x2:L,y2:H-BOT,stroke:'#617591'}),el('line',{x1:L,y1:H-BOT,x2:W-R,y2:H-BOT,stroke:'#617591'}));
+  svg.append(label(L-4,T+8,String(hi),'end'),label(L-4,H-BOT,String(lo),'end'));
+  svg.append(label(L,H-8,sessions[0].date),label(W-R,H-8,sessions[sessions.length-1].date,'end'));
+  svg.append(el('polyline',{points:vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' '),fill:'none',stroke:'#7fb3ff'}));
+  return svg;
+}
+function motorExerciseCard(goal,ex){
+  const box=E('section');box.className='box';
+  box.append(X('h2',ex.name));
+  box.append(E('p',`Meta: ${MOTOR_METRIC_LABEL[ex.goal.metric]} ${ex.goal.metric==='si_no'?'sí':ex.goal.target}`));
+  if(ex.safety){const s=E('p',`Seguridad: ${ex.safety}`);s.className='notice';box.append(s)}
+  box.append(E('small','Lista de verificación:'));
+  for(const item of ex.checklist)box.append(E('p',`• ${item}`));
+  if(ex.error_signs.length)box.append(E('small','Señales de error: '+ex.error_signs.join('; ')));
+  box.append(E('p',motorStatusText(goal,ex.id)));
+  const sessions=motorSessions(goal,ex.id);
+  const minutes=sessions.reduce((a,e)=>a+(Number(e.minutes)||0),0);
+  box.append(E('small',`Práctica registrada: ${sessions.length} sesiones · ${minutes} min (autodeclarado)`));
+  const chart=motorChart(ex,sessions);if(chart)box.append(chart);
+  const sum=motorSummary(goal,ex.id);
+  if(sum){
+    const trendText={mejora:'mejora',empeora:'empeora',estable:'estable',sin_base:'sin base de comparación'}[sum.trend];
+    box.append(E('p',`Resumen: tendencia ${trendText}.`));
+    if(sum.unmet.length)box.append(E('small','Puntos que suelen fallar: '+sum.unmet.map(i=>ex.checklist[i]).join('; ')));
+    if(sum.suggestion)box.append(E('small',({variable:'Sugerencia: pasar a práctica variable.',subir_meta:'Sugerencia: subir la meta.',bloque:'Sugerencia: volver a práctica por bloques.'})[sum.suggestion.action]));
+  }
+  // Ejercicio de riesgo sin reconocer la nota: ninguna acción aparece hasta confirmarla.
+  if(!motorStartAllowed(ex,motorUI.acked===ex.id)){
+    box.append(B('Leí la nota de seguridad',()=>{motorUI={...motorUI,acked:ex.id};render()}));
+    return box;
+  }
+  if(motorUI.exId===ex.id&&motorUI.form){motorFormBlock(box,goal,ex);return box}
+  box.append(B('Registrar sesión',()=>motorGoto(motorUI.nodeId,ex.id,'session'),true));
+  const coldBtn=B('Prueba en frío',()=>motorGoto(motorUI.nodeId,ex.id,'cold'),true);
+  coldBtn.disabled=!motorColdAvailable(goal,ex.id,now());
+  box.append(coldBtn);
+  if(coldBtn.disabled)box.append(E('small','La prueba en frío se habilita dos días después de la última sesión.'));
+  box.append(B('Pedir comentario de foto',()=>motorGoto(motorUI.nodeId,ex.id,'photo'),true));
+  box.append(B('Editar',()=>motorGoto(motorUI.nodeId,ex.id,'edit'),true));
+  return box;
+}
+function motorFormBlock(box,goal,ex){
+  const f=motorUI.form,d=motorUI.draft||{};
+  const field=(tag,value,placeholder)=>{const el=E(tag);if(tag==='input')el.type='text';el.value=value??'';el.placeholder=placeholder||'';return el};
+  if(f==='session'){
+    const min=field('input',d.minutes??'15','Minutos');min.type='number';min.setAttribute('inputmode','decimal');
+    const mode=E('select');for(const m of MOTOR_MODES){const o=E('option',m);o.value=m;if(d.mode===m)o.selected=true;mode.append(o)}
+    const val=field('input',d.metric_value??'',ex.goal.metric==='si_no'?'si o no':MOTOR_METRIC_LABEL[ex.goal.metric]);
+    if(ex.goal.metric!=='si_no'){val.type='number';val.setAttribute('inputmode','decimal')}
+    const notes=E('textarea');notes.value=d.notes??'';notes.placeholder='Notas (opcional)';if(!d.notes)notes.value=draftLoad(activeProfile?.profile_id,'motor:notes:'+(ex.id||ex.name||'ejercicio'))||'';notes.oninput=()=>draftSave(activeProfile?.profile_id,'motor:notes:'+(ex.id||ex.name||'ejercicio'),notes.value);
+    const keep=()=>({minutes:min.value,mode:mode.value,metric_value:val.value,notes:notes.value});
+    box.append(E('small','Minutos'),min,E('small','Modo'),mode,E('small','Valor de la métrica'),val,notes);
+    box.append(E('p','Antes de ver el resumen, marca cada punto de la lista:'));
+    ex.checklist.forEach((item,i)=>{
+      box.append(E('p',item));
+      for(const v of MOTOR_SELF_VALUES)box.append(B(MOTOR_SELF_LABEL[v]+(motorUI.assess[i]===v?' ✓':''),()=>{motorUI.draft=keep();motorUI.assess[i]=v;render()},motorUI.assess[i]!==v));
+    });
+    box.append(B('Guardar sesión',()=>{
+      try{motorRecordSession(goal,ex.id,{...keep(),self_assessment:motorUI.assess},now());save();motorUI={...motorUI,form:null,assess:[],draft:{},error:''};render()}
+      catch(e){motorUI={...motorUI,draft:keep(),error:e.message||String(e)};render()}
+    }));
+  }else if(f==='cold'){
+    const val=field('input',d.metric_value??'',MOTOR_METRIC_LABEL[ex.goal.metric]);
+    if(ex.goal.metric!=='si_no')val.type='number';
+    box.append(E('p','Una sola ejecución, sin calentamiento.'),val);
+    box.append(B('Registrar prueba en frío',()=>{try{motorRecordCold(goal,ex.id,{metric_value:val.value},now());save();motorUI={...motorUI,form:null,error:''};render()}catch(e){motorUI={...motorUI,error:e.message||String(e)};render()}}));
+  }else if(f==='photo'){
+    const file=E('input');file.type='file';file.accept=MOTOR_PHOTO_TYPES.join(',');
+    file.addEventListener('change',()=>{
+      const chosen=file.files&&file.files[0];
+      if(!chosen||!motorPhotoAllowed(chosen.type,chosen.size)){motorUI={...motorUI,photo:null,error:'Elige una foto JPEG, PNG o WEBP de máximo 1 MB.'};render();return}
+      const reader=new FileReader();
+      reader.onload=()=>{const url=String(reader.result||'');motorUI={...motorUI,photo:{mime:chosen.type,data:url.slice(url.indexOf(',')+1)},error:''};render()};
+      reader.readAsDataURL(chosen);
+    });
+    box.append(E('small','La foto se envía solo al pulsar «Pedir comentario». No se guarda; solo queda su huella.'),file);
+    box.append(B('Pedir comentario',()=>{
+      if(!motorUI.photo){motorUI={...motorUI,error:'Elige una foto antes de pedir el comentario.'};render();return}
+      const photo=motorUI.photo;motorUI={...motorUI,photo:null};
+      api('/api/motor/photo',{goal_id:goal.id,exercise:{name:ex.name,checklist:ex.checklist},photos:[photo]}).then(out=>{
+        motorPhotoRecorded(goal,ex.id,out.photo_sha256,now());save();motorUI={...motorUI,comment:out,error:''};render();
+      }).catch(e=>{motorUI={...motorUI,error:e.message||String(e)};render()});
+    }));
+    if(motorUI.comment){box.append(E('p',motorUI.comment.comment));box.append(E('small','No se puede juzgar por foto: '+motorUI.comment.cannot_judge))}
+  }else if(f==='edit'){
+    const name=field('input',ex.name,'Nombre');
+    const target=field('input',String(ex.goal.target),'Meta');
+    const checks=E('textarea');checks.value=ex.checklist.join('\n');
+    const safety=E('textarea');safety.value=ex.safety||'';
+    box.append(E('small','Nombre'),name,E('small','Meta'),target,E('small','Lista (un punto por línea)'),checks,E('small','Nota de seguridad'),safety);
+    box.append(B('Guardar cambios',()=>{
+      try{
+        const edited={id:ex.id,name:name.value,goal:{metric:ex.goal.metric,target:ex.goal.metric==='si_no'?'si':target.value},checklist:checks.value.split('\n').map(x=>x.trim()).filter(Boolean),error_signs:ex.error_signs,safety:safety.value,dangerous:ex.dangerous===true};
+        const plan=motorPlanFor(goal,motorUI.nodeId).map(x=>x.id===ex.id?edited:x);
+        motorPlanSet(goal,motorUI.nodeId,plan,now());save();motorUI={...motorUI,form:null,error:''};render();
+      }catch(e){motorUI={...motorUI,error:e.message||String(e)};render()}
+    }));
+  }
+  if(motorUI.error)box.append(E('p',motorUI.error));
+  box.append(B('Cancelar',()=>{motorUI={...motorUI,form:null,assess:[],draft:{},photo:null,error:''};render()},true));
+}
+function motorPracticeView(){
+  const goal=g();
+  if(!goal){page='home';render();return}
+  app.replaceChildren();nav();
+  const head=block('Práctica de habilidades manuales');
+  head.append(E('p',goal.goal));
+  head.append(E('p',MOTOR_NOTICE));
+  if(!motorUI.nodeId){
+    const pick=block('Elige un tema');
+    for(const n of goal.nodes||[])pick.append(B(`${n.name}${motorPlanFor(goal,n.id).length?' · plan guardado':''}`,()=>motorGoto(n.id,null,null),true));
+    pick.append(B('Volver',()=>{page='dashboard';render()},true));
+    return;
+  }
+  const node=(goal.nodes||[]).find(n=>n.id===motorUI.nodeId);
+  if(!node){motorGoto(null);return}
+  const box=block(`Tema: ${node.name}`);
+  const exercises=motorPlanFor(goal,node.id);
+  if(!exercises.length){
+    box.append(E('p','Aún no hay plan para este tema.'));
+    box.append(B('Crear plan de práctica',()=>{
+      api('/api/motor/plan',{goal_id:goal.id,node_id:node.id,domain_profile:goal.domain_profile||'general'}).then(out=>{
+        motorPlanSet(goal,node.id,out.exercises,now(),node.name);save();render();
+      }).catch(e=>{motorUI={...motorUI,error:e.message||String(e)};render()});
+    }));
+  }
+  if(motorUI.error&&!motorUI.form)box.append(E('p',motorUI.error));
+  for(const ex of exercises)app.append(motorExerciseCard(goal,ex));
+  const nav2=block('Volver');
+  nav2.append(B('Otro tema',()=>motorGoto(null,null,null),true));
+  nav2.append(B('Volver al panel',()=>{page='dashboard';render()},true));
+}
+// Líneas del panel de la meta: práctica registrada y retención autodeclarada, separadas del dominio verificado.
+function motorPanelLines(goal){
+  const plans=(goal.motor_plans||[]).flatMap(p=>p.exercises||[]);
+  const sessions=(Array.isArray(goal.motor_log)?goal.motor_log:[]).filter(e=>e&&!e.cold);
+  const minutes=sessions.reduce((a,e)=>a+(Number(e.minutes)||0),0);
+  const retained=plans.filter(ex=>motorRetention(goal,ex.id)==='retenido').length;
+  return [`Práctica registrada: ${sessions.length} sesiones · ${minutes} min (autodeclarado)`,
+          `Retenido (autodeclarado): ${retained} de ${plans.length} ejercicios`,
+          'Dominio verificado: no cambia con la práctica manual.'];
+}
+// Tarjeta de entrada en el panel de la meta: siempre disponible, con el aviso de lo que la app no puede comprobar.
+function motorCard(goal){
+  const box=E('section');box.className='box';
+  box.append(E('p','Práctica de habilidades manuales'));
+  for(const line of motorPanelLines(goal))box.append(E('small',line));
+  box.append(E('small',MOTOR_NOTICE));
+  box.append(B('Practicar una habilidad',()=>motorGoto(null,null,null),true));
+  return box;
+}
+
+function setMotorUIForTests(value){motorUI=value;return motorUI}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{MOTOR_VERSION,MOTOR_LOG_MAX,MOTOR_METRICS,MOTOR_METRIC_DIRECTION,motorDangerous,motorExerciseClean,motorPlanSet,motorPlanFor,motorMet,motorRecordSession,motorRecordCold,motorColdAvailable,motorSummary,motorSuggest,motorRetention,motorReminderDue,motorReminderAct,motorStartAllowed,motorPhotoRecorded,motorPhotoAllowed,motorTrimLog,motorDaysBetween,motorPracticeView,motorCard,motorPanelLines,motorStatusText,motorExerciseCard,motorChart,setMotorUIForTests});}

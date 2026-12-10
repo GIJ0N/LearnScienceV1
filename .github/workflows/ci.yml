@@ -142,6 +142,12 @@ jobs:
           python tests/rich_content_backend.test.py
       - name: Run bare LaTeX render tests
         run: node tests/bare_latex_render.test.js
+      - name: Run LaTeX coverage v2 tests
+        run: |
+          node tests/latex_coverage.test.js
+          python tests/latex_coverage_backend.test.py
+      - name: Run audit fixes v1 tests
+        run: python tests/audit_fixes_v1.test.py
       - name: Run authentic performance tests
         run: |
           python tests/authentic_performance_backend.test.py
@@ -310,6 +316,22 @@ jobs:
         run: |
           node tests/system_model.test.js
           python tests/system_model_backend.test.py
+
+      - name: Run language practice tests (language_practice_v1)
+        run: |
+          node tests/language_practice.test.js
+          python tests/language_practice_backend.test.py
+      - name: Run motor practice tests (motor_practice_v1)
+        run: |
+          node tests/motor_practice.test.js
+          python tests/motor_practice_backend.test.py
+      - name: Run code practice tests (code_practice_v1)
+        run: |
+          node tests/code_practice.test.js
+          node tests/code_delayed.test.js
+          python tests/code_practice_sandbox.test.py
+          python tests/code_practice_backend.test.py
+          python tests/code_practice_mutations.test.py
 
       - name: Run the legacy app self-test
         run: python app_legacy.py --self-test

@@ -100,7 +100,7 @@ function explainBox(goal,id,ctx){
 }
 function closureCard(goal,id,ctx){
  const lesson=goal.lessons?.[id],n=goal.nodes.find(x=>x.id===id),sec=E('section');
- sec.className='closure';sec.append(E('h3','Ideas clave de «'+(n?.name||'este tema')+'»'));
+ sec.className='closure';sec.append(X('h3','Ideas clave de «'+(n?.name||'este tema')+'»'));
  const body=E('div');sec.append(body);
  const cached=closureCache.get(goal)?.get(id);
  if(cached!==undefined){body.append(closureBody(goal,id,cached,lesson))}
@@ -108,7 +108,7 @@ function closureCard(goal,id,ctx){
  sec.append(explainBox(goal,id,ctx));
  return sec;
 }
-function milestonePanel(m){const panel=E('section');panel.className='milestone';panel.setAttribute?.('role','status');panel.append(E('h3',m.awaiting_delayed?'Por confirmar otro día':m.supported?'Completado con apoyo':'Tema completado'),E('p',m.name),E('p',m.awaiting_delayed?'Lo resolviste hoy. Para darlo por aprendido falta acertarlo por tu cuenta otro día; te pondremos un repaso corto.':milestoneUnaidedText(m.unaided)),E('p',m.next_review?'Próximo repaso: '+new Date(m.next_review).toLocaleDateString('es-MX'):'Próximo repaso: aún sin fecha'),...(m.next_reason?[E('small',m.next_reason)]:[]));return panel}
+function milestonePanel(m){const panel=E('section');panel.className='milestone';panel.setAttribute?.('role','status');panel.append(E('h3',m.awaiting_delayed?'Por confirmar otro día':m.supported?'Completado con apoyo':'Tema completado'),X('p',m.name),E('p',m.awaiting_delayed?'Lo resolviste hoy. Para darlo por aprendido falta acertarlo por tu cuenta otro día; te pondremos un repaso corto.':milestoneUnaidedText(m.unaided)),E('p',m.next_review?'Próximo repaso: '+new Date(m.next_review).toLocaleDateString('es-MX'):'Próximo repaso: aún sin fecha'),...(m.next_reason?[E('small',m.next_reason)]:[]));return panel}
 function topicClosureScreen(box,goal){
  const active=closureActive(goal),m=milestoneActive(goal)?milestone:null;
  if(m)box.append(milestonePanel(m));
@@ -135,7 +135,7 @@ function topicClosurePage(){
 }
 // topic_closure_v1 END
 const RESTORABLE_PAGES=new Set(['session','dashboard','plan','expert','learning','criteria','report','sources','case','mentor']);
-function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
+function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(page==='idiomas')langView();else if(page==='motor')motorPracticeView();else if(page==='codigo')codeView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
 function setClockForTests(fn){clock=typeof fn==='function'?fn:()=>Date.now();return clock}
 function setStoreForTests(value){store=value;page='session';return store}
 function setProfileForTests(value,currentRevision=1){activeProfile=value;revision=currentRevision;return activeProfile}

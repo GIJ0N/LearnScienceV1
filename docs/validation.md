@@ -669,3 +669,65 @@ Contrato: `docs/system_model_v1.md`. Base: informe «Aprendizaje eficiente por d
 - `tests/judge_model.test.py` registra `make_system_model` como sitio de generación.
 - Mutaciones verificadas (cada una hace fallar su prueba): ignorar el signo intermedio de una cadena (cliente); usar relaciones marcadas (cliente); que una predicción cree `EVIDENCE` (cliente); aceptar autorrelaciones (servidor); no forzar `creates_evidence: false` al guardar (servidor); destino que no es resultado o calidad (cliente); relaciones inciertas en cadenas (cliente); permitir duplicar una pregunta el mismo día (cliente); signo no textual que rompe el guardado (servidor); perfil tomado del cliente (servidor).
 - Sin verificar: modelo real (Gemini) y generación con respuestas reales; el diagrama de nodos y flechas en pantallas anchas (fuera de esta versión); el flujo completo en navegador.
+
+## Cobertura LaTeX v2 (`latex_coverage_v2`)
+
+`node tests/latex_coverage.test.js` (sin navegador) pasa una batería de 102 expresiones comunes (límites, acentos, `\sqrt[n]`, `\binom`, `\left…\right` con cualquier delimitador, matrices, `cases`, `aligned`, `array`, fuentes, símbolos nuevos, `\%`, espacios y estilos) en tres formas: con `$`, con `$$` y dentro de una oración sin `$`. Ninguna salida puede contener «\» ni «$». Comprueba además que `\lim` en display usa `munder` y en línea `msub`, que los acentos anidados producen `mover`, que `\binom` lleva `mfrac` con `linethickness=0`, que `\mathbb{R}` usa ℝ, que una matriz de 2×2 tiene dos filas y una de 3×3 nueve celdas, que una matriz de 11 filas o un entorno desconocido siguen rechazándose, que `\foo{x}` se dibuja como «foo» sin barra y que un tramo con llaves desbalanceadas se degrada sin `$` ni barra.
+
+`python tests/latex_coverage_backend.test.py` comprueba que cada comando nuevo cuya inicial JSON convierte en control (`t`, `n`, `r`) se repara tras `json.loads`. `tests/latex_escapes.test.py` exige que `LATEX_COMMAND_NAMES` en `learnscience/core.py` coincida exactamente con los comandos que `app.js` acepta (ahora incluye las tablas `TEX_OPLIM`, `TEX_ACCENTS`, `TEX_FONTS`, `TEX_IGNORED`, `TEX_ENV_CMDS`, `TEX_DELIM_CMDS` y `TEX_OPNAME`).
+
+Límites: fórmula ≤ 240 caracteres, ≤ 400 tokens, ≤ 600 nodos, profundidad 8, matrices y entornos ≤ 10×10. Un comando desconocido ya no rechaza la fórmula: se dibuja como texto recto (`mtext`) sin barra. Un tramo que no convierte se muestra sin `$` ni barra de comando, nunca crudo.
+
+Superíndices sin base (`30^\circ C`, `25 ^\circ C`) se pintan como `30°C` sin «^» suelto (la base vacía se acepta solo como `^`/`_` tras un espacio o al inicio del tramo). `repair_latex_escapes` repara una racha de UNA letra (`\n`+`e`, `\n`+`u`, `\t`+`o`) solo si el valor es matemática (contiene `$` o un comando de 2+ letras): en prosa, un salto real seguido de «e», «u» u «o» NO se convierte en `\ne`, `\nu`, `\to`. Limitación conocida: un `\nu` suelto en prosa sin `$` tampoco se repara.
+
+Mutaciones comprobadas: volver a rechazar la fórmula entera ante un comando desconocido (`\foo{x} produce MathML` falla) y quitar `\lim` de la detección sin `$` (falla la batería). Lo que no se valida: Gemini real, Safari y iPhone, y el resultado visual de cada símbolo en Chromium más allá de `browser_smoke`.
+
+## language_practice_v1 (idiomas)
+
+- `node tests/language_practice.test.js` y `python tests/language_practice_backend.test.py` (CI: «Run language practice tests»).
+- Cubre: calificación determinista y «casi» por acento, alternativas, Leitner, dominio (2 días, ≥7 días), límite de 3000 palabras,
+  dictado palabra por palabra, actividad oculta sin voz, paso 1 de retroalimentación sin forma correcta, paso 2 solo para lo no
+  resuelto, validadores de lote y de errores (fragmento no literal descartado), perfil ajeno rechazado antes del modelo, y que
+  ningún evento LANG_* cambie cobertura ni evidencia.
+- Mutaciones (cada una debe hacer fallar una prueba): aceptar «casi» como acierto; revelar la forma correcta en el paso 1; aceptar
+  un fragmento que no es literal.
+- Revisión: borrador restaurado tras render, paso 1 con subrayado sin forma correcta y paso 2 solo para lo no resuelto (DOM simulado), voces tardías, atributos de campo, dictado por alineación.
+
+## motor_practice_v1 (práctica de habilidades manuales, D5)
+
+Contrato: `docs/motor_practice_v1.md`. Base: informe por dominio, habilidades motoras.
+
+- `node tests/motor_practice.test.js` (cliente, sin red): validador de ejercicios (métrica, meta, lista de 3 a 6 puntos sin repetidos, señales de error y nota de seguridad obligatoria en temas de riesgo); dirección de la métrica; la autoevaluación es obligatoria antes de guardar una sesión y el resumen solo aparece cada 3 sesiones, después de guardarla; progresión sin modelo (bloque a variable, subir meta, volver a bloque); prueba en frío solo tras dos días naturales y «retenido (autodeclarado)» según la última prueba; recordatorio a 30 días, como máximo uno por día local; la foto deja solo la huella sha256; el registro se recorta a 1000; ninguna operación cambia cobertura, lecciones, sesión ni revisiones, ni crea `EVIDENCE`.
+- `python tests/motor_practice_backend.test.py` (Gemini simulado, SQLite temporal, sin red): validador del plan (métrica, meta positiva o «si» en sí o no, de 1 a 4 ejercicios, lista de 3 a 6, señales de error acotadas, nota de seguridad obligatoria en riesgo); progresión fija en el servidor; el tema va entre `<<<` y `>>>` y una instrucción inyectada no salta el validador; respuesta inválida se rechaza sin guardar; perfil o meta ajenos y nodo inexistente se rechazan antes de llamar al modelo; la foto exige al menos una imagen válida, devuelve solo la huella y la foto no queda en el almacén; `validate_store` descarta planes y entradas malformados, recorta el registro a 1000 y fuerza `creates_evidence: false` en los eventos `MOTOR_*`.
+- `tests/judge_model.test.py` registra `make_motor_plan` y `make_motor_photo_comment` como sitios de generación.
+- Mutaciones verificadas (cada una hace fallar su prueba): prueba en frío el mismo día (cliente); sesión sin autoevaluación (cliente); sesión que crea `EVIDENCE` (cliente); resumen cada 2 sesiones (cliente); foto con bytes en el evento (cliente); recordatorio sin límite diario (cliente); lista de 2 puntos admitida (servidor); riesgo sin nota obligatoria (servidor); evento `MOTOR_*` sin forzar `creates_evidence` (servidor).
+- Revisión del supervisor (cambios aplicados): el recordatorio es de solo lectura al pintar (dos pintados seguidos no cambian el estado ni registran evento; la acción lo registra una vez); la prueba en frío usa días naturales locales (23:00 día 1 → 08:00 día 3 permite; 00:30 y 23:30 del mismo día niegan; 48 h exactas con dos días locales permite), y la mutación a milisegundos falla; el ejercicio de riesgo no muestra ninguna acción sin reconocer la nota; la gráfica se escala y lleva ejes; el panel separa práctica registrada, retención autodeclarada y dominio verificado; una edición conserva el riesgo; el servidor descarta un riesgo sin nota.
+- Mutaciones de la revisión (cada una hace fallar su prueba): pintar registra el recordatorio; prueba en frío en milisegundos; acciones visibles sin reconocer la nota; gráfica sin escalado; edición que quita el riesgo; servidor que admite riesgo sin nota.
+- Paridad: la lista de palabras de riesgo de `learnscience/motor.py` y de `web/97-motor.js` da el mismo resultado sobre una muestra de textos.
+- Sin verificar: modelo real (Gemini) para planes y comentarios de foto; flujo completo en navegador de la pantalla de práctica (solo la prueba de humo existente, que comprueba que el botón de entrada es secundario); audio (fuera de v1).
+
+## audit_fixes_v1 (correcciones de la auditoría final)
+
+Contrato: `docs/rich_content_v1.md` (nota de versión `audit_fixes_v1`) y `docs/motor_practice_v1.md` (lista de riesgo).
+
+- `node tests/latex_coverage.test.js`, sección 7: puerta de `$...$` (símbolos y dinero), `\mathrm` con comandos, `\( \)`, modo sin `$`, espacio tras `$`, comandos nuevos, `\SI`, `\ce`, alttext sin barras.
+- `node tests/rich_content.test.js` y `node tests/bare_latex_render.test.js`: contratos que cambian a propósito. El alttext pasa a `frac a b` (antes `\frac{a}{b}`). Una letra suelta seguida de palabra es texto (`2\cdot x es` → `x es` como texto).
+- `python tests/audit_fixes_v1.test.py` (sin red): pista con `richInto` y `RICH_NOTE`, campos del modelo por `X()`, borradores (idiomas, bitácora, motor), etiquetas en español de las relaciones entre metas, tablero (motor condicional, «Más herramientas»), paridad Python/JS de la lista de riesgo de motor y «pintura en polvo» exige nota, README con PowerShell, JSON no válido en español, `start_known` como dato.
+- Mutaciones comprobadas (cada una hace fallar su prueba): volver a `E()` la pista (`audit_fixes_v1`); quitar la normalización de `\( \)` (`latex_coverage`); rechazar `\mathrm` con comandos dentro (`latex_coverage`).
+- No cubierto: `RESTORABLE_PAGES` no se amplió (bitácora, modelo, idiomas y motor exponen datos personales al recargar; solo se añadieron borradores).
+
+Pruebas antiguas que no estaban listadas en este documento (sí están en `ci.yml`):
+
+- `tests/adaptive_cycle.test.py`, `tests/accept_joint_candidate.test.py`, `tests/controlled_demo.test.py`, `tests/criterion_contract_immutability.test.py`, `tests/tutor_integrity.test.py`, `tests/repair_visual_demo.test.py`, `tests/visual_demo_seed.test.py`.
+- `tests/criterion_checkpoint.test.js`, `tests/evidence_map.test.js`, `tests/goal_relations.test.js`, `tests/goal_relations_persistence.test.py`.
+
+## code_practice_v1 (práctica de programación verificada, D3)
+
+Contrato: `docs/code_practice_v1.md`. Base: informe por dominio, programación.
+
+- `node tests/code_delayed.test.js` (cliente, zona horaria fija): la evidencia de código confirma lo diferido solo con code-tests-v1, ≥4 casos, otro día con 8 h y sin ayuda; dos ítems distintos cuentan como dos éxitos.
+- `node tests/code_practice.test.js` (cliente, sin red ni navegador): comparación de salida; orden de Parsons con sangría válida; sangría del editor; evidencia solo para escritura elegible (`code-tests-v1`, `production_kind` `code_tests`); sin `innerHTML`; aviso de activación.
+- `python tests/code_practice_sandbox.test.py` (sin red): ejecución apagada por defecto; cada construcción prohibida se rechaza con mensaje; tiempo límite real; salida recortada; entorno del hijo vacío.
+- `python tests/code_practice_backend.test.py` (Gemini simulado, SQLite temporal, sin red): la clave de predecir es la salida real; código inválido no se guarda; Parsons descarta casos que no coinciden; cualquier orden que pase cuenta; casos ocultos no salen; evidencia solo en la primera respuesta, sin ayuda y con todos los casos; idempotencia; aislamiento por perfil.
+- `python tests/code_practice_mutations.test.py` (copia del repo, sin red): aplica trece defectos (permitir import, quitar el tiempo límite, usar la salida del modelo como clave, contar ayuda, revelar ocultos, contar reintentos, ignorar el apagado, quitar el límite de memoria, pasar el entorno del padre, quitar la prueba de determinismo, igualdad sin tipo, confirmar con otro evaluador, …) y exige que la suite falle en cada uno. Tarda unos 2 min.
+- Sin verificar: Gemini real; pantalla en navegador; Windows real (el Job Object se prueba con la API simulada, sin ejecutar en Windows); pistas (no existen en v1).

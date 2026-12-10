@@ -170,12 +170,12 @@ function renderWorkedNumeric(b,goal,item,apply){
  value.inputMode='decimal';value.placeholder='Valor';value.setAttribute?.('aria-label','Valor del resultado');unit.placeholder='Unidad';unit.setAttribute?.('aria-label','Unidad');feedback.setAttribute?.('aria-live','polite');
  const send=answered=>task('Corrigiendo…',async()=>{let result;try{result=await workedSend(goal,item,{attempt_id:attemptId,value:answered?value.value:'',unit:answered?unit.value:''})}catch(e){throw e}
   for(const x of [submit,unknown,value,unit])x.disabled=true;apply(goal,item,result,attemptId,answered&&value.value!==''?value.value:null,null);
-  feedback.replaceChildren(E('p',({CORRECT:'Correcto.',MISCONCEPTION:'No coincidió.',UNKNOWN:'Sin respuesta.'})[result.status]||''),E('p','Resultado: '+result.correct_value+' '+result.correct_unit),X('p',String(result.step_text||'')),B('Siguiente',()=>render()))});
+  feedback.replaceChildren(E('p',({CORRECT:'Correcto.',MISCONCEPTION:'No coincidió.',UNKNOWN:'Sin respuesta.'})[result.status]||''),X('p','Resultado: '+result.correct_value+' '+result.correct_unit),X('p',String(result.step_text||'')),B('Siguiente',()=>render()))});
  const submit=B('Responder',()=>send(true)),unknown=B('No sé',()=>send(false),true);
  slot.append(X('p',item.prompt),value,unit,submit,unknown);b.append(slot,feedback);
 }
 function renderWorkedOrdering(b,goal,item,apply){
- const attemptId=newId('attempt'),picked=[],feedback=E('div'),slot=E('div'),shown=E('p','Orden: 0 de '+item.steps.length);slot.className='wex-slot';feedback.setAttribute?.('aria-live','polite');
+ const attemptId=newId('attempt'),picked=[],feedback=E('div'),slot=E('div'),shown=X('p','Orden: 0 de '+item.steps.length);slot.className='wex-slot';feedback.setAttribute?.('aria-live','polite');
  const cards=item.steps.map(st=>{const x=B(st.text,()=>{if(picked.includes(st.id))return;picked.push(st.id);x.disabled=true;shown.textContent='Orden: '+picked.length+' de '+item.steps.length});x.className='option-card';return x});
  const send=order=>task('Corrigiendo…',async()=>{let result;try{result=await workedSend(goal,item,{attempt_id:attemptId,order})}catch(e){throw e}
   for(const x of [...cards,submit,unknown])x.disabled=true;apply(goal,item,result,attemptId,order,null);
@@ -206,7 +206,7 @@ function workedOpeningBlanks(b,goal,sw){
 }
 function workedSolutions(b,sw){
  b.append(E('h3','Así se resuelve el gemelo'));
- sw.view.blanks.forEach(bl=>{const r=(sw.results||{})[bl.item_id];if(!r)return;if(bl.blank_kind==='numeric')b.append(E('p','Resultado: '+r.correct_value+' '+r.correct_unit));if(r.step_text)b.append(X('p',String(r.step_text)));if(r.explanation)b.append(X('p',String(r.explanation)));if(Array.isArray(r.correct_order))b.append(X('p',r.correct_order.map(x=>x.text).join(' → ')))});
+ sw.view.blanks.forEach(bl=>{const r=(sw.results||{})[bl.item_id];if(!r)return;if(bl.blank_kind==='numeric')b.append(X('p','Resultado: '+r.correct_value+' '+r.correct_unit));if(r.step_text)b.append(X('p',String(r.step_text)));if(r.explanation)b.append(X('p',String(r.explanation)));if(Array.isArray(r.correct_order))b.append(X('p',r.correct_order.map(x=>x.text).join(' → ')))});
 }
 async function workedStage(b,goal,n,l,force=false){
  if(l.worked===undefined&&l.faded===undefined){b.append(E('p','Preparando un ejemplo resuelto…'));await task('Preparando un ejemplo resuelto…',async()=>{await fetchWorked(goal,n,l)});if(l.worked===undefined&&goal===g()){l.worked=null;save()}render();return true}

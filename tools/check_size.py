@@ -35,7 +35,8 @@ LIMITS = {
     "learnscience/dominios.py": 40960,
     # case_log_v1: bitácora de casos y debrief (módulo nuevo, mínimo 40 KB).
     "learnscience/bitacora.py": 40960,
-    "app.js": 660510,
+    # app.js es el resultado de concatenar web/; el control real es por parte. Límite holgado solo como alarma de crecimiento total.
+    "app.js": 900000,
     "memory_store.py": 122763,
     # refactor_r3: cada parte de web/ (app.js es su concatenación). Tamaño de la parte al dividir + 15 %, mínimo 40 KB.
     "web/00-base.js": 40960,
@@ -63,6 +64,16 @@ LIMITS = {
     # system_model_v1: módulo nuevo del modelo causal (mínimo 40 KB) y su parte de web/ (mínimo 40 KB).
     "learnscience/modelo_sistema.py": 40960,
     "web/96-modelo-sistema.js": 40960,
+    # language_practice_v1: módulo nuevo de vocabulario, escritura y saneado (mínimo 40 KB) y su parte de web/ (mínimo 40 KB).
+    "learnscience/idiomas.py": 40960,
+    "web/97-idiomas.js": 40960,
+    # motor_practice_v1: módulo nuevo del plan y registro de práctica manual, y su parte de web/ (mínimo 40 KB cada una).
+    "learnscience/motor.py": 40960,
+    "web/97-motor.js": 40960,
+    # code_practice_v1: módulos nuevos (mínimo 40 KB cada uno) y su parte de web/.
+    "learnscience/sandbox.py": 40960,
+    "learnscience/codigo.py": 40960,
+    "web/97-codigo.js": 40960,
 }
 
 
