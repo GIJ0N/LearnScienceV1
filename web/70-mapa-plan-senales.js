@@ -62,6 +62,7 @@ function pathNode(goal,t,isNext,canStart,reason,primary=true){
  const li=E('li'),dot=E('span'),label=planTopicLabel(t);li.className='path-node is-'+t.state+(isNext?' is-next':'');dot.className='path-dot';dot.setAttribute?.('aria-hidden','true');
  if(isNext){const name=E('p',t.name);name.className='path-name';li.append(dot,name,E('small',label+' · es el siguiente paso'));if(t.review_reason&&!reason)li.append(E('p',t.review_reason));if(reason)li.append(E('p','Por qué: '+humanReason(reason)));planTopicBody(li,goal,t,canStart,false);if(canStart)li.append(B('Seguir: '+t.name,()=>chooseNext(goal,{reselect:true,newVisit:true}),!primary))}
  else{const det=E('details');det.className='path-more';det.append(E('summary',t.name+' · '+label));if(t.review_reason)det.append(E('small',t.review_reason));planTopicBody(det,goal,t,canStart);li.append(dot,det)}
+ const related=caseRelatedLine(goal,t.id);if(related)li.append(related);// case_log_v1: enlace a los casos del tema (sin efecto en progreso)
  return li;
 }
 function pathView(box,plan,goal,canStart=true,primary=true){

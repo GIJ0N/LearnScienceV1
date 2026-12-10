@@ -1532,6 +1532,7 @@ function pathNode(goal,t,isNext,canStart,reason,primary=true){
  const li=E('li'),dot=E('span'),label=planTopicLabel(t);li.className='path-node is-'+t.state+(isNext?' is-next':'');dot.className='path-dot';dot.setAttribute?.('aria-hidden','true');
  if(isNext){const name=E('p',t.name);name.className='path-name';li.append(dot,name,E('small',label+' · es el siguiente paso'));if(t.review_reason&&!reason)li.append(E('p',t.review_reason));if(reason)li.append(E('p','Por qué: '+humanReason(reason)));planTopicBody(li,goal,t,canStart,false);if(canStart)li.append(B('Seguir: '+t.name,()=>chooseNext(goal,{reselect:true,newVisit:true}),!primary))}
  else{const det=E('details');det.className='path-more';det.append(E('summary',t.name+' · '+label));if(t.review_reason)det.append(E('small',t.review_reason));planTopicBody(det,goal,t,canStart);li.append(dot,det)}
+ const related=caseRelatedLine(goal,t.id);if(related)li.append(related);// case_log_v1: enlace a los casos del tema (sin efecto en progreso)
  return li;
 }
 function pathView(box,plan,goal,canStart=true,primary=true){
@@ -2191,7 +2192,7 @@ function renderEvidenceMap(box,goal){
  search.oninput=()=>{let term=search.value.trim().toLocaleLowerCase(),matches=snapshot.nodes.filter(node=>node.name.toLocaleLowerCase().includes(term));searchState.textContent=term?`${matches.length} coincidencia${matches.length===1?'':'s'}`:'';for(const [id,view] of nodeViews){let match=!term||matches.some(node=>node.id===id),selected=view.getAttribute?.('class')?.includes('is-selected');view.setAttribute?.('class','network-node'+(match?'':' is-muted')+(selected?' is-selected':''))}if(matches.length===1)select(matches[0])};search.onkeydown=event=>{if(event.key==='Enter'){let match=snapshot.nodes.find(node=>node.name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()));if(match)select(match)}};
  for(const [label,color] of [['Evidencia suficiente',colors.MASTERED],['Evidencia parcial',colors.PARTIALLY_UNDERSTOOD],['Dificultad',colors.LEARNING],['Pendiente',colors.UNKNOWN]]){let item=E('span'),dot=E('span');item.className='legend-item';dot.className='legend-dot';dot.style=dot.style||{};dot.style.background=color;item.append(dot,E('span',label));legend.append(item)}legend.className='network-legend';workspace.append(main,detail);box.append(workspace,legend,list);select(snapshot.nodes.find(node=>node.current)||snapshot.nodes[0]);return snapshot
 }
-const DAILY_VERSION='daily_session_v1',DAILY_MAX_REVIEWS=3,DAILY_QUOTA_MARGIN=4,DAILY_LABELS={resume_repair:'Continuar la reparación abierta',review:'Repaso guardado',mixed:'Práctica mixta',produce:'Práctica de cálculo',learn:'Siguiente paso de la ruta'};
+const DAILY_VERSION='daily_session_v1',DAILY_MAX_REVIEWS=3,DAILY_QUOTA_MARGIN=4,DAILY_LABELS={resume_repair:'Continuar la reparación abierta',review:'Repaso guardado',mixed:'Práctica mixta',produce:'Práctica de cálculo',learn:'Siguiente paso de la ruta',case_review:'Repasa tu caso'};
 function dailyDate(at=now()){let d=new Date(at),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 function dailyDayNumber(at){let d=new Date(at);return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)}
 function dailyLowQuota(health){return Boolean(health)&&Number.isFinite(Number(health.daily_limit))&&Number.isFinite(Number(health.calls_today))&&Number(health.calls_today)>=Number(health.daily_limit)-DAILY_QUOTA_MARGIN}
@@ -2208,6 +2209,8 @@ function buildDailyPlan(goal,at=now(),opts={}){
   if(variant)plan.push({kind:'mixed',variant,status:'pending'});
   if(productionAvailable(goal))plan.push({kind:'produce',node_id:mixedCandidates(goal,at)[0],status:'pending'});
  }
+ const caseDue=caseReviewDue(goal,at)[0];// case_log_v1: como máximo un repaso de caso por día; no llama al modelo, así que cabe con cuota baja
+ if(caseDue)plan.push({kind:'case_review',case_id:caseDue.id,status:'pending'});
  plan.push({kind:'learn',status:'pending'});
  return plan
 }
@@ -2226,6 +2229,7 @@ function dailySync(goal,at=now()){
  const d=dailyToday(goal,at);if(!d)return false;let changed=false;
  for(let guard=0;guard<d.plan.length;guard++){const b=dailyCurrent(goal);if(!b||b.status!=='pending')break;let done=false;
   if(b.kind==='review'){const r=(goal.reviews||[]).find(x=>x&&x.id===b.node_id);done=!r||r.due>at;if(r&&done&&(r.deferrals||[]).length&&(r.deferrals||[]).at(-1).to_due===r.due&&(r.deferrals||[]).some(x=>x&&x.at>=(d.started_at||0))&&!(r.answered_at>=(d.started_at||0))){b.status='skipped';b.note='deferred';dailyAdvance(d);changed=true;continue}}
+  else if(b.kind==='case_review')done=caseReviewAnsweredToday(goal,b.case_id,at)||!caseReviewPending(goal,b.case_id,at)||caseReviewedToday(goal,at);
   else if(b.kind==='learn'&&b.started_at)done=(goal.events||[]).some(e=>e&&e.type==='EVIDENCE'&&e.evidence_role==='learning'&&Number(e.timestamp)>=b.started_at);
   if(!done)break;b.status='done';dailyAdvance(d);changed=true}
  return changed
@@ -2241,6 +2245,7 @@ function dailyRun(goal){
  const go=()=>{page='session';render();return true};
  if(b.kind==='resume_repair')return go();
  if(topContext(goal)){note('Primero termina o abandona la reparación activa.',true);return false}
+ if(b.kind==='case_review'){if(!caseReviewPending(goal,b.case_id,now())){dailySync(goal);save();render();return false}bitacoraUI={goalId:goal.id,caseId:b.case_id,phase:'ask',answer:''};page='bitacora_review';render();return true}
  if(b.kind==='review'){if(!(goal.reviews||[]).some(r=>r&&r.id===b.node_id)){dailySync(goal);save();render();return false}goal.session.mode='REVIEW';goal.session.node=b.node_id;b.started_at=now();save();return go()}
  if(b.kind==='mixed'){const ok=b.variant==='error_hunt'?errorHuntAvailable(goal):b.variant==='composition'?compositionAvailable(goal):mixedAvailable(goal);if(!ok){note('Esta práctica ya no está disponible; puedes saltarla.',true);return false}startMixed(goal,b.variant==='discrimination'?'discrimination':b.variant);return go()}
  if(b.kind==='produce'){if(!productionAvailable(goal)){note('Esta práctica ya no está disponible; puedes saltarla.',true);return false}startProduction(goal);return go()}
@@ -2263,7 +2268,7 @@ function dailyHero(actions,goal,activeRepair,blocked,primary=true){
  const head=rest.slice(0,1),tail=rest.slice(1),more=E('details');if(!primary)for(const x of tail)if(x.type==='button'&&!x.className)x.className='quiet';more.className='more-practice';if(tail.length)more.append(E('summary','Más práctica'),...tail);
  actions.replaceChildren(btn,...head);return tail.length?more:null
 }
-function dashboard(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];app.replaceChildren();nav();entryCards(goal);app.append(domainCard(goal,{changed:()=>{save();render()}}));let b=block(goal.goal,'goal-hero'),rq=reviewQueue(goal,Date.now()),due=rq.ordered.map(id=>goal.reviews.find(r=>r.id===id)),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),copy=E('div'),stats=E('div'),actions=E('div');copy.className='hero-copy';stats.className='goal-stats';actions.className='action-row';copy.append(E('p',blockedByOther?`La reparación pendiente de «${blocker.goal}» se conserva. Puedes explorar este mapa, pero debes volver a ella antes de iniciar otra práctica.`:activeRepair?'Hay una reparación activa. La siguiente acción continúa ese contexto antes de abrir otra práctica.':'Tu mapa combina estructura del objetivo y evidencia individual sin inferir dominio por cercanía.'));{let notice=policyNoticeView(goal);if(notice)copy.append(notice)}for(let [value,label] of [[due.length,'repasos pendientes'],[masteredCount(goal),'habilidades con evidencia inicial suficiente'],[goal.nodes.length,'habilidades en el mapa']]){let stat=E('div');stat.className='stat';stat.append(E('strong',String(value)),E('span',label));stats.append(stat)}let continueButton=blockedByOther?B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id)):B(activeRepair?'Continuar reparación':'Seguir aprendiendo',()=>{page='session';activeRepair?render():chooseNext(goal)});actions.append(continueButton);{let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(activeRepair&&!blockedByOther&&ep&&!ep.closed_at)actions.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}if(!activeRepair&&!blockedByOther){actions.append(B('Tengo siete minutos',()=>startBrief(goal)));if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)actions.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));if(goal.criterion_draft?.activity)actions.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')){actions.append(B('Continuar la práctica en curso',()=>{page='session';render()}));let wait=E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).');actions.append(wait)}if(compositionAvailable(goal))actions.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));if(mixedAvailable(goal))actions.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));if(errorHuntAvailable(goal))actions.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));if(betoAvailable(goal))actions.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));if(challengeAvailable(goal))actions.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));if(caseAvailable(goal))actions.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));if(productionAvailable(goal))actions.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));if(goal.challenge&&goal.challenge.status==='active')actions.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));actions.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()}))}else{let message=E('p',blockedByOther?'La exploración no cambió la reparación pendiente ni el borrador de esta meta.':'Para proteger el contexto activo, las nuevas prácticas y repasos están disponibles después de pausar o cerrar la reparación.');message.className='feedback-note';copy.append(message)}const plan=studyPlan(goal,now()),pathPrimary=Boolean(!blockedByOther&&!activeRepair&&plan.next&&plan.groups.some(x=>x.topics.some(t=>t.node_id===plan.next.node_id)));if(pathPrimary&&continueButton.className!=='quiet')continueButton.className='quiet';const more=dailyHero(actions,goal,activeRepair,blockedByOther,!pathPrimary);copy.append(actions);b.append(copy);if(dailySync(goal))save();if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);dailyGoalPanel(block('Tu constancia'));if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);{const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,!pathPrimary);pathView(box,plan,goal,!blockedByOther,pathPrimary);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}if(more){const holder=E('section');holder.className='box';holder.append(more);app.append(holder)}{const holder=E('section');holder.className='box';holder.append(stats);app.append(holder)}if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);let list=block('Cobertura del objetivo');for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}app.append(B('Guardar respaldo',()=>task('Preparando respaldo…',backup),true))}
+function dashboard(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];app.replaceChildren();nav();entryCards(goal);app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(caseLogCard(goal));let b=block(goal.goal,'goal-hero'),rq=reviewQueue(goal,Date.now()),due=rq.ordered.map(id=>goal.reviews.find(r=>r.id===id)),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),copy=E('div'),stats=E('div'),actions=E('div');copy.className='hero-copy';stats.className='goal-stats';actions.className='action-row';copy.append(E('p',blockedByOther?`La reparación pendiente de «${blocker.goal}» se conserva. Puedes explorar este mapa, pero debes volver a ella antes de iniciar otra práctica.`:activeRepair?'Hay una reparación activa. La siguiente acción continúa ese contexto antes de abrir otra práctica.':'Tu mapa combina estructura del objetivo y evidencia individual sin inferir dominio por cercanía.'));{let notice=policyNoticeView(goal);if(notice)copy.append(notice)}for(let [value,label] of [[due.length,'repasos pendientes'],[masteredCount(goal),'habilidades con evidencia inicial suficiente'],[goal.nodes.length,'habilidades en el mapa']]){let stat=E('div');stat.className='stat';stat.append(E('strong',String(value)),E('span',label));stats.append(stat)}let continueButton=blockedByOther?B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id)):B(activeRepair?'Continuar reparación':'Seguir aprendiendo',()=>{page='session';activeRepair?render():chooseNext(goal)});actions.append(continueButton);{let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(activeRepair&&!blockedByOther&&ep&&!ep.closed_at)actions.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}if(!activeRepair&&!blockedByOther){actions.append(B('Tengo siete minutos',()=>startBrief(goal)));if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)actions.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));if(goal.criterion_draft?.activity)actions.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')){actions.append(B('Continuar la práctica en curso',()=>{page='session';render()}));let wait=E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).');actions.append(wait)}if(compositionAvailable(goal))actions.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));if(mixedAvailable(goal))actions.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));if(errorHuntAvailable(goal))actions.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));if(betoAvailable(goal))actions.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));if(challengeAvailable(goal))actions.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));if(caseAvailable(goal))actions.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));if(productionAvailable(goal))actions.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));if(goal.challenge&&goal.challenge.status==='active')actions.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));actions.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()}))}else{let message=E('p',blockedByOther?'La exploración no cambió la reparación pendiente ni el borrador de esta meta.':'Para proteger el contexto activo, las nuevas prácticas y repasos están disponibles después de pausar o cerrar la reparación.');message.className='feedback-note';copy.append(message)}const plan=studyPlan(goal,now()),pathPrimary=Boolean(!blockedByOther&&!activeRepair&&plan.next&&plan.groups.some(x=>x.topics.some(t=>t.node_id===plan.next.node_id)));if(pathPrimary&&continueButton.className!=='quiet')continueButton.className='quiet';const more=dailyHero(actions,goal,activeRepair,blockedByOther,!pathPrimary);copy.append(actions);b.append(copy);if(dailySync(goal))save();if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);dailyGoalPanel(block('Tu constancia'));if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);{const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,!pathPrimary);pathView(box,plan,goal,!blockedByOther,pathPrimary);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}if(more){const holder=E('section');holder.className='box';holder.append(more);app.append(holder)}{const holder=E('section');holder.className='box';holder.append(stats);app.append(holder)}if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);let list=block('Cobertura del objetivo');for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}app.append(B('Guardar respaldo',()=>task('Preparando respaldo…',backup),true))}
 async function session(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);let s=goal.session;if(goal.placement?.summary_pending&&!topContext(goal)){placementSummaryView(goal);return}if(goal.placement&&PLACEMENT_ACTIVE_STATES.has(goal.placement.status)&&!topContext(goal)){await placementSession(goal);return}if(goal.challenge&&goal.challenge.status&&!topContext(goal)){await challengeSession(goal);return}if(goal.beto&&goal.beto.status&&!topContext(goal)){await betoSession(goal);return}if(goal.production&&goal.production.status&&!topContext(goal)){await productionSession(goal);return}if(goal.mixed&&goal.mixed.status&&!topContext(goal)){await mixedSession(goal);return}if(s.mode==='DIAGNOSTIC'&&(!s.tutor_decision||s.tutor_decision.node_id!==s.node)){chooseNext(goal,{reselect:true});return}app.replaceChildren();nav();topicHintCard(goal);let b=block(goal.goal,'activity-panel'),action=nextLearningAction(goal),kicker=E('p',topContext(goal)?'Reparación activa':'Actividad principal');kicker.className='activity-kicker';b.prepend?.(kicker);if((milestoneActive(goal)||closureActive(goal))&&!topContext(goal)){topicClosureScreen(b,goal);return}let why=E('details'),attachWhy=()=>{if(why.children.length>1&&!why.attached){why.attached=true;b.append(why)}};why.className='why';why.append(E('summary','Por qué esta actividad'));if(s.brief_mode)b.append(E('p','Sesión breve: '+(s.brief_reason||'continuar el punto pendiente de mayor prioridad.')),B('Pausar y volver a la ruta',()=>pauseBrief(goal),true));
 if(pendingRepairDiagnosisPanel(b,goal))return;
 tutorExplanation(why,goal);if(s.node&&!topContext(goal)&&s.mode!=='CONFIRMATION')b.append(B('Continuar con pendientes',()=>continuePending(goal),true));
@@ -2575,7 +2580,7 @@ function topicClosurePage(){
 }
 // topic_closure_v1 END
 const RESTORABLE_PAGES=new Set(['session','dashboard','plan','expert','learning','criteria','report','sources','case','mentor']);
-function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
+function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
 function setClockForTests(fn){clock=typeof fn==='function'?fn:()=>Date.now();return clock}
 function setStoreForTests(value){store=value;page='session';return store}
 function setProfileForTests(value,currentRevision=1){activeProfile=value;revision=currentRevision;return activeProfile}
@@ -2630,3 +2635,284 @@ async function bootstrap(){await loadAuthInfo();let selected=null;try{selected=l
 installVisualTheme();
 if(typeof module!=='undefined'&&module.exports){module.exports={contrastNodeIds,contrastEvents,orderDiscriminationItems,CONTRAST_VERSION,TEACHING_REF_TYPES,workedAllowed,workedLadder,whyMode,applyWorkedBlank,applyWorkedWhy,workedNeedsTeaching,workedSelfSkip,workedStage,isStudyAnswer,teachingSupport,freezeTeachingSupport,returnToFullSupport,supportVetoes,TOPIC_CLOSURE_VERSION,lastExposure,closureBody,setClosureForTests,closureFromPractice,closureActive,closureAvailable,topicClosureBlock,closureIdeas,fetchClosureGraph,saveTopicExplanation,openTopicClosure,topicClosureScreen,topicClosurePage,TRANSFER_VERSION,transferBlock,startTransferProbe,fetchTransferProbe,transferImpact,transferProbeEvent,transferOffer,prqCandidates,renderAreas,eventTime,noteTeachingExposure,canOfferEvidenceCheck,DELAYED_VERSION,DELAYED_MIN_GAP_MS,ANCHOR_UNAVAILABLE_NOTE,delayedConfirmed,delayedImpact,awaitingDelayed,settled,delayedReady,policyNoticeView,anchorOffer,finishAwaitingDelayed,HARDENING_VERSION,EXPOSURE_TYPES,isHardAnchor,hardeningImpact,acknowledgePolicyNotice,recordFormativeExposure,recordAnchorUnavailable,anchorCooling,milestoneUnaidedText,DRAFT_PREFIX,persistenceControl,reloadFromDisk,downloadUnsavedSnapshot,markDraftForAttempt,unsavedAttemptCount,syncUnloadGuard,draftActivityId,draftKey,draftLoad,draftSave,draftClear,bindDraft,VISUAL_CSS,PREREQ_REVIEW_VERSION,PREREQ_REVIEW_MIN_FAILURES,prqFailures,prerequisiteReviews,prerequisiteReviewPending,prerequisiteReviewReason,prerequisiteReviewSync,prqShadow,PRACTICE_DIFFICULTY_VERSION,PRACTICE_BANDS,DIFFICULTY_WINDOW,DIFFICULTY_MIN_SAMPLE,DIFFICULTY_UP_RATE,DIFFICULTY_BASE_EXIT_RATE,DIFFICULTY_DOWN_RATE,DIFFICULTY_HYSTERESIS,eventBand,difficultySample,practiceBandState,practiceBand,lessonDifficultyReason,lessonBandStale,bandedQuestion,difficultyLine,confirmationPayload,nodeSufficientForBand,backupStatusText,caseShowModel,CASE_VERSION,CASE_KIND_DIMENSION,CASE_KIND_LABEL,caseEvidencedNodes,casePick,caseAvailable,caseClean,caseSyncIndex,caseStageEvidence,caseReconcile,caseSubmitStage,caseStart,caseRefresh,get caseUI(){return caseUI},caseReset,caseSummaryLines,caseViewPage,mentorAdd,mentorRevise,mentorAttestations,mentorNodeState,mentorStateOf,mentorEffectiveAt,mentorLine,mentorRegister,mentorRequestPackage,mentorView,startMentor,get mentorUI(){return mentorUI},rememberChallengeReport,normalizeCaseIndex,normalizeCaseDraft,authenticLine,MENTOR_STATE_TEXT,independentSuccesses,isStudyAnswer,studyAnswers,learningView,RICH_VERSION,exploreFailed,exploreKey,exploreSize,exploreRange,richSignal,texTokens,texToMathML,richParts,richInto,X,richClip,exploreParse,exploreEval,exploreValidate,explorePrediction,exploreCandidate,exploreView,exploreChart,exploreRun,exploreEvent,requestExplore,exploreUi,MOTIVATION_VERSION,MIN_STUDY_ANSWERS,DAILY_TARGETS,studyAnswers,streak,dailyTarget,setDailyTarget,motivationTick,dailyMilestoneActive,getDailyMilestone:()=>dailyMilestone,clearDailyMilestone:()=>{dailyMilestone=null},streakText,pathView,pathNode,planTopicLabel,planTopicBody,lessonProgress,lessonProgressView,verdictInfo,verdictPanel,makeMilestone,milestoneActive,milestoneView,getMilestone:()=>milestone,clearMilestone:()=>{milestone=null},VISUAL_CSS,THEME_KEY,preferredTheme,applyTheme,toggleTheme,installVisualTheme,STUDY_PLAN_VERSION,PLAN_STATE_TEXT,studyPlan,planView,planRow,planSummary,planHeader,planOverride,areaOpenButton,teachToCheck,dashboard,STUCK_VERSION,transitionRepairEpisode,markStuck,stuckClose,stuckRespond,stuckOffer,abandonRepairEpisode,openDirect,LADDER_VERSION,ladderShownLevel,ladderMarkShown,ladderMap,ladderEntry,ladderRung,ladderCapOffer,ladderAdvance,ladderRelearn,stepOtherWay,directFull,directOther,ladderAnswerValid,DIRECT_VERSION,DIRECT_PHASES,directWanted,startDirect,directQuestion,directValid,fetchDirect,applyDirectCheck,directReturn,directTeachingView,anchorSuggest,anchorOffer,stepLessonView,humanLabel,humanReason,uuid,newId,home,SOURCES_VERSION,SOURCES_NOTICE,fetchSources,addSource,removeSource,groundingBadge,sourcesOffer,regenerateWithSources,sourcesView,EXPERT_PROFILE_VERSION,applyExpertProfile,requestExpertProfile,competencyState,addExternalValidation,expertProfileBlock,endProduction,DAILY_VERSION,buildDailyPlan,ensureDaily,dailyToday,dailyCurrent,dailyMark,dailySkip,dailySync,dailySummary,dailyRun,dailyPanel,dailyDate,dailyLowQuota,TRUST_POLICY_VERSION,trustAnchored,createTrustAnchor,anchorNeed,independentSuccesses,sufficient,fadedAllowed,fetchFaded,applyFadedStep,fadedStage,FADE_VERSION,productionAvailable,startProduction,applyProductionResult,fetchProduction,PROD_VERSION,expertMark,expertLayerText,EXPERT_STALE_DAYS,reportButton,ensurePlacementItem,validatePhotoPayload,PHOTO_NOTICE,markPlacementReported,confirmButton,usageReport,humanReason,criterionQuestion,challengeAvailable,startChallenge,applyChallengeCommit,applyChallengeReport,CHALLENGE_STATUS,betoAvailable,startBeto,applyBetoTurn,BETO_MAX_TURNS,applyErrorFix,errorHuntAvailable,ERROR_HUNT_MAX,humanLabel,coverageLabel,gapStatusLabel,DEPTH_OPTIONS,RESTORABLE_PAGES,PLACEMENT_INFERENCE_MIN_CORRECT,placementSummary,continueAfterPlacement,stepsUnavailable,MAP_AREAS_VERSION,goalAreas,pendingAreas,incompleteTopics,shouldAutoExpand,areaEstimate,applyAreaExpansion,expandArea,maybeExpandArea,EXPERT_VERSION,EXPERT_LAYERS,expertOutcome,calibrationSummary,expertLayers,expertPanel,expertView,compositionChains,compositionAvailable,applyGraphExtraction,extractLessonGraph,lessonMaterial,lessonRef,graphState,MIXED_VERSION,nextReviewStep,lapseReview,SCHEDULE_VERSION,scheduleConfig,scheduleEntries,scheduleNodeModel,schedulePersonal,scheduleInterval,scheduleAfterReview,creditPrerequisites,ladderReschedule,creditEligible,revokeDeferrals,reviewCorrectionSync,reviewOriginalDue,studyFocus,sanitizeDeferrals,sanitizeScheduleNote,reviewQueue,queueText,personalText,reviewReasonText,upcomingReviews,scheduleSummary,schedulePanel,mixedCandidates,mixedAvailable,startMixed,applyDiscrimination,endMixed,STEP_VERSION,STEP_MAX_REPAIRS,stepsReady,stepState,currentStep,stepFinished,activeStepCheck,submitStepPrediction,openStepCheck,applyStepCheck,markStepUnresolved,applyStepRepair,finishStepLesson,PLACEMENT_VERSION,placementLimit,placementAncestors,placementDescendants,probedPlacementStatus,placementStatuses,nextPlacementNode,placementSkipped,placementPriorEvidence,startPlacement,declinePlacement,placementContract,applyPlacementAnswer,isLearningFailure,isContradiction,PLACEMENT_PRODUCTION_VERSION,placementProductionPlan,placementProductionState,placementProductionBlocked,placementProductionContract,applyPlacementProduction,applyPlacementProductionUnavailable,placementProductionReason,skipPlacementProductions,fetchPlacementProduction,placementPendingProduction,ensurePlacementProduction,renderPlacementProductionItem,placementStartNode,finishPlacement,placementFeedbackText,renderPlacementItem,curriculumContinued,readyToAdvance,normalizeLearnerConfidence,calibrationSignal,learnerSignals,LEARNER_SIGNAL_VERSION,HINT_LADDER_VERSION,HINT_LEVELS,normalizeHintLevel,maxHintLevel,repairHintLevel,hintBlocksIndependence,normalizeRepairCheckpoint,correctIndependent,normalizeGoalRelation,normalizeGoalRelations,createGoalRelation,setGoalRelationStatus,removeGoalRelationsForGoal,goalRelationsForNode,goalRelationCreatesCycle,relationEndpointAvailable,evidenceMapSnapshot,evidenceNetworkLayout,renderEvidenceMap,normalizeCriterionActivity,recordCriterionAssessment,criterionView,requestCriterionActivity,learningState,selectTutorAction,chooseNext,continuePending,lastExposure,TUTOR_POLICY_VERSION,MAX_NODE_ATTEMPTS,independentSuccesses,pendingEvidenceDimensions,confirmationTarget,confirmationPrompts,startConfirmation,finishPractice,acceptConfirmation,confirmationView,readyToAdvance,MIN_INDEPENDENT_SUCCESSES,MAX_CONFIRMATIONS_PER_VISIT,CONFIRMATION_KINDS,normalizeImportedStore,normalizeGoal,normalizeActivityContract,activityContract,kindDimensions,pendingActivityDimension,pendingReviewDimension,pendingReview,hasPendingReview,lessonRequest,session,evidenceTargets,activityEvidence,sufficient,deriveCoverage,updateCoverage,attemptDisposition,wasAttemptApplied,prepareRecord,record,verified,nextNode,masteredCount,progressDiscrepancy,derivedStartMode,startTeach,renderQuestion,applyResult,applyManualCorrection,normalizeRepairEpisode,normalizePendingRepairDiagnosis,createPendingRepairDiagnosis,retryRepairDiagnosis,postponeRepairDiagnosis,pendingRepairDiagnosisCurrent,prepareRepairPlan,prepareTeachingPackage,attachRepairTeachingPackage,createRepairEpisode,repairEpisode,repairEpisodes,episodeActivity,closeRepairEpisode,repairQuestionFingerprint,repairActivityRelation,equivalentRepairActivity,repairCanRequestHint,registerRepairHint,recordRepairExposure,beginRepairCheck,openRepairTeaching,showRepairExpansion,pauseRepairEpisode,resumeRepairEpisode,beginRepairCheckpoint,storeRepairCheckpointEvaluation,applyRepairCheckpoint,contextStack,canPushContext,pushContext,popContext,contextScreen,setClockForTests,setStoreForTests,setProfileForTests,resolveInitialNavigation,save,flushSave,startBrief,pauseBrief,schedule,EVIDENCE_POLICY_VERSION,REPAIR_POLICY_VERSION,REPAIR_TEACHING_VERSION,REPAIR_DIAGNOSIS_RECOVERY_VERSION,TEMPORAL_POLICY_VERSION,REPAIR_LIMITS,TARGETED_ACTIVITY_FAMILIES,REVIEW_ACTIVITY_KINDS,GOAL_RELATION_VERSION,GOAL_RELATION_TYPES,GOAL_RELATION_STATES,modelRoleLines,judgeModelName,loadAuthInfo,authActive,setAuthForTests,setPageForTests,profilesView,getStoreForTests,api,logout,logoutAll,reminderNoticeInfo,reminderNotice,remindersPanel,reminderUrls,reminderPayload,nav,preferencesView}}else bootstrap();
 if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{api,DOMAIN_PROFILES,DOMAIN_LABELS,domainProfileOf,domainFieldsFromMap,goalRecordFromMap,withDomainProfile,setDomainProfile,domainVerifyNotice,domainCard,START_LEVELS,entryFormProblems,startLevelFields,withStartLevel,prereqHint,prereqHintDismiss,prereqHintTake,goalSplitCard,splitDismiss,topicHintCard,getPageForTests:()=>page});}
+// case_log_v1 (cliente): bitácora de casos reales por meta, repaso espaciado del propio caso y debrief guiado.
+// Todo es formativo: nada de esto crea EVIDENCE, cobertura, placementStatuses, lecciones ni cambia el calendario de temas.
+// Los mutadores no guardan ni pintan: la pantalla llama a save() y render() después.
+const CASE_LOG_VERSION='case_log_v1',CASE_LOG_MAX=60,CASE_LOG_HARD_MAX=200,CASE_ARCHIVE_BATCH=10,CASE_LOG_NODES_MAX=5;
+const CASE_LOG_LIMITS=Object.freeze({title:120,symptom:1000,context:600,expected:600,hypotheses:600,tests:1000,root_cause:600,action:600,would_change:600});
+const CASE_DEBRIEF_LIMITS=Object.freeze({question:200,answer:600,lesson:160});
+const CASE_REVIEW_OFFSETS=Object.freeze([3,10,30]),CASE_REVIEW_NO_DAYS=3;
+const CASE_REVIEW_RESULTS=Object.freeze({lo_recorde:'Lo recordé',parcial:'Parcial',no:'No'});
+const CASE_RECOMMENDED_PROFILES=Object.freeze(['engineering','science','conceptual']);
+const CASE_LOG_NOTICE='No escribas nombres de personas, clientes ni datos confidenciales. Tus casos se guardan solo en tu servidor.';
+const CASE_FIELD_LABELS=Object.freeze([['title','Título del caso'],['symptom','Qué se observó (síntoma)'],['context','Contexto: línea, producto, condiciones'],['expected','Qué esperaba que pasara'],['hypotheses','Hipótesis que consideré'],['tests','Pruebas que hice y qué salió'],['root_cause','Causa raíz'],['action','Acción o solución'],['would_change','Qué haría distinto']]);
+let bitacoraUI=null;
+
+function caseLogList(goal){return Array.isArray(goal?.case_log)?goal.case_log:[]}
+// Activos: los que cuentan para el límite de 60 y entran en repaso. Archivados: fuera del límite y del repaso, pero visibles.
+function caseLogActive(goal){return caseLogList(goal).filter(r=>r&&!r.archived)}
+function caseLogArchived(goal){return caseLogList(goal).filter(r=>r&&r.archived)}
+function caseLogDay(at){return dailyDate(at)}
+// Suma días a una fecha local YYYY-MM-DD sin pasar por la hora del día (sin saltos por cambio de horario).
+function caseDateAdd(day,n){let [y,m,d]=day.split('-').map(Number),t=new Date(Date.UTC(y,m-1,d+n));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')}
+function caseLogEvent(goal,type,fields,at){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type,version:CASE_LOG_VERSION,...fields,creates_evidence:false,at})}
+function caseFind(goal,id){let rec=caseLogList(goal).find(r=>r&&r.id===id);if(!rec)throw Error('Ese caso ya no existe.');return rec}
+// Validación de un formulario. Devuelve los campos limpios; lanza un Error en español si algo no cumple.
+function caseLogClean(input,goal){
+  const label=Object.fromEntries(CASE_FIELD_LABELS);
+  const out={};
+  for(const [key,max] of Object.entries(CASE_LOG_LIMITS)){
+    const value=String(input?.[key]??'').trim();
+    if(value.length>max)throw Error(`${label[key]} no puede pasar de ${max} caracteres.`);
+    out[key]=value;
+  }
+  if(!out.title)throw Error('El título es obligatorio.');
+  if(!out.symptom)throw Error('El síntoma es obligatorio: qué se observó.');
+  const raw=[...new Set(Array.isArray(input?.node_ids)?input.node_ids:[])];
+  if(raw.length>CASE_LOG_NODES_MAX)throw Error(`Elige como máximo ${CASE_LOG_NODES_MAX} temas relacionados.`);
+  const known=new Set((goal?.nodes||[]).map(n=>n.id));
+  out.node_ids=raw.filter(id=>typeof id==='string'&&known.has(id));
+  out.root_cause_unknown=input?.root_cause_unknown===true;
+  if(out.root_cause_unknown)out.root_cause='';
+  return out;
+}
+// Repaso: solo si hay causa raíz registrada. Primer repaso a los 3 días del registro.
+function caseReviewStart(fields,at){return fields.root_cause?{registered:caseLogDay(at),done:0,due:caseDateAdd(caseLogDay(at),CASE_REVIEW_OFFSETS[0]),retired:false}:null}
+function caseLogAdd(goal,input,at=now()){
+  if(caseLogActive(goal).length>=CASE_LOG_MAX)throw Error(`Esta meta ya tiene ${CASE_LOG_MAX} casos activos; usa «Archivar casos antiguos» o borra alguno antes de registrar otro.`);
+  const fields=caseLogClean(input,goal);
+  const rec={id:newId('case'),created_at:at,updated_at:at,...fields,archived:false,archived_at:null,debrief:null,review:caseReviewStart(fields,at)};
+  goal.case_log=[...caseLogList(goal),rec];
+  caseLogEvent(goal,'CASE_LOGGED',{case_id:rec.id},at);
+  return rec;
+}
+function caseLogEdit(goal,id,input,at=now()){
+  const old=caseFind(goal,id),fields=caseLogClean(input,goal);
+  const rec={...old,...fields,updated_at:at,review:fields.root_cause?(old.review||caseReviewStart(fields,at)):null};
+  goal.case_log=caseLogList(goal).map(r=>r.id===id?rec:r);
+  caseLogEvent(goal,'CASE_EDITED',{case_id:id},at);
+  return rec;
+}
+// Borrar exige confirmación explícita (la pantalla pregunta antes).
+function caseLogDelete(goal,id,opts={},at=now()){
+  if(opts?.confirmed!==true)throw Error('Confirma el borrado para quitar este caso.');
+  caseFind(goal,id);
+  goal.case_log=caseLogList(goal).filter(r=>r.id!==id);
+  caseLogEvent(goal,'CASE_DELETED',{case_id:id},at);
+  return true;
+}
+function caseRelatedCount(goal,nodeId){return caseLogActive(goal).filter(r=>Array.isArray(r.node_ids)&&r.node_ids.includes(nodeId)).length}
+// Archivar: marca los activos más antiguos (por fecha de registro). Restaurar exige hueco en el límite de activos.
+function caseLogArchiveOld(goal,at=now(),count=CASE_ARCHIVE_BATCH){
+  let victims=caseLogActive(goal).sort((a,b)=>(a.created_at||0)-(b.created_at||0)).slice(0,count);
+  if(!victims.length)throw Error('No hay casos activos que archivar.');
+  for(let v of victims){v.archived=true;v.archived_at=at;v.updated_at=at;caseLogEvent(goal,'CASE_ARCHIVED',{case_id:v.id},at)}
+  return victims.map(v=>v.id);
+}
+function caseLogRestore(goal,id,at=now()){
+  let rec=caseFind(goal,id);
+  if(!rec.archived)throw Error('Ese caso no está archivado.');
+  if(caseLogActive(goal).length>=CASE_LOG_MAX)throw Error(`Ya tienes ${CASE_LOG_MAX} casos activos; archiva alguno antes de restaurar este.`);
+  rec.archived=false;rec.archived_at=null;rec.updated_at=at;
+  caseLogEvent(goal,'CASE_RESTORED',{case_id:id},at);
+  return rec;
+}
+function caseReviewedToday(goal,at=now()){let day=caseLogDay(at);return (goal?.events||[]).some(e=>e&&e.type==='CASE_REVIEWED'&&caseLogDay(Number(e.at))===day)}
+function caseReviewAnsweredToday(goal,caseId,at=now()){let day=caseLogDay(at);return (goal?.events||[]).some(e=>e&&e.type==='CASE_REVIEWED'&&e.case_id===caseId&&caseLogDay(Number(e.at))===day)}
+function caseReviewPending(goal,caseId,at=now()){let rec=caseLogList(goal).find(r=>r.id===caseId),r=rec?.review;return Boolean(r&&!rec.archived&&!r.retired&&r.due&&r.due<=caseLogDay(at))}
+// Como máximo un repaso de caso por día (local). Devuelve la lista con a lo sumo un caso.
+function caseReviewDue(goal,at=now()){
+  if(caseReviewedToday(goal,at))return [];
+  let today=caseLogDay(at);
+  return caseLogActive(goal).filter(r=>r.review&&!r.review.retired&&r.review.due&&r.review.due<=today).sort((a,b)=>a.review.due<b.review.due?-1:a.review.due>b.review.due?1:0).slice(0,1);
+}
+// Autoevaluación: «Lo recordé» y «Parcial» avanzan el calendario; «No» vuelve a +3 días; tras 3 repasos se retira.
+function caseReviewAnswer(goal,id,result,at=now()){
+  const rec=caseFind(goal,id),r=rec.review;
+  if(!r||rec.archived||r.retired||!r.due||r.due>caseLogDay(at))throw Error('Este caso no tiene repaso pendiente.');
+  if(!Object.prototype.hasOwnProperty.call(CASE_REVIEW_RESULTS,result))throw Error('Resultado de repaso no válido.');
+  if(caseReviewedToday(goal,at))throw Error('Ya hiciste un repaso de caso hoy.');
+  let today=caseLogDay(at);
+  r.done+=1;
+  if(r.done>=CASE_REVIEW_OFFSETS.length){r.retired=true;r.due=null}
+  else if(result==='no')r.due=caseDateAdd(today,CASE_REVIEW_NO_DAYS);
+  else{let sched=caseDateAdd(r.registered,CASE_REVIEW_OFFSETS[r.done]);r.due=sched>today?sched:caseDateAdd(today,1)}
+  caseLogEvent(goal,'CASE_REVIEWED',{case_id:id,result},at);
+  return rec;
+}
+// Debrief: 2 o 3 preguntas (servidor), respuestas opcionales y lecciones (servidor, solo con lo escrito por el aprendiz).
+function caseDebriefQuestions(goal,id,questions,at=now()){
+  const rec=caseFind(goal,id);
+  if(rec.debrief)throw Error('Este caso ya tiene debrief.');
+  const qs=(Array.isArray(questions)?questions:[]).map(x=>String(x??'').trim());
+  if(qs.length<2||qs.length>3)throw Error('El debrief debe traer de 2 a 3 preguntas.');
+  for(const q of qs){if(!q)throw Error('Una pregunta del debrief llegó vacía.');if(q.length>CASE_DEBRIEF_LIMITS.question)throw Error(`Cada pregunta del debrief puede tener máximo ${CASE_DEBRIEF_LIMITS.question} caracteres.`)}
+  if(new Set(qs.map(q=>q.toLowerCase())).size!==qs.length)throw Error('Las preguntas del debrief deben ser distintas.');
+  rec.debrief={questions:qs,answers:[],lessons:[],closed:false};rec.updated_at=at;
+  caseLogEvent(goal,'CASE_DEBRIEF_QUESTIONS',{case_id:id,count:qs.length},at);
+  return rec;
+}
+function caseDebriefAnswers(goal,id,answers,at=now()){
+  const rec=caseFind(goal,id),d=rec.debrief;
+  if(!d||d.closed)throw Error('Este debrief ya está cerrado o no existe.');
+  const list=(Array.isArray(answers)?answers:[]).map(x=>String(x??'').trim());
+  if(list.length>d.questions.length)throw Error('Hay más respuestas que preguntas.');
+  for(const a of list)if(a.length>CASE_DEBRIEF_LIMITS.answer)throw Error(`Cada respuesta puede tener máximo ${CASE_DEBRIEF_LIMITS.answer} caracteres.`);
+  d.answers=d.questions.map((_,i)=>list[i]||'');
+  rec.updated_at=at;
+  caseLogEvent(goal,'CASE_DEBRIEF_ANSWERED',{case_id:id,answered:d.answers.filter(Boolean).length},at);
+  return rec;
+}
+function caseDebriefLessons(goal,id,lessons,at=now()){
+  const rec=caseFind(goal,id),d=rec.debrief;
+  if(!d||d.closed)throw Error('Este debrief ya está cerrado o no existe.');
+  const list=(Array.isArray(lessons)?lessons:[]).map(x=>String(x??'').trim());
+  if(list.length<2||list.length>4)throw Error('El cierre debe traer de 2 a 4 lecciones.');
+  for(const l of list){if(!l)throw Error('Una lección llegó vacía.');if(l.length>CASE_DEBRIEF_LIMITS.lesson)throw Error(`Cada lección puede tener máximo ${CASE_DEBRIEF_LIMITS.lesson} caracteres.`)}
+  d.lessons=list;d.closed=true;rec.updated_at=at;
+  caseLogEvent(goal,'CASE_DEBRIEF_CLOSED',{case_id:id,lessons:list.length},at);
+  return rec;
+}
+// Peticiones al servidor. El caso viaja como dato; el servidor valida perfil, meta y cada respuesta del modelo.
+function caseLogPayload(goal,rec){
+  return {goal_id:goal.id,domain_profile:domainProfileOf(goal),case:{title:rec.title,symptom:rec.symptom,context:rec.context,expected:rec.expected,hypotheses:rec.hypotheses,tests:rec.tests,root_cause:rec.root_cause,action:rec.action,would_change:rec.would_change,node_ids:[...(rec.node_ids||[])]}};
+}
+async function caseDebriefRequest(goal,rec){let d=await api('/api/case-log/debrief',caseLogPayload(goal,rec));if(!Array.isArray(d?.questions))throw Error('El tutor no devolvió preguntas.');return d.questions}
+async function caseCloseRequest(goal,rec,questions,answers){let d=await api('/api/case-log/close',{...caseLogPayload(goal,rec),questions:[...questions],answers:[...answers]});if(!Array.isArray(d?.lessons))throw Error('El tutor no devolvió lecciones.');return d.lessons}
+
+// Pantallas. Cada una pinta desde la meta guardada; las acciones llaman a save() y render().
+function caseLogGoal(){return store.goals.find(x=>x&&x.id===bitacoraUI?.goalId)||g()}
+function caseLogGoto(p,ui={}){bitacoraUI={...(bitacoraUI||{}),...ui};page=p;render()}
+function caseLogCard(goal){
+  let box=E('section');box.className='box';
+  box.append(E('p',`Mis casos reales: ${caseLogActive(goal).length}`));
+  if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))box.append(E('small','Recomendado para tu tipo de tema: registra los incidentes reales que vivas.'));
+  box.append(B('Mis casos',()=>caseLogGoto('bitacora',{goalId:goal.id,node:null,query:''}),true),B('Registrar un caso real',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null}),true));
+  return box;
+}
+function caseRelatedLine(goal,nodeId){
+  let n=caseRelatedCount(goal,nodeId);
+  if(!n)return null;
+  return B(`Casos relacionados: ${n}`,()=>caseLogGoto('bitacora',{goalId:goal.id,node:nodeId,query:''}),true);
+}
+function bitacoraView(){
+  let goal=caseLogGoal();if(!goal){page='home';render();return}
+  let ui=bitacoraUI||{};
+  app.replaceChildren();nav();
+  let box=block('Mis casos reales · '+goal.goal);
+  box.append(E('small',CASE_LOG_NOTICE));
+  box.append(B('Registrar un caso real',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null})),B('Volver',()=>{page='dashboard';render()},true));
+  let q=E('input');q.placeholder='Buscar en título, síntoma o causa';q.value=ui.query||'';
+  let sel=E('select');let all=E('option','Todos los temas');all.value='';sel.append(all);
+  for(let n of goal.nodes||[]){let o=E('option',n.name);o.value=n.id;if(ui.node===n.id)o.selected=true;sel.append(o)}
+  let list=E('div');
+  let draw=()=>{
+    list.replaceChildren();
+    let text=q.value.trim().toLowerCase(),node=sel.value;
+    let rows=caseLogActive(goal).filter(r=>(!node||(r.node_ids||[]).includes(node))&&(!text||`${r.title} ${r.symptom} ${r.root_cause}`.toLowerCase().includes(text)))
+      .sort((a,b)=>(b.created_at||0)-(a.created_at||0));
+    if(!rows.length)list.append(E('p',caseLogActive(goal).length?'Ningún caso coincide con el filtro.':'Aún no tienes casos activos.'));
+    for(let r of rows){
+      let row=E('p',`${caseLogDay(r.created_at)} · ${r.title}${r.review&&!r.review.retired?' · repaso: '+r.review.due:''}`);
+      list.append(row,B('Abrir',()=>caseLogGoto('bitacora_view',{goalId:goal.id,caseId:r.id})));
+    }
+  };
+  q.addEventListener('input',()=>{bitacoraUI={...bitacoraUI,query:q.value};draw()});
+  sel.addEventListener('change',()=>{bitacoraUI={...bitacoraUI,node:sel.value||null};draw()});
+  box.append(q,sel,list);draw();
+  if(caseLogActive(goal).length>=CASE_LOG_MAX)box.append(E('p',`Tienes ${CASE_LOG_MAX} casos activos, el máximo.`),B('Archivar casos antiguos',()=>{try{caseLogArchiveOld(goal,now());save();render()}catch(e){note(e.message||String(e),true)}}));
+  let trimmed=(goal.events||[]).filter(e=>e&&e.type==='CASE_TRIMMED').reduce((n,e)=>n+Number(e.removed||0),0);
+  if(trimmed)box.append(E('small',`Se recortaron ${trimmed} casos archivados antiguos para respetar el total de ${CASE_LOG_HARD_MAX}.`));
+  let archived=caseLogArchived(goal).sort((a,b)=>(b.created_at||0)-(a.created_at||0));
+  box.append(E('p',`Archivados (${archived.length})`));
+  if(!archived.length)box.append(E('small','No tienes casos archivados.'));
+  for(let r of archived)box.append(E('small',`${caseLogDay(r.created_at)} · ${r.title}`),B('Abrir',()=>caseLogGoto('bitacora_view',{goalId:goal.id,caseId:r.id}),true),B('Restaurar',()=>{try{caseLogRestore(goal,r.id,now());save();render()}catch(e){note(e.message||String(e),true)}},true));
+}
+function bitacoraFormView(){
+  let goal=caseLogGoal();if(!goal){page='home';render();return}
+  let ui=bitacoraUI||{},existing=ui.caseId?caseLogList(goal).find(r=>r.id===ui.caseId):null;
+  app.replaceChildren();nav();
+  let box=block(existing?'Editar caso':'Registrar un caso real');
+  box.append(E('small',CASE_LOG_NOTICE));
+  let fields={};
+  for(let [key,text] of CASE_FIELD_LABELS){
+    let el=E(key==='title'?'input':'textarea');el.value=existing?.[key]||'';el.maxLength=CASE_LOG_LIMITS[key];fields[key]=el;
+    box.append(E('p',text),el);
+  }
+  let unknown=E('input');unknown.type='checkbox';unknown.checked=Boolean(existing?.root_cause_unknown);
+  box.append(E('p','La causa raíz no se encontró'),unknown);
+  let picks=[];
+  box.append(E('p','Temas relacionados (máximo '+CASE_LOG_NODES_MAX+')'));
+  for(let n of goal.nodes||[]){let c=E('input');c.type='checkbox';c.value=n.id;c.checked=(existing?.node_ids||[]).includes(n.id);picks.push(c);box.append(E('small',n.name),c)}
+  box.append(B('Guardar caso',()=>{
+    try{
+      let input={node_ids:picks.filter(c=>c.checked).map(c=>c.value),root_cause_unknown:unknown.checked};
+      for(let key of Object.keys(CASE_LOG_LIMITS))input[key]=fields[key].value;
+      let rec=existing?caseLogEdit(goal,existing.id,input):caseLogAdd(goal,input);
+      save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id});
+    }catch(e){note(e.message||String(e),true)}
+  }),B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
+}
+function caseDebriefPanel(box,goal,rec){
+  let d=rec.debrief;
+  if(!d){
+    box.append(E('small','El tutor hace 2 o 3 preguntas sobre el caso. Tu caso ya está guardado aunque esto falle.'));
+    box.append(B('Profundizar con el tutor',async()=>{try{let qs=await caseDebriefRequest(goal,rec);caseDebriefQuestions(goal,rec.id,qs,now());save();render()}catch(e){note(e.message||String(e),true)}}));
+    return;
+  }
+  box.append(E('p','Debrief'));
+  if(!d.closed){
+    let inputs=d.questions.map((q,i)=>{let a=E('textarea');a.value=d.answers[i]||'';a.maxLength=CASE_DEBRIEF_LIMITS.answer;box.append(E('p',q),a);return a});
+    box.append(B('Guardar respuestas',()=>{try{caseDebriefAnswers(goal,rec.id,inputs.map(a=>a.value),now());save();render()}catch(e){note(e.message||String(e),true)}},true));
+    box.append(B('Cerrar debrief',async()=>{
+      try{
+        let lessons=await caseCloseRequest(goal,rec,d.questions,inputs.map(a=>a.value.trim()));
+        caseDebriefAnswers(goal,rec.id,inputs.map(a=>a.value),now());
+        caseDebriefLessons(goal,rec.id,lessons,now());save();render();
+      }catch(e){note(e.message||String(e),true)}
+    }));
+    return;
+  }
+  box.append(E('p','Lecciones para la próxima vez:'));
+  for(let l of d.lessons)box.append(E('p','· '+l));
+  box.append(E('small','Las causas marcadas como «posible» no las confirmaste tú.'));
+}
+function bitacoraDetailView(){
+  let goal=caseLogGoal(),rec=goal&&caseLogList(goal).find(r=>r.id===bitacoraUI?.caseId);
+  if(!goal||!rec){caseLogGoto('bitacora',{caseId:null});return}
+  app.replaceChildren();nav();
+  let box=block(rec.title);
+  box.append(B('Volver a mis casos',()=>caseLogGoto('bitacora',{caseId:null}),true));
+  for(let [key,text] of CASE_FIELD_LABELS.slice(1))if(rec[key])box.append(E('p',`${text}: ${rec[key]}`));
+  let names=(rec.node_ids||[]).map(id=>(goal.nodes||[]).find(n=>n.id===id)?.name).filter(Boolean);
+  if(names.length)box.append(E('small','Temas: '+names.join(', ')));
+  if(rec.review)box.append(E('small',rec.review.retired?'Repaso completado.':'Próximo repaso: '+rec.review.due));
+  box.append(B('Editar',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:rec.id}),true));
+  box.append(B('Borrar caso',()=>{if(!confirm('¿Borrar este caso? Se quita de tu bitácora.'))return;try{caseLogDelete(goal,rec.id,{confirmed:true});save();caseLogGoto('bitacora',{caseId:null})}catch(e){note(e.message||String(e),true)}},true));
+  caseDebriefPanel(box,goal,rec);
+}
+function caseReviewView(){
+  let ui=bitacoraUI||{},goal=caseLogGoal(),rec=goal&&caseLogList(goal).find(r=>r.id===ui.caseId);
+  if(!goal||!rec){page='session';render();return}
+  app.replaceChildren();nav();
+  let box=block('Repasa tu caso');
+  if(ui.phase!=='compare'){
+    box.append(E('p','Síntoma: '+rec.symptom));
+    if(rec.context)box.append(E('p','Contexto: '+rec.context));
+    box.append(E('p','¿Cuál fue la causa y qué revisarías primero?'));
+    let a=E('textarea');a.maxLength=CASE_DEBRIEF_LIMITS.answer;a.value=ui.answer||'';box.append(a);
+    box.append(B('Ver mi registro original',()=>{bitacoraUI={...bitacoraUI,phase:'compare',answer:a.value};render()}));
+    return;
+  }
+  box.append(E('p','Tu respuesta: '+(ui.answer||'(sin escribir)')));
+  box.append(E('p','Causa raíz registrada: '+(rec.root_cause||'no se encontró')));
+  if(rec.action)box.append(E('p','Acción: '+rec.action));
+  if(rec.would_change)box.append(E('p','Qué harías distinto: '+rec.would_change));
+  box.append(E('p','¿Lo recordaste?'));
+  for(let key of Object.keys(CASE_REVIEW_RESULTS))box.append(B(CASE_REVIEW_RESULTS[key],()=>{
+    try{caseReviewAnswer(goal,rec.id,key,now());dailySync(goal);save();bitacoraUI=null;page='session';render()}catch(e){note(e.message||String(e),true)}
+  },key!=='lo_recorde'));
+}
+
+function setBitacoraUIForTests(value){bitacoraUI=value;return bitacoraUI}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{CASE_LOG_VERSION,CASE_LOG_MAX,CASE_LOG_LIMITS,CASE_DEBRIEF_LIMITS,CASE_REVIEW_OFFSETS,CASE_REVIEW_RESULTS,caseLogList,caseLogActive,caseLogArchived,caseLogArchiveOld,caseLogRestore,caseLogClean,caseLogAdd,caseLogEdit,caseLogDelete,caseRelatedCount,caseReviewDue,caseReviewAnswer,caseReviewedToday,caseReviewAnsweredToday,caseReviewPending,caseDebriefQuestions,caseDebriefAnswers,caseDebriefLessons,caseDebriefRequest,caseCloseRequest,caseLogPayload,caseLogCard,caseRelatedLine,buildDailyPlan,ensureDaily,dailySync,dailyRun,dailyDate,bitacoraView,bitacoraFormView,bitacoraDetailView,caseReviewView,setBitacoraUIForTests});}

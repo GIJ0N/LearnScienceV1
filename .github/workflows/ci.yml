@@ -301,6 +301,11 @@ jobs:
           node tests/domain_profiles.test.js
           python tests/domain_profiles_backend.test.py
 
+      - name: Run case log tests (case_log_v1)
+        run: |
+          node tests/case_log.test.js
+          python tests/case_log_backend.test.py
+
       - name: Run the legacy app self-test
         run: python app_legacy.py --self-test
 
