@@ -1579,7 +1579,7 @@ const FUTURE_MARGIN_MS=5*60000; // C6: un instante más de unos minutos adelanta
 function eventTime(e){let t=Number(e&&(e.timestamp??e.at));return Number.isFinite(t)&&t>0&&t<=now()+FUTURE_MARGIN_MS?t:null}
 // Solo la producción escrita calificada localmente confirma lo diferido: ni la clave de colocación ni el modelo.
 // R2 (D2): solo una producción escrita numeric, u ordering de al menos 4 pasos, confirma lo diferido. Sin esos campos (legado) no confirma.
-function writtenDeterministic(e){return e.evaluator_trust==='deterministic'&&/^local-production/.test(String(e.evaluator_version||''))&&(e.production_kind==='numeric'||(e.production_kind==='ordering'&&Number(e.ordering_steps)>=4))}
+function writtenDeterministic(e){return e.evaluator_trust==='deterministic'&&((/^local-production/.test(String(e.evaluator_version||''))&&(e.production_kind==='numeric'||(e.production_kind==='ordering'&&Number(e.ordering_steps)>=4)))||(e.production_kind==='code_tests'&&e.evaluator_version==='code-tests-v1'&&Number(e.code_cases)>=4))}
 // Referencia de un acierto: la última exposición de enseñanza anterior a él; si no hay ninguna, la evidencia más antigua del tema (sin TRUST).
 function delayedReference(c,events,at){
  let ref=null;
@@ -3187,23 +3187,37 @@ function codeIndentText(value,pos,delta){
  return {text:text.slice(0,start)+text.slice(start+lead),pos:Math.max(start,pos-lead)}
 }
 // Evidencia: solo escritura, primera respuesta, sin ayuda y todos los casos. Entra por el registro local existente.
-function codeEvidenceEvent(goal,node,res,attemptId,answerText,confidence){
- if(!res||res.evidence_eligible!==true||res.status!=='CORRECT'||(res.help_used||0)>0)return null;
- const activity=activityContract({prompt:'Escribir una función verificada con casos ejecutados en el servidor.',reference:'[casos privados en el servidor]',kind:'procedure',observable_dimensions:['procedure'],difficulty_band:'standard'},node.id,'independent_practice');
+// Cada ítem tiene su propio enunciado y id: la deduplicación de éxitos por enunciado no los une.
+function codeEvidenceEvent(goal,node,res,attemptId,answerText,confidence,item){
+ if(!res||res.evidence_eligible!==true||res.status!=='CORRECT'||(res.help_used||0)>0||!(Number(res.code_cases)>=4))return null;
+ const itemId=String(item?.item_id||res.item_id||attemptId),prompt=String(item?.prompt||'Escribir una función verificada con casos')+' ['+itemId+']';
+ const activity=activityContract({prompt,activity_id:'code-'+itemId,reference:'[casos privados en el servidor]',kind:'procedure',observable_dimensions:['procedure'],difficulty_band:'standard'},node.id,'independent_practice');
  const prepared=prepareRecord(goal,node.id,'INDEPENDENT',answerText,{status:'CORRECT',error_type:'none',evaluator_version:CODE_EVALUATOR,_learner_confidence:normalizeLearnerConfidence(confidence)},0,activity,attemptId);
- prepared.event.evaluator_trust='deterministic';prepared.event.purpose='practice';prepared.event.production_kind='code_tests';prepared.event.code_practice_version=CODE_VERSION;
+ prepared.event.evaluator_trust='deterministic';prepared.event.purpose='practice';prepared.event.production_kind='code_tests';prepared.event.code_practice_version=CODE_VERSION;prepared.event.code_cases=Number(res.code_cases);
  return prepared
 }
-function applyCodeResult(goal,node,res,attemptId,answerText,confidence){
- const prepared=codeEvidenceEvent(goal,node,res,attemptId,answerText,confidence);
+function applyCodeResult(goal,node,res,attemptId,answerText,confidence,item){
+ const prepared=codeEvidenceEvent(goal,node,res,attemptId,answerText,confidence,item);
  if(!prepared)return false;
  goalTransaction(goal,()=>commitRecord(goal,node.id,prepared));save();return true
 }
-// Entrada desde el mapa: una tarjeta con su botón. Solo navega; no crea nada.
+// Estado de ejecución del servidor: se pregunta una vez. Sin ejecución no se ofrece la práctica, solo el aviso.
+let codeRunState=null,codeRunChecking=false;
+// Consulta directa (sin api()): no toca el estado de la tienda y solo vuelve a pintar si la pantalla de la meta sigue abierta.
+function codeRunCheck(){
+ if(codeRunState!==null||codeRunChecking)return;
+ codeRunChecking=true;
+ const settle=enabled=>{codeRunState=enabled;codeRunChecking=false;if(page==='dashboard'||page==='codigo')render()};
+ fetch('/api/code/status',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(d=>settle(!!(d&&d.enabled===true))).catch(()=>settle(false));
+}
+// Entrada desde el mapa: solo navega; no crea nada.
 function codeCard(goal){
  const box=E('section');box.className='box';
+ codeRunCheck();
+ if(codeRunState===null)return box;
+ if(codeRunState!==true){box.append(E('p','La práctica de código está apagada en este servidor.'),E('small',CODE_RUN_NOTE));return box}
  box.append(E('p','Práctica de código: predecir una salida, ordenar líneas o escribir una función. Se corrige ejecutando casos en el servidor.'));
- box.append(B('Practicar código',()=>{codeUI={goalId:goal.id,nodeId:null,kind:null,item:null,result:null,answer:null};page='codigo';render()},true));
+ box.append(B('Practicar código',()=>{codeUI={goalId:goal.id,nodeId:null,kind:null,item:null,result:null,answer:null,attemptId:null};page='codigo';render()},true));
  return box
 }
 function codeGoal(){return store?.goals?.find(x=>x&&x.id===codeUI?.goalId)||g()}
@@ -3213,6 +3227,8 @@ function codeView(){
  app.replaceChildren();nav();
  const box=block('Práctica de código · '+goal.goal,'activity-panel');
  box.append(E('small',CODE_RUN_NOTE));
+ codeRunCheck();
+ if(codeRunState!==true){box.append(E('p',codeRunState===null?'Comprobando la práctica de código…':'La práctica de código está apagada en este servidor.'),B('Volver',()=>{page='dashboard';render()},true));return}
  if(!codeUI.nodeId){
   box.append(E('p','Elige un tema:'));
   for(const n of (goal.nodes||[]).slice(0,12))box.append(B(n.name,()=>{codeUI={...codeUI,nodeId:n.id,kind:null,item:null,result:null};render()},true));
@@ -3225,7 +3241,7 @@ function codeView(){
   box.append(E('p','Tema: '+node.name));
   for(const kind of ['predict','parsons','write'])box.append(B(CODE_KIND_LABELS[kind],()=>task('Preparando tu práctica…',async()=>{
    const item=await api('/api/code/item',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,goal:goal.goal,node:{id:node.id,name:node.name,outcome:node.outcome||''},kind});
-   codeUI={...codeUI,kind,item,result:null,answer:null};render()
+   codeUI={...codeUI,kind,item,result:null,answer:null,attemptId:newId('attempt')};render()
   }),true));
   box.append(B('Cambiar de tema',()=>{codeUI={...codeUI,nodeId:null};render()},true));
   return
@@ -3237,16 +3253,16 @@ function codeItemView(box,goal,node){
  const item=codeUI.item;
  box.append(E('h3',CODE_KIND_LABELS[codeUI.kind]));
  box.append(E('p',item.prompt||''));
- box.append(E('small','Sin pistas en esta versión. El resultado no crea evidencia salvo que escribas la función sin ayuda y pasen todos los casos.'));
- const attemptId=newId('attempt');
+ box.append(E('small','Esta versión no da pistas. El resultado crea evidencia solo si escribes la función sin ayuda y pasan todos los casos.'));
+ const attemptId=codeUI.attemptId||(codeUI.attemptId=newId('attempt'));
  const send=(payload,answerText)=>task('Comprobando…',async()=>{
   const res=await api('/api/code/check',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:item.item_id,attempt_id:attemptId,...payload});
-  applyCodeResult(goal,node,res,attemptId,answerText,null);
+  applyCodeResult(goal,node,res,attemptId,answerText,null,item);
   codeUI={...codeUI,result:res,answer:answerText};render()
  });
  if(codeUI.kind==='predict'){
   box.append(X('pre',item.code));
-  const out=E('input');out.placeholder='Escribe la salida exacta';box.append(out);
+  const out=E('textarea');out.rows=4;out.setAttribute('spellcheck','false');out.setAttribute('aria-label','Salida esperada, línea por línea');out.placeholder='Escribe la salida exacta, línea por línea';box.append(out);
   box.append(B('Comprobar',()=>{if(!out.value.trim()){note('Escribe la salida o usa «No sé».',true);return}send({output:out.value},out.value)}));
   box.append(B('No sé',()=>send({unknown:true},'No sé'),true));
  } else if(codeUI.kind==='parsons'){
@@ -3287,4 +3303,4 @@ function codeResultView(box,goal,node){
  box.append(B('Volver al mapa',()=>{page='dashboard';render()},true));
 }
 
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{CODE_VERSION,CODE_EVALUATOR,CODE_RUN_NOTE,codeOutputMatches,codeParsonsOrder,codeIndentText,codeEvidenceEvent,applyCodeResult,codeCard,codeView});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{CODE_VERSION,CODE_EVALUATOR,CODE_RUN_NOTE,codeOutputMatches,codeParsonsOrder,codeIndentText,codeEvidenceEvent,applyCodeResult,codeCard,codeView,writtenDeterministic});}

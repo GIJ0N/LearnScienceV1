@@ -50,6 +50,22 @@ def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def _same(got, expected):
+    """Igualdad con tipo: True no equivale a 1, ni 1 a True. Los números casan por valor."""
+    if isinstance(got, bool) or isinstance(expected, bool):
+        return isinstance(got, bool) and isinstance(expected, bool) and got == expected
+    return _number(got) and _number(expected) and got == expected
+
+
+def _stable_run(src, fn, cases):
+    """Ejecuta dos veces (procesos distintos, semilla de hash distinta) y descarta si el resultado cambia."""
+    first = sandbox.run_cases(src, fn, cases)
+    second = sandbox.run_cases(src, fn, cases)
+    if json.dumps(first.get('results'), sort_keys=True) != json.dumps(second.get('results'), sort_keys=True):
+        raise ValueError('la salida no es determinista (depende del orden de un conjunto o del hash); se descarta')
+    return first
+
+
 def _cases(raw_cases, bounds):
     if not isinstance(raw_cases, list):
         raise ValueError('Faltan los casos de prueba.')
@@ -76,6 +92,9 @@ def _build_predict(raw, node):
     if len(code.split('\n')) > PREDICT_MAX_LINES:
         raise ValueError('El fragmento tiene más de ' + str(PREDICT_MAX_LINES) + ' líneas.')
     run = sandbox.run(code)
+    again = sandbox.run(code)
+    if (run.get('stdout'), run.get('ok')) != (again.get('stdout'), again.get('ok')):
+        raise ValueError('la salida no es determinista (depende del orden de un conjunto o del hash); se descarta')
     if not run.get('ok') or run.get('truncated'):
         raise ValueError('El fragmento no se ejecuta limpio (' + str(run.get('error') or 'salida truncada') + ').')
     expected = run.get('stdout') or ''
@@ -132,9 +151,9 @@ def _build_write(raw, node):
 
 def _matching(src, fn, cases):
     """Casos cuyo resultado de la referencia coincide con el esperado; el resto se descarta."""
-    run = sandbox.run_cases(src, fn, cases)
+    run = _stable_run(src, fn, cases)
     results = run.get('results') or []
-    return [case for case, res in zip(cases, results) if res.get('ok') and res.get('got') == case[1]]
+    return [case for case, res in zip(cases, results) if res.get('ok') and _same(res.get('got'), case[1])]
 
 
 BUILDERS = {'predict': (PREDICT_SCHEMA, _build_predict, 900), 'parsons': (PARSONS_SCHEMA, _build_parsons, 1400),
@@ -154,6 +173,11 @@ def _prompt(kind, goal, node):
         body = ('Escribe el enunciado de UNA función de Python que el aprendiz deba escribir, su solución de referencia (reference) y de 4 a 6 casos '
                 '(cases: args numéricos y expected) que la referencia cumple. function: su nombre. prompt: el enunciado sin dar la solución.')
     return head + body + rules
+
+
+def code_status(data):
+    """Si la ejecución está activada en este servidor. La pantalla no ofrece la práctica si no lo está."""
+    return {'schema_version': CODE_VERSION, 'enabled': sandbox.enabled()}
 
 
 def make_code_item(data):
@@ -237,7 +261,7 @@ def _grade_parsons(private, order):
     except ValueError:
         run = {'results': []}
     results = run.get('results') or []
-    passed = sum(1 for (args, exp), res in zip(private['cases'], results) if res.get('ok') and res.get('got') == exp)
+    passed = sum(1 for (args, exp), res in zip(private['cases'], results) if res.get('ok') and _same(res.get('got'), exp))
     total = len(private['cases'])
     status = 'CORRECT' if passed == total else 'MISCONCEPTION'
     return status, ('none' if status == 'CORRECT' else 'procedure'), {'passed': passed, 'total': total,
@@ -250,14 +274,14 @@ def _grade_write(private, code):
     results = run.get('results') or []
     rows, passed = [], 0
     for index, ((args, exp), res) in enumerate(zip(private['cases'], results)):
-        ok = bool(res.get('ok')) and res.get('got') == exp
+        ok = bool(res.get('ok')) and _same(res.get('got'), exp)
         passed += 1 if ok else 0
         if index < private['visible']:
             rows.append({'index': index, 'visible': True, 'args': args, 'expected': exp, 'got': res.get('got'), 'passed': ok, 'error': res.get('error')})
     total = len(private['cases'])
     status = 'CORRECT' if passed == total else 'MISCONCEPTION'
     return status, ('none' if status == 'CORRECT' else 'application'), {'passed': passed, 'total': total, 'visible_results': rows,
-                                                                       'hidden_count': total - private['visible']}
+                                                                       'hidden_count': total - private['visible'], 'code_cases': total}
 
 
 def answer_code_item(data):

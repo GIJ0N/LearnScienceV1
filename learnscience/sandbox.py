@@ -2,10 +2,15 @@
 
 Todo código (del modelo o del aprendiz) pasa por check_source antes de ejecutarse. La ejecución está apagada
 salvo LEARNSCIENCE_CODE_RUN=1: el servidor ejecuta código de su PC, así que solo debe activarse en un servidor
-de una sola persona. El subproceso corre con `python -I -S`, entorno vacío, directorio temporal vacío,
-límite de tiempo, de CPU, de memoria y de salida. Los builtins del programa son solo una lista permitida.
+de una sola persona. El subproceso corre con `python -I -S`, con el entorno mínimo de su plataforma, directorio
+temporal vacío, límite de tiempo, de CPU y de memoria, y salida acotada. Los límites fallan cerrado: si no
+se pueden establecer, no se ejecuta nada.
+
+Memoria: en POSIX la fija el propio hijo con setrlimit; en Windows el padre asigna el hijo a un Job Object con
+límite de memoria antes de enviarle el código (ver _limit_process).
 """
 import ast
+import ctypes
 import json
 import os
 import subprocess
@@ -19,7 +24,8 @@ CPU_LIMIT_S = 2
 MEMORY_LIMIT = 256 * 1024 * 1024
 SOURCE_LIMIT = 4000
 COMMAND_FLAGS = ('-I', '-S')
-CHILD_ENV = {}
+MEMORY_MSG = 'No se pudo limitar la memoria; la ejecución de código está desactivada.'
+DISABLED_MSG = 'CODE_RUN_DISABLED: la ejecución de código está apagada en este servidor.'
 
 ALLOWED_BUILTINS = ('print', 'len', 'range', 'sum', 'min', 'max', 'sorted', 'reversed', 'enumerate', 'zip', 'abs', 'round',
                     'int', 'float', 'str', 'bool', 'list', 'dict', 'set', 'tuple', 'any', 'all', 'isinstance', 'map', 'filter')
@@ -49,14 +55,22 @@ SPANISH = {
 }
 
 WRAPPER = r'''
-import sys, json, io, builtins
+import sys, json, io, builtins, os
 payload = json.loads(sys.stdin.read())
-try:
-    import resource
-    resource.setrlimit(resource.RLIMIT_CPU, (payload["cpu"], payload["cpu"]))
-    resource.setrlimit(resource.RLIMIT_AS, (payload["mem"], payload["mem"]))
-except Exception:
-    pass
+def _limits_ok():
+    # POSIX: límites de CPU y memoria del propio proceso. Windows: el padre pone un Job Object antes de enviar el código.
+    if os.name != "posix":
+        return True
+    try:
+        import resource
+        resource.setrlimit(resource.RLIMIT_CPU, (payload["cpu"], payload["cpu"]))
+        resource.setrlimit(resource.RLIMIT_AS, (payload["mem"], payload["mem"]))
+        return True
+    except (ImportError, ValueError, OSError, OverflowError):
+        return False
+if not _limits_ok():
+    sys.stdout.write(json.dumps({"ok": False, "error": "NO_MEMORY_LIMIT", "stdout": "", "truncated": False, "results": []}))
+    sys.exit(0)
 class _Cap(object):
     def __init__(self):
         self.buf = []
@@ -104,6 +118,13 @@ def enabled():
     return os.environ.get(FLAG_NAME) == '1'
 
 
+def child_env():
+    """Entorno del hijo: vacío salvo en Windows, donde Python necesita SYSTEMROOT. Nunca el entorno del padre."""
+    if sys.platform == 'win32':
+        return {'SYSTEMROOT': os.environ.get('SYSTEMROOT') or 'C:\\Windows'}
+    return {}
+
+
 def _label(node):
     name = type(node).__name__
     return SPANISH.get(name, name)
@@ -137,26 +158,109 @@ def check_source(src):
     return tree
 
 
+# Windows: Job Object con límite de memoria por proceso y muerte del hijo al cerrar el job.
+class _IoCounters(ctypes.Structure):
+    _fields_ = [('ReadOperationCount', ctypes.c_ulonglong), ('WriteOperationCount', ctypes.c_ulonglong),
+                ('OtherOperationCount', ctypes.c_ulonglong), ('ReadTransferCount', ctypes.c_ulonglong),
+                ('WriteTransferCount', ctypes.c_ulonglong), ('OtherTransferCount', ctypes.c_ulonglong)]
+
+
+class _BasicLimit(ctypes.Structure):
+    _fields_ = [('PerProcessUserTimeLimit', ctypes.c_longlong), ('PerJobUserTimeLimit', ctypes.c_longlong),
+                ('LimitFlags', ctypes.c_uint32), ('MinimumWorkingSetSize', ctypes.c_size_t), ('MaximumWorkingSetSize', ctypes.c_size_t),
+                ('ActiveProcessLimit', ctypes.c_uint32), ('Affinity', ctypes.c_size_t), ('PriorityClass', ctypes.c_uint32),
+                ('SchedulingClass', ctypes.c_uint32)]
+
+
+class _ExtendedLimit(ctypes.Structure):
+    _fields_ = [('BasicLimitInformation', _BasicLimit), ('IoInfo', _IoCounters), ('ProcessMemoryLimit', ctypes.c_size_t),
+                ('JobMemoryLimit', ctypes.c_size_t), ('PeakProcessMemoryUsed', ctypes.c_size_t), ('PeakJobMemoryUsed', ctypes.c_size_t)]
+
+
+JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x00000100
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
+JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS = 9
+
+
+def _job_info():
+    info = _ExtendedLimit()
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    info.ProcessMemoryLimit = MEMORY_LIMIT
+    return info
+
+
+def _kernel32():
+    return ctypes.WinDLL('kernel32', use_last_error=True)
+
+
+def _limit_process(proc):
+    """Windows: asigna el hijo a un Job Object con límite de memoria. Falla cerrado: cualquier fallo lanza ValueError.
+
+    En POSIX no hace nada: el límite lo fija el hijo (ver WRAPPER). Devuelve (kernel, job) para cerrarlo después.
+    """
+    if sys.platform != 'win32':
+        return None
+    try:
+        kernel = _kernel32()
+        kernel.CreateJobObjectW.restype = ctypes.c_void_p
+        kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        job = kernel.CreateJobObjectW(None, None)
+        if not job:
+            raise OSError('CreateJobObjectW')
+        info = _job_info()
+        if not kernel.SetInformationJobObject(ctypes.c_void_p(job), JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS,
+                                              ctypes.byref(info), ctypes.sizeof(info)):
+            kernel.CloseHandle(ctypes.c_void_p(job))
+            raise OSError('SetInformationJobObject')
+        if not kernel.AssignProcessToJobObject(ctypes.c_void_p(job), ctypes.c_void_p(int(proc._handle))):
+            kernel.CloseHandle(ctypes.c_void_p(job))
+            raise OSError('AssignProcessToJobObject')
+        return kernel, job
+    except (OSError, AttributeError) as error:
+        raise ValueError(MEMORY_MSG) from error
+
+
+def _close_job(limit):
+    kernel, job = limit
+    kernel.CloseHandle(ctypes.c_void_p(job))
+
+
 def _invoke(src, calls):
     if not enabled():
-        raise ValueError('CODE_RUN_DISABLED: la ejecución de código está apagada en este servidor.')
+        raise ValueError(DISABLED_MSG)
     check_source(src)
     payload = json.dumps({'src': src, 'calls': calls or [], 'builtins': list(ALLOWED_BUILTINS),
                           'limit': OUTPUT_LIMIT, 'cpu': CPU_LIMIT_S, 'mem': MEMORY_LIMIT}).encode('utf-8')
     with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.Popen([sys.executable, *COMMAND_FLAGS, '-c', WRAPPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, cwd=tmp, env=child_env(), shell=False)
+        limit = None
         try:
-            proc = subprocess.run([sys.executable, *COMMAND_FLAGS, '-c', WRAPPER], input=payload, capture_output=True,
-                                  timeout=TIMEOUT_S, cwd=tmp, env=dict(CHILD_ENV), shell=False, check=False)
-        except subprocess.TimeoutExpired:
-            return {'ok': False, 'error': 'TIMEOUT', 'stdout': '', 'truncated': False, 'results': []}
+            limit = _limit_process(proc)  # antes de enviar el código: el hijo espera su entrada
+            try:
+                out, _ = proc.communicate(payload, timeout=TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                return {'ok': False, 'error': 'TIMEOUT', 'stdout': '', 'truncated': False, 'results': []}
+        except ValueError:
+            proc.kill()
+            proc.communicate()
+            raise
+        finally:
+            if limit is not None:
+                _close_job(limit)
     if proc.returncode < 0:
         return {'ok': False, 'error': 'TIMEOUT', 'stdout': '', 'truncated': False, 'results': []}
-    if len(proc.stdout) > OUTPUT_LIMIT * 8:
+    if len(out) > OUTPUT_LIMIT * 8:
         return {'ok': False, 'error': 'OUTPUT_TOO_LARGE', 'stdout': '', 'truncated': False, 'results': []}
     try:
-        return json.loads(proc.stdout.decode('utf-8', 'replace') or '{}')
+        parsed = json.loads(out.decode('utf-8', 'replace') or '{}')
     except ValueError:
         return {'ok': False, 'error': 'RUNTIME', 'stdout': '', 'truncated': False, 'results': []}
+    if parsed.get('error') == 'NO_MEMORY_LIMIT':
+        raise ValueError(MEMORY_MSG)
+    return parsed
 
 
 def run(src):
@@ -167,5 +271,4 @@ def run(src):
 def run_cases(src, fn, cases):
     """Define el programa y llama a `fn` con cada caso [args, esperado]; devuelve el valor obtenido por cada uno."""
     calls = [{'fn': fn, 'args': args} for args, _ in cases]
-    result = _invoke(src, calls)
-    return result
+    return _invoke(src, calls)

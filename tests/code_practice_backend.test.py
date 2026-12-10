@@ -221,6 +221,54 @@ class Write(Base):
         self.assertIn('PLACEMENT_ATTEMPT_CONFLICT', str(ctx.exception))
 
 
+class Determinism(Base):
+    # Diez cadenas: dos ejecuciones con semillas de hash distintas coinciden con probabilidad de 1 entre 3.6 millones.
+    SET_ITEMS = '{"alfa", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa"}'
+    SET_CODE = 'print(list(' + SET_ITEMS + '))'
+    ORDER_REFERENCE = ('def suma_hasta(n):\n    items = list(' + SET_ITEMS + ')\n'
+                       '    return n * 0 + items.index("alfa") * 1000 + items.index("beta") * 100 + items.index("gamma") * 10 + items.index("delta")')
+
+    def test_predict_with_hash_dependent_output_is_discarded(self):
+        with self.assertRaises(ValueError) as ctx:
+            self.make_sequence('predict', [dict(PREDICT_OK, code=self.SET_CODE), dict(PREDICT_OK, code=self.SET_CODE)])
+        self.assertIn('no es determinista', str(ctx.exception))
+        self.assertEqual(self.stored_items(), 0)
+
+    def test_reference_whose_results_change_between_runs_is_discarded(self):
+        raw = dict(WRITE_RAW, reference=self.ORDER_REFERENCE)
+        with self.assertRaises(ValueError) as ctx:
+            self.make_sequence('write', [raw, raw])
+        self.assertIn('no es determinista', str(ctx.exception))
+        self.assertEqual(self.stored_items(), 0)
+
+
+class Types(Base):
+    def test_same_compares_types_not_just_values(self):
+        from learnscience import codigo
+        self.assertFalse(codigo._same(True, 1))
+        self.assertFalse(codigo._same(1, True))
+        self.assertFalse(codigo._same(False, 0))
+        self.assertTrue(codigo._same(1, 1))
+        self.assertTrue(codigo._same(2.0, 2))
+        self.assertFalse(codigo._same('1', 1))
+
+    def test_write_result_reports_code_cases_for_the_evidence_rule(self):
+        item = self.make('write', WRITE_RAW)
+        res = self.answer(item, code=WRITE_GOOD_CODE)
+        self.assertEqual(res['code_cases'], res['total'])
+        self.assertGreaterEqual(res['code_cases'], 4)
+
+
+class Status(Base):
+    def test_status_reports_the_flag_without_calling_the_model(self):
+        from learnscience import codigo
+        with patch.dict(os.environ, {'LEARNSCIENCE_CODE_RUN': '0'}):
+            self.assertFalse(codigo.code_status({})['enabled'])
+        with patch.dict(os.environ, {'LEARNSCIENCE_CODE_RUN': '1'}):
+            self.assertTrue(codigo.code_status({})['enabled'])
+        self.assertIn('/api/code/status', app.ROUTES)
+
+
 class Isolation(Base):
     def test_other_profile_cannot_answer_the_item(self):
         item = self.make('write', WRITE_RAW)

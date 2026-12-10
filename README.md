@@ -32,6 +32,8 @@ python app_legacy.py
 
 Ejecuta código en tu PC: actívalo solo si eres el único que usa este servidor.
 
+En Windows, el límite de memoria lo pone un Job Object; si no se puede establecer, la ejecución se niega (fallo cerrado). Ver `docs/code_practice_v1.md`. La prueba en Windows real aún no se ha ejecutado.
+
 ## Alojamiento, inicio de sesión y recordatorios
 
 Opcional; el uso con la IP de Tailscale (`LEARNSCIENCE_HOST=100.x.y.z`, sin contraseña) sigue igual. **Cambios respecto a antes:** sin contraseña el servidor ya no arranca en `0.0.0.0`, en una IP pública ni en una red privada que no sea Tailscale (192.168.x, 10.x…) salvo `LEARNSCIENCE_ALLOW_LAN_WITHOUT_AUTH=1`; la cabecera `Host` se valida y se añaden `X-Frame-Options`/`frame-ancestors`. Ver `docs/hosting_v1.md` (dónde correr la app, copias de seguridad) y `docs/hosting_ready_v1.md` (contrato: `LEARNSCIENCE_AUTH`, `python app_legacy.py --set-password`, calendario suscribible).

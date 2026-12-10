@@ -1,10 +1,11 @@
 """code_practice_v1: lista blanca de AST y ejecución en subproceso (learnscience/sandbox.py)."""
 import os
+import subprocess
 import sys
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -70,6 +71,70 @@ class Gate(unittest.TestCase):
         self.assertEqual(sandbox.TIMEOUT_S, 2)
         self.assertEqual(sandbox.OUTPUT_LIMIT, 10240)
 
+    def test_posix_child_env_is_empty(self):
+        with patch.object(sandbox.sys, 'platform', 'linux'):
+            self.assertEqual(sandbox.child_env(), {})
+
+    def test_windows_child_env_has_only_systemroot(self):
+        with patch.object(sandbox.sys, 'platform', 'win32'), patch.dict(os.environ, {'SYSTEMROOT': 'C:\\WINDOWS', 'LS_SECRET': 'x'}, clear=True):
+            self.assertEqual(sandbox.child_env(), {'SYSTEMROOT': 'C:\\WINDOWS'})
+
+    def test_windows_job_info_sets_memory_and_kill_on_close(self):
+        info = sandbox._job_info()
+        flags = info.BasicLimitInformation.LimitFlags
+        self.assertTrue(flags & sandbox.JOB_OBJECT_LIMIT_PROCESS_MEMORY)
+        self.assertTrue(flags & sandbox.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+        self.assertEqual(info.ProcessMemoryLimit, 256 * 1024 * 1024)
+
+    def test_windows_limit_failure_is_fail_closed(self):
+        class Proc:
+            _handle = 1234
+
+        class Kernel:
+            def __init__(self, job, info_ok, assign_ok):
+                self.job, self.info_ok, self.assign_ok = job, info_ok, assign_ok
+                self.CreateJobObjectW = lambda *a: job
+                self.SetInformationJobObject = lambda *a: info_ok
+                self.AssignProcessToJobObject = lambda *a: assign_ok
+                self.CloseHandle = lambda *a: 1
+
+        cases = [Kernel(0, 1, 1), Kernel(7, 0, 1), Kernel(7, 1, 0)]
+        for kernel in cases:
+            with self.subTest(job=kernel.job, info=kernel.info_ok, assign=kernel.assign_ok):
+                with patch.object(sandbox.sys, 'platform', 'win32'), patch.object(sandbox, '_kernel32', return_value=kernel):
+                    with self.assertRaises(ValueError) as ctx:
+                        sandbox._limit_process(Proc())
+                self.assertEqual(str(ctx.exception), sandbox.MEMORY_MSG)
+
+    def test_windows_without_kernel_api_fails_closed(self):
+        with patch.object(sandbox.sys, 'platform', 'win32'):
+            with self.assertRaises(ValueError) as ctx:
+                sandbox._limit_process(MagicMock())
+        self.assertIn('No se pudo limitar la memoria', str(ctx.exception))
+
+    def test_memory_limit_that_cannot_be_set_refuses_to_run(self):
+        if os.name != 'posix':
+            self.skipTest('en POSIX: el límite de memoria lo fija el hijo con setrlimit')
+        with patch.dict(os.environ, {'LEARNSCIENCE_CODE_RUN': '1'}), patch.object(sandbox, 'MEMORY_LIMIT', 2 ** 70):
+            with self.assertRaises(ValueError) as ctx:
+                sandbox.run('print(1)')
+        self.assertEqual(str(ctx.exception), sandbox.MEMORY_MSG)
+
+    def test_child_never_receives_the_parent_environment(self):
+        real = subprocess.Popen
+        seen = {}
+
+        def spy(*args, **kwargs):
+            seen.update(kwargs)
+            return real(*args, **kwargs)
+
+        with patch.dict(os.environ, {'LS_SECRET': 'valor-privado', 'LEARNSCIENCE_CODE_RUN': '1'}):
+            with patch.object(sandbox.subprocess, 'Popen', side_effect=spy):
+                result = sandbox.run('print(2)')
+        self.assertTrue(result['ok'])
+        self.assertNotIn('LS_SECRET', seen['env'])
+        self.assertEqual(seen['env'], sandbox.child_env())
+
 
 class Whitelist(unittest.TestCase):
     def test_every_forbidden_construct_is_rejected_with_a_message(self):
@@ -109,6 +174,12 @@ class Execution(unittest.TestCase):
         self.assertFalse(result['ok'])
         self.assertEqual(result['error'], 'TIMEOUT')
 
+    @unittest.skipUnless(os.name == 'posix', 'en Windows el límite lo pone el Job Object')
+    def test_gigabyte_allocation_hits_the_memory_limit(self):
+        result = sandbox.run('a = "a" * 10 ** 9\nprint(len(a))')
+        self.assertFalse(result['ok'])
+        self.assertEqual(result.get('message'), 'MemoryError')
+
     def test_huge_output_is_truncated(self):
         result = sandbox.run('print("x" * 200000)')
         self.assertTrue(result['ok'])
@@ -120,8 +191,7 @@ class Execution(unittest.TestCase):
         self.assertFalse(result['ok'])
         self.assertEqual(result['error'], 'RUNTIME')
 
-    def test_child_environment_is_empty_and_program_cannot_import_os(self):
-        self.assertEqual(sandbox.CHILD_ENV, {})
+    def test_program_cannot_import_os_to_read_the_environment(self):
         os.environ['LS_SECRET_PROBE'] = 'visible'
         try:
             result = sandbox.run('print(1)')

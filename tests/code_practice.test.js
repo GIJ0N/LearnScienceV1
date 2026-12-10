@@ -66,7 +66,7 @@ describe_('evidencia: solo escritura, sin ayuda, primera respuesta', () => {
   });
   it('con elegibilidad crea EVIDENCE determinista con evaluador code-tests-v1', () => {
     const g = goal();
-    const prepared = policy.codeEvidenceEvent(g, nodes[0], { status: 'CORRECT', evidence_eligible: true, kind: 'write', error_type: 'none' }, 'att-2', 'código', 80);
+    const prepared = policy.codeEvidenceEvent(g, nodes[0], { status: 'CORRECT', evidence_eligible: true, kind: 'write', error_type: 'none', code_cases: 5, help_used: 0 }, 'att-2', 'código', 80, { item_id: 'code-x', prompt: 'Escribe la función' });
     assert.ok(prepared);
     assert.equal(prepared.event.evidence_role, 'learning', 'el evento es aprendizaje; commitRecord lo registra como EVIDENCE');
     assert.equal(prepared.event.phase, 'INDEPENDENT');
@@ -75,6 +75,7 @@ describe_('evidencia: solo escritura, sin ayuda, primera respuesta', () => {
     assert.equal(prepared.event.production_kind, 'code_tests');
     assert.equal(prepared.event.help_used, 0);
     assert.equal(prepared.event.attempt_id, 'att-2');
+    assert.equal(prepared.event.code_cases, 5);
   });
   it('un fallo o un UNKNOWN no crea evidencia positiva', () => {
     const g = goal();
@@ -82,6 +83,28 @@ describe_('evidencia: solo escritura, sin ayuda, primera respuesta', () => {
     assert.equal(policy.codeEvidenceEvent(g, nodes[0], { status: 'UNKNOWN', evidence_eligible: false, kind: 'write' }, 'att-4', '', null), null);
   });
 
+});
+
+describe_('interfaz: predecir con varias líneas, identidad estable del intento y sin pistas', () => {
+  it('la predicción usa un área multilínea, no una línea', () => {
+    assert.ok(/const out=E\('textarea'\)/.test(part), 'predecir usa textarea');
+    assert.equal(/const out=E\('input'\)/.test(part), false, 'ya no hay input de una línea para predecir');
+  });
+  it('el intento se guarda por ítem, no se regenera en cada render', () => {
+    assert.ok(part.includes("const attemptId=codeUI.attemptId||(codeUI.attemptId=newId('attempt'))"));
+    assert.equal(/const attemptId=newId\('attempt'\);\n/.test(part), false);
+  });
+  it('dice que esta versión no da pistas', () => {
+    assert.ok(part.includes('Esta versión no da pistas.'));
+    assert.equal(part.includes('Sin pistas en esta versión'), false);
+  });
+  it('la tarjeta no ofrece «Practicar código» si la ejecución está apagada', () => {
+    const card = part.slice(part.indexOf('function codeCard('), part.indexOf('function codeGoal('));
+    const gate = card.indexOf("if(codeRunState!==true)");
+    const button = card.indexOf("B('Practicar código'");
+    assert.ok(gate > 0 && button > gate, 'la comprobación del estado va antes del botón');
+    assert.ok(part.includes("fetch('/api/code/status'"), 'consulta el estado del servidor');
+  });
 });
 
 describe_('interfaz: texto del aprendiz sin HTML ni red', () => {
