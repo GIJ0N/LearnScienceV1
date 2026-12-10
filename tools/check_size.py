@@ -35,7 +35,8 @@ LIMITS = {
     "learnscience/dominios.py": 40960,
     # case_log_v1: bitácora de casos y debrief (módulo nuevo, mínimo 40 KB).
     "learnscience/bitacora.py": 40960,
-    "app.js": 660510,
+    # app.js es el resultado de concatenar web/; el control real es por parte. Límite holgado solo como alarma de crecimiento total.
+    "app.js": 900000,
     "memory_store.py": 122763,
     # refactor_r3: cada parte de web/ (app.js es su concatenación). Tamaño de la parte al dividir + 15 %, mínimo 40 KB.
     "web/00-base.js": 40960,
