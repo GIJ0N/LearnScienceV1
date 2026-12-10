@@ -85,7 +85,7 @@ function codeView(){
 function codeItemView(box,goal,node){
  const item=codeUI.item;
  box.append(E('h3',CODE_KIND_LABELS[codeUI.kind]));
- box.append(E('p',item.prompt||''));
+ box.append(X('p',item.prompt||''));
  box.append(E('small','Esta versión no da pistas. El resultado crea evidencia solo si escribes la función sin ayuda y pasan todos los casos.'));
  const attemptId=codeUI.attemptId||(codeUI.attemptId=newId('attempt'));
  const send=(payload,answerText)=>task('Comprobando…',async()=>{
