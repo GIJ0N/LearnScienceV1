@@ -681,3 +681,13 @@ Límites: fórmula ≤ 240 caracteres, ≤ 400 tokens, ≤ 600 nodos, profundida
 Superíndices sin base (`30^\circ C`, `25 ^\circ C`) se pintan como `30°C` sin «^» suelto (la base vacía se acepta solo como `^`/`_` tras un espacio o al inicio del tramo). `repair_latex_escapes` repara una racha de UNA letra (`\n`+`e`, `\n`+`u`, `\t`+`o`) solo si el valor es matemática (contiene `$` o un comando de 2+ letras): en prosa, un salto real seguido de «e», «u» u «o» NO se convierte en `\ne`, `\nu`, `\to`. Limitación conocida: un `\nu` suelto en prosa sin `$` tampoco se repara.
 
 Mutaciones comprobadas: volver a rechazar la fórmula entera ante un comando desconocido (`\foo{x} produce MathML` falla) y quitar `\lim` de la detección sin `$` (falla la batería). Lo que no se valida: Gemini real, Safari y iPhone, y el resultado visual de cada símbolo en Chromium más allá de `browser_smoke`.
+## language_practice_v1 (idiomas)
+
+- `node tests/language_practice.test.js` y `python tests/language_practice_backend.test.py` (CI: «Run language practice tests»).
+- Cubre: calificación determinista y «casi» por acento, alternativas, Leitner, dominio (2 días, ≥7 días), límite de 3000 palabras,
+  dictado palabra por palabra, actividad oculta sin voz, paso 1 de retroalimentación sin forma correcta, paso 2 solo para lo no
+  resuelto, validadores de lote y de errores (fragmento no literal descartado), perfil ajeno rechazado antes del modelo, y que
+  ningún evento LANG_* cambie cobertura ni evidencia.
+- Mutaciones (cada una debe hacer fallar una prueba): aceptar «casi» como acierto; revelar la forma correcta en el paso 1; aceptar
+  un fragmento que no es literal.
+- Revisión: borrador restaurado tras render, paso 1 con subrayado sin forma correcta y paso 2 solo para lo no resuelto (DOM simulado), voces tardías, atributos de campo, dictado por alineación.

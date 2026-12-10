@@ -2328,7 +2328,7 @@ function dailyHero(actions,goal,activeRepair,blocked,primary=true){
  const head=rest.slice(0,1),tail=rest.slice(1),more=E('details');if(!primary)for(const x of tail)if(x.type==='button'&&!x.className)x.className='quiet';more.className='more-practice';if(tail.length)more.append(E('summary','Más práctica'),...tail);
  actions.replaceChildren(btn,...head);return tail.length?more:null
 }
-function dashboard(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];app.replaceChildren();nav();entryCards(goal);app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(caseLogCard(goal));app.append(sysModelCard(goal));let b=block(goal.goal,'goal-hero'),rq=reviewQueue(goal,Date.now()),due=rq.ordered.map(id=>goal.reviews.find(r=>r.id===id)),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),copy=E('div'),stats=E('div'),actions=E('div');copy.className='hero-copy';stats.className='goal-stats';actions.className='action-row';copy.append(E('p',blockedByOther?`La reparación pendiente de «${blocker.goal}» se conserva. Puedes explorar este mapa, pero debes volver a ella antes de iniciar otra práctica.`:activeRepair?'Hay una reparación activa. La siguiente acción continúa ese contexto antes de abrir otra práctica.':'Tu mapa combina estructura del objetivo y evidencia individual sin inferir dominio por cercanía.'));{let notice=policyNoticeView(goal);if(notice)copy.append(notice)}for(let [value,label] of [[due.length,'repasos pendientes'],[masteredCount(goal),'habilidades con evidencia inicial suficiente'],[goal.nodes.length,'habilidades en el mapa']]){let stat=E('div');stat.className='stat';stat.append(E('strong',String(value)),E('span',label));stats.append(stat)}let continueButton=blockedByOther?B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id)):B(activeRepair?'Continuar reparación':'Seguir aprendiendo',()=>{page='session';activeRepair?render():chooseNext(goal)});actions.append(continueButton);{let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(activeRepair&&!blockedByOther&&ep&&!ep.closed_at)actions.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}if(!activeRepair&&!blockedByOther){actions.append(B('Tengo siete minutos',()=>startBrief(goal)));if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)actions.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));if(goal.criterion_draft?.activity)actions.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')){actions.append(B('Continuar la práctica en curso',()=>{page='session';render()}));let wait=E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).');actions.append(wait)}if(compositionAvailable(goal))actions.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));if(mixedAvailable(goal))actions.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));if(errorHuntAvailable(goal))actions.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));if(betoAvailable(goal))actions.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));if(challengeAvailable(goal))actions.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));if(caseAvailable(goal))actions.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));if(productionAvailable(goal))actions.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));if(goal.challenge&&goal.challenge.status==='active')actions.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));actions.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()}))}else{let message=E('p',blockedByOther?'La exploración no cambió la reparación pendiente ni el borrador de esta meta.':'Para proteger el contexto activo, las nuevas prácticas y repasos están disponibles después de pausar o cerrar la reparación.');message.className='feedback-note';copy.append(message)}const plan=studyPlan(goal,now()),pathPrimary=Boolean(!blockedByOther&&!activeRepair&&plan.next&&plan.groups.some(x=>x.topics.some(t=>t.node_id===plan.next.node_id)));if(pathPrimary&&continueButton.className!=='quiet')continueButton.className='quiet';const more=dailyHero(actions,goal,activeRepair,blockedByOther,!pathPrimary);copy.append(actions);b.append(copy);if(dailySync(goal))save();if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);dailyGoalPanel(block('Tu constancia'));if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);{const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,!pathPrimary);pathView(box,plan,goal,!blockedByOther,pathPrimary);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}if(more){const holder=E('section');holder.className='box';holder.append(more);app.append(holder)}{const holder=E('section');holder.className='box';holder.append(stats);app.append(holder)}if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);let list=block('Cobertura del objetivo');for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}app.append(B('Guardar respaldo',()=>task('Preparando respaldo…',backup),true))}
+function dashboard(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];app.replaceChildren();nav();entryCards(goal);app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(caseLogCard(goal));{let lc=langCard(goal);if(lc)app.append(lc)}app.append(sysModelCard(goal));let b=block(goal.goal,'goal-hero'),rq=reviewQueue(goal,Date.now()),due=rq.ordered.map(id=>goal.reviews.find(r=>r.id===id)),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),copy=E('div'),stats=E('div'),actions=E('div');copy.className='hero-copy';stats.className='goal-stats';actions.className='action-row';copy.append(E('p',blockedByOther?`La reparación pendiente de «${blocker.goal}» se conserva. Puedes explorar este mapa, pero debes volver a ella antes de iniciar otra práctica.`:activeRepair?'Hay una reparación activa. La siguiente acción continúa ese contexto antes de abrir otra práctica.':'Tu mapa combina estructura del objetivo y evidencia individual sin inferir dominio por cercanía.'));{let notice=policyNoticeView(goal);if(notice)copy.append(notice)}for(let [value,label] of [[due.length,'repasos pendientes'],[masteredCount(goal),'habilidades con evidencia inicial suficiente'],[goal.nodes.length,'habilidades en el mapa']]){let stat=E('div');stat.className='stat';stat.append(E('strong',String(value)),E('span',label));stats.append(stat)}let continueButton=blockedByOther?B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id)):B(activeRepair?'Continuar reparación':'Seguir aprendiendo',()=>{page='session';activeRepair?render():chooseNext(goal)});actions.append(continueButton);{let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(activeRepair&&!blockedByOther&&ep&&!ep.closed_at)actions.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}if(!activeRepair&&!blockedByOther){actions.append(B('Tengo siete minutos',()=>startBrief(goal)));if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)actions.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));if(goal.criterion_draft?.activity)actions.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')){actions.append(B('Continuar la práctica en curso',()=>{page='session';render()}));let wait=E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).');actions.append(wait)}if(compositionAvailable(goal))actions.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));if(mixedAvailable(goal))actions.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));if(errorHuntAvailable(goal))actions.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));if(betoAvailable(goal))actions.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));if(challengeAvailable(goal))actions.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));if(caseAvailable(goal))actions.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));if(productionAvailable(goal))actions.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));if(goal.challenge&&goal.challenge.status==='active')actions.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));actions.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()}))}else{let message=E('p',blockedByOther?'La exploración no cambió la reparación pendiente ni el borrador de esta meta.':'Para proteger el contexto activo, las nuevas prácticas y repasos están disponibles después de pausar o cerrar la reparación.');message.className='feedback-note';copy.append(message)}const plan=studyPlan(goal,now()),pathPrimary=Boolean(!blockedByOther&&!activeRepair&&plan.next&&plan.groups.some(x=>x.topics.some(t=>t.node_id===plan.next.node_id)));if(pathPrimary&&continueButton.className!=='quiet')continueButton.className='quiet';const more=dailyHero(actions,goal,activeRepair,blockedByOther,!pathPrimary);copy.append(actions);b.append(copy);if(dailySync(goal))save();if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);dailyGoalPanel(block('Tu constancia'));if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);{const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,!pathPrimary);pathView(box,plan,goal,!blockedByOther,pathPrimary);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}if(more){const holder=E('section');holder.className='box';holder.append(more);app.append(holder)}{const holder=E('section');holder.className='box';holder.append(stats);app.append(holder)}if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);let list=block('Cobertura del objetivo');for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}app.append(B('Guardar respaldo',()=>task('Preparando respaldo…',backup),true))}
 async function session(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);let s=goal.session;if(goal.placement?.summary_pending&&!topContext(goal)){placementSummaryView(goal);return}if(goal.placement&&PLACEMENT_ACTIVE_STATES.has(goal.placement.status)&&!topContext(goal)){await placementSession(goal);return}if(goal.challenge&&goal.challenge.status&&!topContext(goal)){await challengeSession(goal);return}if(goal.beto&&goal.beto.status&&!topContext(goal)){await betoSession(goal);return}if(goal.production&&goal.production.status&&!topContext(goal)){await productionSession(goal);return}if(goal.mixed&&goal.mixed.status&&!topContext(goal)){await mixedSession(goal);return}if(s.mode==='DIAGNOSTIC'&&(!s.tutor_decision||s.tutor_decision.node_id!==s.node)){chooseNext(goal,{reselect:true});return}app.replaceChildren();nav();topicHintCard(goal);let b=block(goal.goal,'activity-panel'),action=nextLearningAction(goal),kicker=E('p',topContext(goal)?'Reparación activa':'Actividad principal');kicker.className='activity-kicker';b.prepend?.(kicker);if((milestoneActive(goal)||closureActive(goal))&&!topContext(goal)){topicClosureScreen(b,goal);return}let why=E('details'),attachWhy=()=>{if(why.children.length>1&&!why.attached){why.attached=true;b.append(why)}};why.className='why';why.append(E('summary','Por qué esta actividad'));if(s.brief_mode)b.append(E('p','Sesión breve: '+(s.brief_reason||'continuar el punto pendiente de mayor prioridad.')),B('Pausar y volver a la ruta',()=>pauseBrief(goal),true));
 if(pendingRepairDiagnosisPanel(b,goal))return;
 tutorExplanation(why,goal);if(s.node&&!topContext(goal)&&s.mode!=='CONFIRMATION')b.append(B('Continuar con pendientes',()=>continuePending(goal),true));
@@ -2640,7 +2640,7 @@ function topicClosurePage(){
 }
 // topic_closure_v1 END
 const RESTORABLE_PAGES=new Set(['session','dashboard','plan','expert','learning','criteria','report','sources','case','mentor']);
-function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
+function render(){if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(page==='idiomas')langView();else if(g()?.session?.mode==='CONTEXT'){app.replaceChildren();nav();let box=block(g().goal);tutorExplanation(box,g());contextScreen(box,g())}else session()}
 function setClockForTests(fn){clock=typeof fn==='function'?fn:()=>Date.now();return clock}
 function setStoreForTests(value){store=value;page='session';return store}
 function setProfileForTests(value,currentRevision=1){activeProfile=value;revision=currentRevision;return activeProfile}
@@ -3224,3 +3224,257 @@ function sysModelView(){
 }
 
 if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{SYSTEM_MODEL_VERSION,SYS_MAX_PREDICTIONS,SYS_CHAIN_MAX,SYS_OPTIONS,SYS_TYPE_ORDER,sysModel,sysChains,sysQuestionFor,sysQuestion,sysDiagnosticQuestion,sysDiagnosticEvent,sysColumns,sysAccuracy,sysFlagRelation,sysSetModel,sysRecordPrediction,sysActiveRelations,sysModelCard,sysModelView,sysAllQuestions,sysPredictionsToday,sysCanAsk,sysAnsweredToday});}
+// language_practice_v1 (cliente): vocabulario con repaso espaciado, escritura con autocorrección, dictado y métricas.
+// Todo es formativo: nada de esto crea EVIDENCE, cobertura, placementStatuses ni lecciones. Cada registro queda como
+// evento LANG_* con creates_evidence:false. La calificación de palabras y dictado es determinista y vive aquí;
+// el servidor solo propone palabras y señala errores (idiomas.py).
+const LANG_VERSION='language_practice_v1',LANG_VOCAB_MAX=3000,LANG_INTERVALS=Object.freeze([1,3,7,14,30]),LANG_REVIEWS_KEEP=60;
+const LANG_MCER=Object.freeze(['','A1','A2','B1','B2','C1','C2']);
+const LANG_ERROR_TYPES=Object.freeze(['concordancia','tiempo verbal','preposición','vocabulario','ortografía','orden']);
+const LANG_NOTICE='Esto practica escucha con voz sintética; no reemplaza voces reales. La app no puede comprobar tu pronunciación.';
+let langUI=null;
+
+// Normalización base: sin mayúsculas, sin signos, espacios colapsados. Los acentos se conservan.
+function langNorm(text){return String(text??'').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+// Para detectar «casi»: igual que langNorm pero sin acentos.
+function langFold(text){return langNorm(text).normalize('NFD').replace(/\p{M}/gu,'')}
+function langAddDays(day,n){let [y,m,d]=String(day).split('-').map(Number),t=new Date(Date.UTC(y,m-1,d+n));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')}
+function langDayDiff(a,b){let [ya,ma,da]=a.split('-').map(Number),[yb,mb,db]=b.split('-').map(Number);return Math.round((Date.UTC(yb,mb-1,db)-Date.UTC(ya,ma-1,da))/86400000)}
+
+// Calificación: «ok» acierto; «casi» solo falla un acento (no cuenta como acierto y se avisa); «fallo» en otro caso.
+// español→meta: solo la palabra. meta→español: la traducción o sus alternativas.
+function langGrade(answer,card,direction){
+  let expected=direction==='native_to_target'?[card.word]:[card.translation,...(card.alts||[])];
+  let typed=langNorm(answer);
+  if(!typed)return 'fallo';
+  if(expected.some(e=>langNorm(e)===typed))return 'ok';
+  if(expected.some(e=>langFold(e)===langFold(answer)))return 'casi';
+  return 'fallo';
+}
+
+// Leitner: acierto sube de nivel y programa el siguiente repaso; fallo vuelve al nivel 0 (repaso a 1 día); «casi» no cambia nada.
+function langSchedule(card,result,day){
+  if(result==='casi')return {...card};
+  if(result==='ok'){let level=Math.min((card.level||0)+1,LANG_INTERVALS.length-1);return {...card,level,due:langAddDays(day,LANG_INTERVALS[level])}}
+  return {...card,level:0,due:langAddDays(day,LANG_INTERVALS[0])};
+}
+
+// Dominio: 2 aciertos sin ayuda en días distintos, y el último al menos 7 días después del primero.
+function langMastered(card){
+  let days=[...new Set((card.reviews||[]).filter(r=>r.result==='ok'&&r.unaided).map(r=>r.day))].sort();
+  return days.length>=2&&langDayDiff(days[0],days[days.length-1])>=7;
+}
+function langMetrics(goal){let vocab=Array.isArray(goal?.vocab)?goal.vocab:[];return {dominated:vocab.filter(langMastered).length,total:vocab.length,dictation:langDictationMetrics(goal)}}
+
+function langCardAvailable(goal){return Boolean(goal?.domain_profile==='language'&&goal.language?.target&&Array.isArray(goal.vocab)&&goal.vocab.length)}
+function langVoiceAvailable(lang,voices){
+  let base=String(lang||'').toLowerCase().split('-')[0];
+  return Array.isArray(voices)&&voices.some(v=>String(v?.lang||'').toLowerCase().split(/[-_]/)[0]===base);
+}
+function langDictationAvailable(goal,voices){return langCardAvailable(goal)&&langVoiceAvailable(goal.language.target,voices)}
+
+function langFind(goal,id){let card=(goal.vocab||[]).find(c=>c&&c.id===id);if(!card)throw Error('Esa palabra ya no existe.');return card}
+function langEvent(goal,type,fields,at){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type,version:LANG_VERSION,...fields,creates_evidence:false,at})}
+
+// Alta de palabras. Rechaza duplicados normalizados (guardados o del mismo lote) y el límite de 3000.
+function langAddWords(goal,words,at=now()){
+  goal.vocab=Array.isArray(goal.vocab)?goal.vocab:[];
+  if(goal.vocab.length+words.length>LANG_VOCAB_MAX)throw Error(`Esta meta ya tiene ${LANG_VOCAB_MAX} palabras; no caben más.`);
+  let seen=new Set(goal.vocab.map(c=>langNorm(c.word)));
+  let day=dailyDate(at),added=[];
+  for(let w of words){
+    let key=langNorm(w.word);
+    if(!key)throw Error('Una palabra está vacía.');
+    if(seen.has(key))throw Error(`La palabra «${w.word}» ya está guardada.`);
+    seen.add(key);
+    added.push({id:newId('vocab'),word:w.word,translation:w.translation,example:w.example,alts:[...(w.alts||[])],note:w.note||'',level:0,due:day,created_at:at,reviews:[]});
+  }
+  goal.vocab=[...goal.vocab,...added];
+  langEvent(goal,'LANG_WORDS_ADDED',{count:added.length},at);
+  return added;
+}
+
+// Repaso de una tarjeta. «casi» no registra revisión ni mueve la tarjeta: se vuelve a pedir.
+function langReview(goal,cardId,direction,answer,at=now()){
+  let card=langFind(goal,cardId),result=langGrade(answer,card,direction);
+  if(result==='casi')return result;
+  let day=dailyDate(at),next=langSchedule(card,result,day);
+  next.reviews=[...(card.reviews||[]),{day,direction,result,unaided:true}].slice(-LANG_REVIEWS_KEEP);
+  goal.vocab=goal.vocab.map(c=>c.id===cardId?next:c);
+  langEvent(goal,'LANG_REVIEW',{card_id:cardId,direction,result,day},at);
+  return result;
+}
+
+// Dictado: alineación por distancia de edición entre palabras (no posicional). Sustituir cuesta 1; faltar o sobrar, 1 cada una.
+function langAlign(exp,got){
+  let n=exp.length,m=got.length,d=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=0;i<=n;i++)d[i][0]=i;for(let j=0;j<=m;j++)d[0][j]=j;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)d[i][j]=Math.min(d[i-1][j-1]+(exp[i-1]===got[j-1]?0:1),d[i-1][j]+1,d[i][j-1]+1);
+  let i=n,j=m,ops=[];
+  while(i>0||j>0){
+    if(i>0&&j>0&&d[i][j]===d[i-1][j-1]+(exp[i-1]===got[j-1]?0:1)){let ok=exp[i-1]===got[j-1];ops.push({op:ok?'match':'sub',expected:exp[i-1],typed:got[j-1],ok});i--;j--}
+    else if(i>0&&d[i][j]===d[i-1][j]+1){ops.push({op:'missing',expected:exp[i-1],typed:'',ok:false});i--}
+    else{ops.push({op:'extra',expected:'',typed:got[j-1],ok:false});j--}
+  }
+  return ops.reverse();
+}
+function langDictationDiff(expected,typed){
+  let exp=langNorm(expected).split(' ').filter(Boolean),got=langNorm(typed).split(' ').filter(Boolean);
+  let words=langAlign(exp,got);
+  let correct=words.filter(w=>w.ok).length,missing=words.filter(w=>w.op==='missing').length,extra=words.filter(w=>w.op==='extra').length;
+  return {ok:correct===exp.length&&extra===0,words,correct,total:exp.length,missing,extra};
+}
+function langDictationMetrics(goal){
+  let ev=(goal?.events||[]).filter(e=>e&&e.type==='LANG_DICTATION');
+  return {sentences:ev.length,correct:ev.reduce((a,e)=>a+(e.correct_words||0),0),total:ev.reduce((a,e)=>a+(e.total_words||0),0)};
+}
+
+// Retroalimentación: el paso 1 solo muestra fragmento, tipo y pista (nunca la forma correcta).
+function langFeedbackView(errors){return (errors||[]).map(e=>({id:e.id,fragment:e.fragment,type:e.type,hint:e.hint}))}
+// El paso 2 da la forma correcta solo para lo que no se resolvió.
+function langRecheckMerge(errors,results){
+  return (errors||[]).map(e=>{let r=(results||[]).find(x=>x.id===e.id)||{resolved:false};let resolved=r.resolved===true;
+    return {id:e.id,fragment:e.fragment,type:e.type,hint:e.hint,resolved,...(resolved?{}:{correct:r.correct})}});
+}
+
+// Interfaz: tarjeta en el mapa y página de práctica. Solo para metas con perfil de idiomas.
+function langGoto(p,ui={}){langUI={...(langUI||{}),...ui};page=p;render()}
+function langGoal(){return store.goals.find(x=>x&&x.id===langUI?.goalId)||g()}
+// Campos de respuesta: sin corrector ni mayúsculas automáticas, con el idioma meta.
+function langInput(el,lang){el.spellcheck=false;el.autocapitalize='none';el.autocomplete='off';el.autocorrect='off';el.setAttribute?.('autocorrect','off');el.lang=lang||'';return el}
+// Las voces suelen llegar después de la primera lectura: se escucha «voiceschanged» una sola vez y se vuelve a pintar.
+let langVoiceWatch=false;
+function langVoices(){
+  if(typeof speechSynthesis==='undefined'||!speechSynthesis.getVoices)return [];
+  let voices=speechSynthesis.getVoices()||[];
+  if(!voices.length&&!langVoiceWatch&&speechSynthesis.addEventListener){
+    langVoiceWatch=true;
+    speechSynthesis.addEventListener('voiceschanged',()=>{if(page==='idiomas')render()},{once:true});
+  }
+  return voices;
+}
+function langCard(goal){
+  if(!goal||goal.domain_profile!=='language')return null;
+  let box=E('section');box.className='box';
+  let m=langMetrics(goal);
+  box.append(E('p',`Vocabulario: ${m.total} palabras · dominadas: ${m.dominated} de ${m.total}`));
+  box.append(E('small',`Dictado: ${m.dictation.correct} de ${m.dictation.total} palabras correctas en ${m.dictation.sentences} frases`));
+  box.append(B('Vocabulario y escritura',()=>langGoto('idiomas',{goalId:goal.id}),true));
+  return box;
+}
+function langHighlight(text,errors){
+  let out=E('p'),pos=0;
+  let marks=errors.map(e=>({e,at:text.indexOf(e.fragment)})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at);
+  for(let {e,at} of marks){
+    if(at<pos)continue;
+    out.append(text.slice(pos,at));
+    let mark=E('u',e.fragment);mark.title=e.type;out.append(mark);
+    pos=at+e.fragment.length;
+  }
+  out.append(text.slice(pos));
+  return out;
+}
+function langSetupBlock(goal){
+  let box=block('Idioma y nivel');
+  let target=E('input'),native=E('input'),mcer=E('select');
+  target.value=goal.language?.target||'';target.placeholder='Idioma meta, p. ej. en';
+  native.value=goal.language?.native||'es';native.placeholder='Tu lengua materna';
+  for(let level of LANG_MCER){let o=E('option',level||'No lo sé');o.value=level;if((goal.language?.mcer||'')===level)o.selected=true;mcer.append(o)}
+  box.append(E('p','Idioma meta'),target,E('p','Lengua materna'),native,E('p','Nivel MCER (si lo sabes)'),mcer);
+  box.append(B('Guardar idioma',()=>{try{let t=target.value.trim();if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(t))throw Error('Escribe el idioma meta con código, p. ej. en o pt-BR.');goal.language={target:t,native:native.value.trim()||'es',mcer:mcer.value};save();render()}catch(e){note(e.message||String(e),true)}},true));
+  return box;
+}
+function langWordsBlock(goal){
+  let box=block('Palabras nuevas por frecuencia');
+  let topic=E('input'),band=E('select');topic.placeholder='Tema, p. ej. compras en la tienda';
+  for(let i=1;i<=10;i++){let o=E('option',`Banda ${i}`);o.value=String(i);band.append(o)}
+  box.append(topic,band);
+  let list=E('div');box.append(list);
+  if(langUI?.proposal)for(let w of langUI.proposal.words){list.append(E('p',`${w.word} — ${w.translation}`),E('small',w.example))}
+  box.append(B('Pedir hasta 12 palabras',()=>task('Preparando palabras…',async()=>{
+    let out=await api('/api/lang/words',{goal_id:goal.id,topic:topic.value,band:Number(band.value)});
+    langUI={...(langUI||{}),proposal:out};render();
+  })));
+  if(langUI?.proposal)box.append(B('Guardar este lote',()=>{try{langAddWords(goal,langUI.proposal.words,now());langUI={...langUI,proposal:null};save();render()}catch(e){note(e.message||String(e),true)}}),B('Descartar',()=>{langUI={...langUI,proposal:null};render()},true));
+  return box;
+}
+function langReviewBlock(goal){
+  let box=block('Repaso de hoy');
+  if(langUI?.reveal){let r=langUI.reveal;box.append(E('p',`Respuesta correcta: ${r.word} = ${r.translation}${r.alts?.length?' (también: '+r.alts.join(', ')+')':''}`))}
+  let today=dailyDate(now());
+  let due=(goal.vocab||[]).filter(c=>c.due<=today).slice(0,10);
+  if(!due.length){box.append(E('p','No hay palabras para repasar hoy.'));return box}
+  let card=due[0],direction=(card.reviews||[]).length%2?'native_to_target':'target_to_native';
+  let prompt=direction==='native_to_target'?card.translation:card.word;
+  box.append(E('p',`${direction==='native_to_target'?'Escribe en '+goal.language.target:'Escribe en '+goal.language.native}: ${prompt}`));
+  let input=langInput(E('input'),direction==='native_to_target'?goal.language.target:goal.language.native);box.append(input);
+  let reveal=(result)=>({word:card.word,translation:card.translation,alts:card.alts||[],result});
+  box.append(B('Comprobar',()=>{try{let r=langReview(goal,card.id,direction,input.value,now());langUI={...(langUI||{}),reveal:r==='fallo'?reveal(r):null};save();render();if(r==='casi')note('Casi: solo falla un acento. Escríbela de nuevo; no cuenta como acierto.',true)}catch(e){note(e.message||String(e),true)}}),
+    B('Ver respuesta (cuenta como fallo)',()=>{langReview(goal,card.id,direction,'',now());langUI={...(langUI||{}),reveal:reveal('fallo')};save();render()},true));
+  return box;
+}
+function langWritingBlock(goal){
+  let box=block('Escribe y corrige');
+  let text=langInput(E('textarea'),goal.language.target);text.maxLength=600;text.value=langUI?.draft||'';
+  text.oninput=()=>{langUI={...(langUI||{}),draft:text.value}};
+  box.append(text);
+  let out=E('div');box.append(out);
+  box.append(B('Pedir revisión',()=>task('Revisando…',async()=>{
+    let draft=text.value;
+    let res=await api('/api/lang/feedback',{goal_id:goal.id,text:draft});
+    langUI={...(langUI||{}),draft,feedback:{text:draft,errors:res.errors,corrected:draft,results:null}};
+    render();
+  })));
+  let fb=langUI?.feedback;
+  if(fb&&fb.errors.length){
+    out.append(langHighlight(fb.text,fb.errors));
+    for(let e of langFeedbackView(fb.errors))out.append(E('p',`${e.fragment}: ${e.type}. ${e.hint}`));
+    let corrected=langInput(E('textarea'),goal.language.target);corrected.maxLength=600;corrected.value=fb.corrected||fb.text;
+    corrected.oninput=()=>{langUI={...langUI,feedback:{...langUI.feedback,corrected:corrected.value}}};
+    box.append(E('p','Corrige tu texto, sin ver la respuesta:'),corrected);
+    box.append(B('Comprobar mi corrección',()=>task('Comprobando…',async()=>{
+      let cur=langUI.feedback;
+      let res=await api('/api/lang/feedback/recheck',{goal_id:goal.id,text:cur.text,corrected:corrected.value,errors:cur.errors});
+      let merged=langRecheckMerge(cur.errors,res.results);
+      langEvent(goal,'LANG_FEEDBACK',{errors:cur.errors.length,resolved:merged.filter(m=>m.resolved).length},now());save();
+      langUI={...langUI,feedback:{...cur,corrected:corrected.value,results:merged}};
+      render();
+    })));
+    if(fb.results)for(let m of fb.results)out.append(E('p',m.resolved?`✓ ${m.fragment}: resuelto`:`○ ${m.fragment}: forma correcta «${m.correct}»`));
+  }
+  return box;
+}
+function langDictationBlock(goal){
+  let box=block('Escucha (dictado)');
+  let voices=langVoices();
+  if(!langDictationAvailable(goal,voices)){box.append(E('p','Esta actividad necesita una voz del navegador para tu idioma meta, y no hay ninguna en este dispositivo.'));return box}
+  let cards=(goal.vocab||[]).filter(c=>c.example);
+  let card=cards[(langUI?.dictIndex||0)%cards.length];
+  box.append(E('small',LANG_NOTICE));
+  let speak=(rate)=>{if(typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined')return;let u=new SpeechSynthesisUtterance(card.example);u.lang=goal.language.target;u.rate=rate;speechSynthesis.speak(u)};
+  box.append(B('Escuchar',()=>speak(1)),B('Más lento',()=>speak(0.6),true));
+  let input=langInput(E('input'),goal.language.target);box.append(input);
+  let result=E('div');box.append(result);
+  box.append(B('Comprobar dictado',()=>{let d=langDictationDiff(card.example,input.value);
+    result.replaceChildren(E('p',d.ok?'Dictado completo':`${d.correct} de ${d.total} palabras correctas`));
+    for(let w of d.words)if(!w.ok)result.append(E('p',w.op==='extra'?`Sobra «${w.typed}»`:w.op==='missing'?`Falta «${w.expected}»`:`Esperaba «${w.expected}», escribiste «${w.typed}»`));
+    langEvent(goal,'LANG_DICTATION',{card_id:card.id,correct_words:d.correct,total_words:d.total},now());save();
+  }));
+  box.append(B('Otra frase',()=>{langUI={...(langUI||{}),dictIndex:(langUI?.dictIndex||0)+1};render()},true));
+  return box;
+}
+function langView(){
+  let goal=langGoal();
+  if(!goal||goal.domain_profile!=='language'){page='dashboard';render();return}
+  app.replaceChildren();nav();
+  let m=langMetrics(goal);
+  let head=block('Vocabulario y escritura · '+goal.goal);
+  head.append(E('p',`Dominadas: ${m.dominated} de ${m.total} palabras. Dominio = acertadas sin ayuda en 2 repasos en días distintos, el último al menos 7 días después del primero.`));
+  head.append(E('p',`Dictado: ${m.dictation.correct} de ${m.dictation.total} palabras correctas en ${m.dictation.sentences} frases.`));
+  head.append(B('Volver al mapa',()=>{page='dashboard';render()},true));
+  app.append(head);
+  app.append(langSetupBlock(goal));
+  if(goal.language?.target){app.append(langWordsBlock(goal),langReviewBlock(goal),langWritingBlock(goal),langDictationBlock(goal))}
+}
+
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{LANG_VERSION,LANG_VOCAB_MAX,LANG_INTERVALS,LANG_MCER,LANG_ERROR_TYPES,LANG_NOTICE,langNorm,langFold,langAddDays,langGrade,langSchedule,langMastered,langMetrics,langDictationMetrics,langCardAvailable,langVoiceAvailable,langDictationAvailable,langAddWords,langReview,langDictationDiff,langFeedbackView,langRecheckMerge,langCard,langView,langVoices,langWritingBlock,langReviewBlock,langDictationBlock,langHighlight,setLangUIForTests:v=>{langUI=v;return langUI}});}

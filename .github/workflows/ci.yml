@@ -315,6 +315,11 @@ jobs:
           node tests/system_model.test.js
           python tests/system_model_backend.test.py
 
+      - name: Run language practice tests (language_practice_v1)
+        run: |
+          node tests/language_practice.test.js
+          python tests/language_practice_backend.test.py
+
       - name: Run the legacy app self-test
         run: python app_legacy.py --self-test
 
