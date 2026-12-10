@@ -72,6 +72,8 @@ function texParse(tokens,display){let pos=0,count=0;const fail=()=>{throw new Ra
    case 'esc':return TEX_SPACES.has(tk.v)?{t:'mspace',w:TEX_SPACES.get(tk.v)}:{t:'mo',v:TEX_ESC[tk.v]||tk.v};
    case '{':pos--;return group(depth);
    case 'begin':return env(tk.v,depth);
+   // ^ o _ sin base (p. ej. `^\circ` tras un espacio): base vacía; el índice se aplica en atom().
+   case '^':case '_':pos--;return {t:'row',c:[]};
    case 'cmd':return command(tk.v,depth);
    default:fail()}}
  let root=seq(null,0);return root}
@@ -97,7 +99,7 @@ function texBuild(node,mk){let leaf=(name,text)=>{let e=mk(name);e.textContent=t
 function texToMathML(src,display=false){if(typeof src!=='string'||!src.trim()||src.length>RICH_MAX_FORMULA||typeof document==='undefined'||typeof document.createElementNS!=='function'||/[\p{Cc}\p{Cf}]/u.test(src.replace(/[\t\n]/g,'')))return null;
  try{let tokens=texTokens(src);if(!tokens||!tokens.length)return null;let ast=texParse(tokens,display),mk=name=>document.createElementNS(MATHML_NS,name),math=mk('math'),label=src.trim();math.setAttribute('display',display?'block':'inline');math.setAttribute('alttext',label);for(let c of ast.c)math.append(texBuild(c,mk));return math}catch{return null}}
 // Degradación de un tramo que no convierte: sin $ envolventes y sin barra de comando (`\frac` -> `frac`); nunca el crudo.
-const texStrip=s=>s.replace(/\\([A-Za-z]+)/g,'$1').replace(/\\([%#&_{}|$])/g,'$1').replace(/\\[,;:! ]/g,' ');
+const texStrip=s=>s.replace(/\\\\/g,' ; ').replace(/&/g,' ').replace(/\\([A-Za-z]+)/g,'$1').replace(/\\([%#&_{}|$])/g,'$1').replace(/\\[,;:! ]/g,' ');
 function richClose(text,from,display){let i=from;while(i<text.length){let c=text[i];if(c==='\\'){i+=2;continue}if(c==='$'){if(display)return text[i+1]==='$'?i:-1;if(text[i+1]==='$')return -1;return i}if(!display&&c==='\n')return -1;i++}return -1}
 // Señal matemática real de una fórmula en línea (espejo de has_math_signal en explore_expr.py): un comando `\`, `^`, `_`, `=`/`<`/`>`, llaves,
 // un operador entre operandos, una sola letra o una tupla numérica. `echo $HOME/$USER`, `$x=$y;` o `grep ^a$|^b$` no son fórmulas.
@@ -124,7 +126,7 @@ const richMathAt=(text,j)=>{let c=text[j];if(c===undefined)return false;if(c==='
 // Fin exclusivo de un grupo {...} que empieza en i, o -1 si no está balanceado.
 const richGroupEnd=(text,i)=>{let d=0;for(let k=i;k<text.length;k++){let c=text[k];if(c==='\\'){k++;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return k+1}return -1};
 // Inicio del tramo: el comando, más los operandos pegados sin espacio justo antes (`2\cdot`, `x=\frac`). `f(x) = \frac` no los arrastra.
-const richSpanStart=(text,k)=>{let s=k;while(s>0){let c=text[s-1];if(richSpace(c))break;if(richDigit(c)||RICH_MATH_OPS.includes(c)){s--;continue}if(richLetter(c)&&!richLetter(text[s-2])){s--;continue}break}return s};
+const richSpanStart=(text,k)=>{let s=k;while(s>0){let c=text[s-1];if(richSpace(c))break;if(richDigit(c)||RICH_MATH_OPS.includes(c)||c==='^'||c==='_'){s--;continue}if(richLetter(c)&&!richLetter(text[s-2])){s--;continue}break}return s};
 // Fin exclusivo del tramo que empieza en k (un comando), o -1 si está mal formado (llave sin cerrar, `^` sin argumento).
 const richBareSpan=(text,k)=>{let i=k;const arg=j=>{if(text[j]==='{')return richGroupEnd(text,j);if(text[j]==='\\'){RICH_CMD_RE.lastIndex=j;return RICH_CMD_RE.exec(text)?RICH_CMD_RE.lastIndex:-1}return j<text.length?j+1:-1};
  while(i<text.length){let c=text[i];

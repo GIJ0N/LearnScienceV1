@@ -678,4 +678,6 @@ Contrato: `docs/system_model_v1.md`. Base: informe «Aprendizaje eficiente por d
 
 Límites: fórmula ≤ 240 caracteres, ≤ 400 tokens, ≤ 600 nodos, profundidad 8, matrices y entornos ≤ 10×10. Un comando desconocido ya no rechaza la fórmula: se dibuja como texto recto (`mtext`) sin barra. Un tramo que no convierte se muestra sin `$` ni barra de comando, nunca crudo.
 
+Superíndices sin base (`30^\circ C`, `25 ^\circ C`) se pintan como `30°C` sin «^» suelto (la base vacía se acepta solo como `^`/`_` tras un espacio o al inicio del tramo). `repair_latex_escapes` repara una racha de UNA letra (`\n`+`e`, `\n`+`u`, `\t`+`o`) solo si el valor es matemática (contiene `$` o un comando de 2+ letras): en prosa, un salto real seguido de «e», «u» u «o» NO se convierte en `\ne`, `\nu`, `\to`. Limitación conocida: un `\nu` suelto en prosa sin `$` tampoco se repara.
+
 Mutaciones comprobadas: volver a rechazar la fórmula entera ante un comando desconocido (`\foo{x} produce MathML` falla) y quitar `\lim` de la detección sin `$` (falla la batería). Lo que no se valida: Gemini real, Safari y iPhone, y el resultado visual de cada símbolo en Chromium más allá de `browser_smoke`.

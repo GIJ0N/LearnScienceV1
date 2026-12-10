@@ -319,17 +319,20 @@ def _parse_model_json(text):
         try:return json.loads(_JSON_BAD_BACKSLASH.sub(lambda m:m.group(0) if m.group(1) else '\\\\',text))
         except ValueError:raise exc
 
-def _restore_latex_command(m):
+def _restore_latex_command(m, mathish=False):
+    # Una racha de UNA letra (\n+e, \n+u, \t+o) es ambigua: «\n» de un salto real seguido de la palabra «e», «u» u «o»
+    # daría \ne, \nu, \to. Solo se repara si el valor ya parece matemática (`$` o un comando LaTeX de 2+ letras).
     run=m.group(2)
     name=_LATEX_CONTROL_LETTER[m.group(1)]+run
-    return '\\'+name if run and name in LATEX_COMMAND_NAMES else m.group(0)
+    return '\\'+name if run and name in LATEX_COMMAND_NAMES and (len(run)>1 or mathish) else m.group(0)
 
 def repair_latex_escapes(value):
     """Repara valores ya decodificados (solo valores, nunca claves). \\f y \\b siempre; \\t \\n \\r solo si el
     carácter de control y la racha completa de letras forman un comando soportado. Idempotente."""
     if isinstance(value,str):
         text=value.replace('\x0c','\\f').replace('\x08','\\b')
-        return _LATEX_CONTROL_RUN.sub(_restore_latex_command,text)
+        mathish='$' in text or re.search(r'\\[A-Za-z]{2,}',text) is not None
+        return _LATEX_CONTROL_RUN.sub(lambda m:_restore_latex_command(m,mathish),text)
     if isinstance(value,dict):return {k:repair_latex_escapes(v) for k,v in value.items()}
     if isinstance(value,list):return [repair_latex_escapes(v) for v in value]
     return value

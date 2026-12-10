@@ -69,7 +69,7 @@ const mathOf = (src, display = false) => { const m = p.texToMathML(src, display)
 
   // 2. Inválidos o inseguros -> null (el llamador muestra el texto original).
   {
-    for (const bad of ['{x', 'x}', '\\frac{a}', '\\frac{a}{b', '\\left( x', 'x \\right)', 'x^2^3', 'x_1_2', '\\text{a\\b}', '\\text{', 'a & b', '#', '\\\\', '\\begin{foo}a\\end{foo}', '^2', '\\sqrt', '', '   ', 'x'.repeat(241), '\\frac{' + '{'.repeat(12) + 'a' + '}'.repeat(12) + '}{b}', '😀'])
+    for (const bad of ['{x', 'x}', '\\frac{a}', '\\frac{a}{b', '\\left( x', 'x \\right)', 'x^2^3', 'x_1_2', '\\text{a\\b}', '\\text{', 'a & b', '#', '\\\\', '\\begin{foo}a\\end{foo}', '\\sqrt', '', '   ', 'x'.repeat(241), '\\frac{' + '{'.repeat(12) + 'a' + '}'.repeat(12) + '}{b}', '😀'])
       assert.equal(p.texToMathML(bad), null, 'debe rechazar: ' + JSON.stringify(bad).slice(0, 40));
     // latex_coverage_v2: un comando desconocido ya no rechaza la fórmula; se dibuja como texto sin barra, y las matrices se convierten.
     const flat = e => e.type === '#text' ? e.textContent : (e.textContent || '') + (e.children || []).map(flat).join('');
@@ -78,6 +78,7 @@ const mathOf = (src, display = false) => { const m = p.texToMathML(src, display)
       assert.ok(m, 'degrada en vez de rechazar: ' + degraded); assert.equal(flat(m).includes('\\'), false, 'sin barra: ' + degraded);
     }
     assert.ok(p.texToMathML('\\begin{matrix}a\\end{matrix}'), 'matriz válida');
+    assert.ok(p.texToMathML('^2'), 'superíndice sin base: msup con base vacía');
     assert.notEqual(p.texToMathML('x'.repeat(240)), null, 'el máximo exacto sí cabe');
     withNS = false; assert.equal(p.texToMathML('x^2'), null, 'sin createElementNS no hay MathML'); withNS = true;
   }

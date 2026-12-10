@@ -192,6 +192,28 @@ a \le b
   }
 }
 
+// 3b. Grados y superíndices sin base (supervisor): sin «^» suelto; x^2 igual que antes.
+{
+  for (const t of ['La temperatura es 30^\\circ C hoy', 'La temperatura es 25 ^\\circ C hoy', '$30^\\circ C$ y $25 ^\\circ C$', '$$30^\\circ C$$']) {
+    const out = txt(p.X('p', t));
+    assert.equal(out.includes('^') || out.includes('\\') || out.includes('$'), false, 'grado sin ^ suelto: ' + t + ' => ' + out);
+    assert.ok(out.includes('°C'), 'muestra °C: ' + t + ' => ' + out);
+  }
+  assert.equal(txt(p.X('p', '$x^2$')), 'x2', 'x^2 sigue como superíndice');
+  assert.ok(math('^2'), '^2 sin base produce msup con base vacía');
+}
+
+// 3c. Matriz 11×10 (excede 10 filas): degradada en $ y en oración, sin «\», «&» ni «$».
+{
+  const rows = Array.from({ length: 11 }, () => Array.from({ length: 10 }, () => '1').join(' & ')).join(' \\\\ ');
+  const src = '\\begin{matrix}' + rows + '\\end{matrix}';
+  assert.equal(math(src), null, 'más de 10 filas: rechazada por texToMathML');
+  for (const form of ['$' + src + '$', 'Mira ' + src + ' ya.']) {
+    const out = txt(p.X('p', form));
+    assert.equal(out.includes('\\') || out.includes('&') || out.includes('$'), false, 'matriz degradada sin crudo: ' + out);
+  }
+}
+
 // 4. Límites: lo inválido sigue siendo null para texToMathML (quien llama degrada).
 {
   for (const bad of ['a & b', '\\\\', '\\begin{foo}a\\end{foo}', '\\begin{matrix}' + ' 1 &'.repeat(11) + ' 1 \\end{matrix}', '\\begin{matrix}' + ' 1 \\\\'.repeat(11) + ' 1 \\end{matrix}', '\\begin{pmatrix} 1 & 2 \\end{bmatrix}', '{x', '\\frac{a}']) {
