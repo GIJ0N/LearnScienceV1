@@ -290,12 +290,22 @@ def validate_role_env():
 
 # Comandos LaTeX que app.js interpreta (tablas TEX_* y parser). tests/latex_escapes.test.py los compara con app.js.
 LATEX_COMMAND_NAMES=frozenset((
-    'Delta', 'Gamma', 'Lambda', 'Omega', 'Phi', 'Pi', 'Psi', 'Sigma', 'Theta', 'Xi', 'alpha', 'approx',
-    'beta', 'cdot', 'cdots', 'chi', 'circ', 'cos', 'delta', 'dfrac', 'dots', 'epsilon', 'eta', 'exp', 'frac',
-    'gamma', 'ge', 'geq', 'infty', 'int', 'iota', 'kappa', 'lambda', 'ldots', 'le', 'left', 'leq', 'ln',
-    'log', 'mathbf', 'mathrm', 'mp', 'mu', 'ne', 'neq', 'nu', 'omega', 'partial', 'phi', 'pi', 'pm', 'prod',
-    'psi', 'qquad', 'quad', 'rho', 'right', 'rightarrow', 'sigma', 'sin', 'sqrt', 'sum', 'tan', 'tau', 'text',
-    'textbf', 'textrm', 'tfrac', 'theta', 'times', 'to', 'varepsilon', 'varphi', 'vartheta', 'xi', 'zeta',
+    'Delta', 'Gamma', 'Lambda', 'Leftarrow', 'Leftrightarrow', 'Omega', 'Phi', 'Pi', 'Psi', 'Rightarrow',
+    'Sigma', 'Theta', 'Upsilon', 'Vert', 'Xi', 'alpha', 'angle', 'approx', 'arg', 'ast', 'backslash', 'bar',
+    'because', 'begin', 'beta', 'binom', 'boldsymbol', 'bullet', 'cap', 'cdot', 'cdots', 'chi', 'circ',
+    'cong', 'cos', 'cup', 'ddot', 'degree', 'delta', 'det', 'dfrac', 'displaystyle', 'div', 'dot', 'dots',
+    'ell', 'emptyset', 'end', 'epsilon', 'equiv', 'eta', 'exists', 'exp', 'forall', 'frac', 'gamma', 'ge',
+    'geq', 'gg', 'hat', 'hbar', 'iff', 'iint', 'implies', 'in', 'inf', 'infty', 'int', 'iota', 'kappa',
+    'lambda', 'land', 'langle', 'lceil', 'ldots', 'le', 'left', 'leftarrow', 'leftrightarrow', 'leq',
+    'lfloor', 'lim', 'limits', 'll', 'ln', 'lnot', 'log', 'lor', 'mapsto', 'mathbb', 'mathbf', 'mathcal',
+    'mathit', 'mathrm', 'mathsf', 'max', 'mid', 'min', 'mp', 'mu', 'nabla', 'ne', 'neg', 'neq', 'nolimits',
+    'notin', 'nu', 'oint', 'omega', 'operatorname', 'overline', 'overrightarrow', 'parallel', 'partial',
+    'perp', 'phi', 'pi', 'pm', 'prime', 'prod', 'propto', 'psi', 'qquad', 'quad', 'rangle', 'rceil',
+    'rfloor', 'rho', 'right', 'rightarrow', 'scriptstyle', 'sigma', 'sim', 'simeq', 'sin', 'sqrt', 'star',
+    'subset', 'subseteq', 'sum', 'sup', 'supset', 'supseteq', 'tan', 'tau', 'text', 'textbf', 'textrm',
+    'textstyle', 'tfrac', 'therefore', 'theta', 'tilde', 'times', 'to', 'upsilon', 'varepsilon',
+    'varnothing', 'varphi', 'varrho', 'varsigma', 'vartheta', 'vec', 'vert', 'widehat', 'widetilde', 'xi',
+    'zeta',
 ))
 _LATEX_CONTROL_LETTER={'\t':'t','\n':'n','\r':'r'}
 _LATEX_CONTROL_RUN=re.compile(r'([\t\n\r])([A-Za-z]*)')

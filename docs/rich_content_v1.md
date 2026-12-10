@@ -147,3 +147,11 @@ Safari/iPhone reales (MathML Core, barra de direcciones dinámica, `range` táct
 ## Nota de versión: escapes LaTeX
 
 La salida del modelo ya no pierde la barra de `\frac`, `\beta`, `\times` y similares, ni falla con escapes JSON inválidos como `\sqrt` o `\alpha`. La reparación ocurre antes de cualquier recorte, dentro de `gemini()`, y no cambia ninguna regla de render ni de `compact()`. Detalles y límites en `docs/latex_escapes_v1.md`.
+
+## Nota de versión: cobertura LaTeX v2
+
+Se amplía el convertidor de `web/05-rich-math.js` (sin bibliotecas externas, MathML puro, sin `innerHTML`): límites con `munder`/`msub`, acentos con `mover`, `\sqrt[n]`, `\binom`, `\left…\right` con delimitadores extendidos, entornos `matrix`/`pmatrix`/`bmatrix`/`vmatrix`/`Bmatrix`/`cases`/`aligned`/`align*`/`array` (≤ 10×10), fuentes (`\mathbb`, `\mathcal`, `\mathbf`, `\boldsymbol`, `\mathit`, `\mathsf`), símbolos y letras griegas que faltaban, y `\displaystyle`, `\textstyle`, `\limits`, `\nolimits` (se ignoran).
+
+Cambios de contrato: un comando desconocido dentro de una fórmula ya no la rechaza; se dibuja como su nombre en texto recto, sin barra. Un tramo que no convierte (llaves desbalanceadas o fórmula inválida) se muestra como texto sin `$` ni barra de comando, nunca crudo. Las fórmulas sin `$` se detectan también con `\lim`, `\sum`, `\%` y los comandos nuevos, y el tramo cubre el límite completo de `\lim_{…} \frac{…}{…}`. `learnscience/core.py` (`LATEX_COMMAND_NAMES`) se regenera desde las tablas de `app.js`; `tests/latex_escapes.test.py` lo verifica.
+
+Fuera de alcance: entornos fuera de la lista, `\begin` anidados dentro de `\text`, `\operatorname` con subíndice en display (se usa `munder` como `\lim`), y el ancho de los símbolos en Safari. Sin validar: Gemini real y la calidad de las fórmulas que genera; no cambia ninguna regla de evidencia ni de tutor. Compatibilidad: las fórmulas que antes se mostraban crudas ahora se convierten; no se migra ningún dato. Reversión: revertir el commit de la rama `fix/latex-coverage-v2`.

@@ -227,7 +227,7 @@ async function main() {
         return {
           count: maths.length, namespaces: [...new Set(maths.map(m => m.namespaceURI))],
           boxes: maths.map(m => { const r = m.getBoundingClientRect(); return { w: r.width, h: r.height, right: r.right, label: m.getAttribute('aria-label') }; }),
-          hasFraction: maths.some(m => m.querySelector('mfrac')), literal: document.body.textContent.includes('$\\foo{x}$') && document.body.textContent.includes('cuesta $5 y sube'),
+          hasFraction: maths.some(m => m.querySelector('mfrac')), literal: !document.body.textContent.includes('\\foo') && !document.body.textContent.includes('$\\foo') && document.body.textContent.includes('cuesta $5 y sube'),
           scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, blockDisplay: document.querySelector('.math-block') && getComputedStyle(document.querySelector('.math-block')).display,
         };
       });
@@ -236,7 +236,7 @@ async function main() {
       assert.ok(info.hasFraction, 'la fracción produce <mfrac>');
       assert.ok(info.boxes.every(b => b.w > 4 && b.h > 4), 'Chromium debe renderizar las fórmulas con tamaño real: ' + JSON.stringify(info.boxes));
       assert.ok(info.boxes.every(b => b.right <= info.innerWidth + 0.5), 'una fórmula se sale de la pantalla: ' + JSON.stringify(info.boxes));
-      assert.ok(info.literal, 'la fórmula no soportada y el precio se muestran tal cual');
+      assert.ok(info.literal, 'el comando desconocido se degrada sin barra y el precio se muestra tal cual');
       assert.equal(info.blockDisplay, 'block');
       assert.ok(info.scrollWidth <= info.innerWidth, 'desplazamiento horizontal con fórmulas: ' + info.scrollWidth + ' > ' + info.innerWidth);
       // Predecir -> explorar: deslizadores táctiles, gráfica SVG dentro de la pantalla.

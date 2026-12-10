@@ -53,9 +53,12 @@ def app_js_commands():
     for table in ('TEX_GREEK', 'TEX_SYMBOLS', 'TEX_BIGOPS'):
         m = re.search(r'const ' + table + r'=new Map\(Object\.entries\(\{(.*?)\}\)\);', src)
         names |= set(re.findall(r"([A-Za-z]+):'", m.group(1)))
-    for table in ('TEX_FUNCS', 'TEX_TEXTCMDS', 'TEX_FRAC'):
+    for table in ('TEX_FUNCS', 'TEX_TEXTCMDS', 'TEX_FRAC', 'TEX_OPLIM', 'TEX_OPNAME', 'TEX_IGNORED', 'TEX_ENV_CMDS', 'TEX_DELIM_CMDS'):
         m = re.search(r'const ' + table + r"=new Set\(\[(.*?)\]\);", src)
         names |= set(re.findall(r"'([A-Za-z]+)'", m.group(1)))
+    for table in ('TEX_ACCENTS', 'TEX_FONTS'):
+        m = re.search(r'const ' + table + r'=new Map\(Object\.entries\(\{(.*?)\}\)\);', src)
+        names |= set(re.findall(r"([A-Za-z]+):'", m.group(1)))
     m = re.search(r'const TEX_SPACES=new Map\(\[(.*?)\]\);', src)
     names |= set(re.findall(r"\['([A-Za-z]+)',", m.group(1)))
     names |= set(re.findall(r"\bn==='([A-Za-z]+)'", src))

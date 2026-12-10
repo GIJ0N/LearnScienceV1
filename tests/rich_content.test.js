@@ -69,15 +69,22 @@ const mathOf = (src, display = false) => { const m = p.texToMathML(src, display)
 
   // 2. Inválidos o inseguros -> null (el llamador muestra el texto original).
   {
-    for (const bad of ['\\foo', '\\begin{matrix}a\\end{matrix}', '{x', 'x}', '\\frac{a}', '\\frac{a}{b', '\\left( x', 'x \\right)', 'x^2^3', 'x_1_2', '\\text{a\\b}', '\\text{', 'a & b', '#', '\\\\', '\\href{x}{y}', '\\def\\x{1}', '^2', '\\sqrt', '', '   ', 'x'.repeat(241), '\\frac{' + '{'.repeat(12) + 'a' + '}'.repeat(12) + '}{b}', '😀'])
+    for (const bad of ['{x', 'x}', '\\frac{a}', '\\frac{a}{b', '\\left( x', 'x \\right)', 'x^2^3', 'x_1_2', '\\text{a\\b}', '\\text{', 'a & b', '#', '\\\\', '\\begin{foo}a\\end{foo}', '^2', '\\sqrt', '', '   ', 'x'.repeat(241), '\\frac{' + '{'.repeat(12) + 'a' + '}'.repeat(12) + '}{b}', '😀'])
       assert.equal(p.texToMathML(bad), null, 'debe rechazar: ' + JSON.stringify(bad).slice(0, 40));
+    // latex_coverage_v2: un comando desconocido ya no rechaza la fórmula; se dibuja como texto sin barra, y las matrices se convierten.
+    const flat = e => e.type === '#text' ? e.textContent : (e.textContent || '') + (e.children || []).map(flat).join('');
+    for (const degraded of ['\\foo', '\\href{x}{y}', '\\def\\x{1}']) {
+      const m = p.texToMathML(degraded);
+      assert.ok(m, 'degrada en vez de rechazar: ' + degraded); assert.equal(flat(m).includes('\\'), false, 'sin barra: ' + degraded);
+    }
+    assert.ok(p.texToMathML('\\begin{matrix}a\\end{matrix}'), 'matriz válida');
     assert.notEqual(p.texToMathML('x'.repeat(240)), null, 'el máximo exacto sí cabe');
     withNS = false; assert.equal(p.texToMathML('x^2'), null, 'sin createElementNS no hay MathML'); withNS = true;
   }
 
   // 3. Segmentación: texto mixto, texto original intacto si algo falla, `$` huérfano y precios.
   {
-    const plain = ['Sin fórmulas', 'cuesta $5 y sube', 'cuesta $5 y luego $6', 'abre $x^2 y nunca cierra', 'termina en $', '$$', '$ $', 'dos $$ $$ vacíos', 'El valor $\\foo{x}$ no se soporta', 'mal $x^{2$ cierre', 'a $\\frac{1}{$ b', 'precio $12$5'];
+    const plain = ['Sin fórmulas', 'cuesta $5 y sube', 'cuesta $5 y luego $6', 'abre $x^2 y nunca cierra', 'termina en $', '$$', '$ $', 'dos $$ $$ vacíos', 'mal $x^{2$ cierre', 'precio $12$5'];
     for (const t of plain) { assert.equal(p.richParts(t), null, 'sin fórmulas válidas: ' + t); const el = p.X('p', t); assert.equal(el.textContent, t, 'texto intacto: ' + t); assert.equal(el.children.length, 0); }
     const el = p.X('p', 'La resistencia es $R = \\rho \\frac{L}{A}$ en ohm y $$V = I R$$ al final.');
     assert.equal(el.textContent, '', 'con fórmulas se construyen nodos');
@@ -85,9 +92,14 @@ const mathOf = (src, display = false) => { const m = p.texToMathML(src, display)
     assert.equal(el.children[0].textContent, 'La resistencia es '); assert.equal(el.children[2].textContent, ' en ohm y '); assert.equal(el.children[4].textContent, ' al final.');
     assert.equal(el.children[3].className, 'math-block'); assert.equal(el.children[3].children[0].getAttribute('display'), 'block');
     assert.equal(el.children[1].getAttribute('alttext'), 'R = \\rho \\frac{L}{A}'); assert.equal(el.children[1].getAttribute('aria-label'), null);
-    // una fórmula válida y otra inválida en el mismo texto: la inválida queda literal, la válida se pinta.
+    // latex_coverage_v2: un comando desconocido ya no deja el tramo crudo; se degrada a texto sin $ ni barra.
     const mixed = p.richParts('Bien $x^{2}$ y mal $\\foo$ fin');
-    assert.deepEqual(mixed.map(c => c.type === '#text' ? c.textContent : c.type), ['Bien ', 'math', ' y mal $\\foo$ fin']);
+    assert.deepEqual(mixed.map(c => c.type === '#text' ? c.textContent : c.type), ['Bien ', 'math', ' y mal ', 'math', ' fin']);
+    const flatText = e => e.type === '#text' ? e.textContent : (e.textContent || '') + (e.children || []).map(flatText).join('');
+    for (const t of ['El valor $\\foo{x}$ no se soporta', 'a $\\frac{1}{$ b']) {
+      const shown = flatText(p.X('p', t));
+      assert.equal(shown.includes('\\') || shown.includes('$'), false, 'sin crudo: ' + shown);
+    }
     // \$ escapado es un signo de dólar literal
     assert.deepEqual(p.richParts('Cuesta \\$5 y $x$').map(c => c.type === '#text' ? c.textContent : c.type), ['Cuesta $5 y ', 'math']);
     // tope de fórmulas y de longitud
