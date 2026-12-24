@@ -126,6 +126,23 @@ async function answerQuestion(page, text) {
   await waitVisible(btn(page, 'Continuar').or(btn(page, 'Siguiente')), 'resultado de la respuesta', 25000);
 }
 
+// Espera al modelo: retraso fijo en /api/evaluate. Mientras tanto se dice qué prepara, el envío queda
+// deshabilitado y lo escrito sigue en la caja; al llegar la respuesta se muestra el resultado.
+async function answerWhileWaiting(page, url, text) {
+  await fetch(url + '__control?delay=/api/evaluate:2500');
+  const box = page.locator('textarea:not([disabled])').first();
+  await waitVisible(box, 'caja de respuesta antes de la espera', 20000);
+  await tap(box);
+  await box.fill(text);
+  await tap(btn(page, 'Compartir mi intento'));
+  await waitVisible(page.getByText(/Analizando|Preparando|Corrigiendo/).first(), 'aviso de lo que prepara el modelo', 1500);
+  assert.ok(await btn(page, 'Compartir mi intento').isDisabled(), 'el botón tocado debe quedar deshabilitado mientras se espera');
+  assert.equal(await page.locator('textarea').first().inputValue(), text, 'repintar durante la espera no debe borrar lo escrito');
+  await shot(page, '9_espera_respuesta');
+  await fetch(url + '__control?reset=1');
+  await waitVisible(btn(page, 'Continuar').or(btn(page, 'Siguiente')), 'resultado de la respuesta tras la espera', 25000);
+}
+
 // Responde la actividad visible: escribe el texto y pulsa el botón de envío indicado.
 async function answerRepairStep(page, sendName, text) {
   const box = page.locator('textarea:not([disabled])').first();
@@ -137,6 +154,64 @@ async function answerRepairStep(page, sendName, text) {
 
 const btn = (page, name, exact = true) => page.getByRole('button', { name, exact });
 const optionWith = (page, text) => page.locator('button:not([disabled])', { hasText: text }).first();
+
+// Capturas del lote 1b (solo si SHOTS_DIR está definido): lo que se ve a 390×844, sin página completa.
+const SHOTS = process.env.SHOTS_DIR || null;
+async function shot(page, name) {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.waitForTimeout(350); // la entrada del veredicto dura 180 ms
+  await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: false });
+}
+
+// Medidas de «Hoy» (inicio de la meta): altura en pantallas, botones visibles y dónde acaba el botón principal.
+async function hoyMetrics(page) {
+  return page.evaluate(() => {
+    const vis = [...document.querySelectorAll('button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
+    const main = vis.find(b => /^(Empezar · unos 5 minutos|Continuar|Seguir donde ibas|Hacer el diagnóstico \(recomendado\))$/.test(b.textContent.trim()));
+    return {
+      height: document.documentElement.scrollHeight / 844,
+      buttons: vis.length,
+      mainBottom: main ? main.getBoundingClientRect().bottom : null,
+      texts: vis.map(b => b.textContent.trim()),
+    };
+  });
+}
+
+// Veredicto de una opción: el resultado va en el lugar de «Responder», con símbolo y color, y «Siguiente» a la vista.
+async function verdictCheck(page, cls, what) {
+  const v = page.locator('.verdict.' + cls).first();
+  await waitVisible(v, 'veredicto ' + cls + ' (' + what + ')', 5000);
+  // El resultado se lleva a la vista con un desplazamiento suave: se espera a que termine (máximo 2 s).
+  const leer = () => page.evaluate(() => {
+    const visibles = [...document.querySelectorAll('button')].filter(b => b.getClientRects().length);
+    const sig = visibles.find(b => b.textContent.trim() === 'Siguiente');
+    return {
+      siguienteBottom: sig ? sig.getBoundingClientRect().bottom : null,
+      responder: visibles.some(b => b.textContent.trim() === 'Responder'),
+      marcadas: document.querySelectorAll('.option-card.is-right,.option-card.is-wrong').length,
+      simbolo: /[✓✗]/.test(document.querySelector('.option-card.is-right .option-tag,.option-card.is-wrong .option-tag')?.textContent || ''),
+    };
+  });
+  let info = await leer();
+  for (let k = 0; k < 20 && !(info.siguienteBottom !== null && info.siguienteBottom <= VIEW.height); k++) { await page.waitForTimeout(100); info = await leer(); }
+  assert.ok(info.siguienteBottom !== null && info.siguienteBottom <= VIEW.height, what + ': «Siguiente» no está a la vista');
+  assert.equal(info.responder, false, what + ': «Responder» sigue visible tras el resultado');
+  assert.ok(info.marcadas >= 1, what + ': la opción elegida no se marcó en verde o rojo');
+  assert.ok(info.simbolo, what + ': el resultado no lleva símbolo además del color');
+}
+
+// En 390 px el menú de navegación va plegado tras «Menú»: se abre si la pestaña no se ve.
+async function goTab(page, name) {
+  const t = btn(page, name);
+  if (!(await t.isVisible().catch(() => false))) await tap(btn(page, 'Menú'));
+  await tap(t);
+}
+
+// Botones de navegación del encabezado (incluidos los plegados): exactamente Hoy · Mi camino · Más.
+async function navTabs(page) {
+  return page.$$eval('nav.app-nav button', bs => bs.map(b => b.textContent.trim()).filter(t => !/^Tema:|^Menú$|^Cerrar/.test(t)));
+}
 async function waitVisible(locator, what, timeout = 20000) {
   try { await locator.first().waitFor({ state: 'visible', timeout }); }
   catch {
@@ -165,14 +240,15 @@ async function main() {
   let url = await startServer([]);
   try {
     browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
-    const ctx = await browser.newContext({ viewport: VIEW });
+    const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
     const page = await ctx.newPage();
     const problems = [];
     const httpErrors = [];
     let lessonRequests = 0;
     page.on('request', r => { if (new URL(r.url()).pathname === '/api/lesson') lessonRequests += 1; });
     page.on('response', r => { if (r.status() >= 400 && r.url().includes('/api/')) httpErrors.push(r.status() + ' ' + new URL(r.url()).pathname); });
-    page.on('pageerror', e => problems.push('pageerror: ' + e.message));
+    page.on('pageerror', e => { problems.push('pageerror: ' + e.message); if (process.env.FLOW_DEBUG) console.log('PAGEERROR ' + (e.stack || e.message).slice(0, 600)); });
+    page.on('console', m => { if (process.env.FLOW_DEBUG) console.log('CONSOLE ' + m.type() + ' ' + m.text().slice(0, 300)); });
     page.on('console', m => { if (m.type() === 'error' && !/status of 400|DEMO: fallo simulado/.test(m.text())) problems.push('console.error: ' + m.text().slice(0, 240)); });
 
     await page.goto(url);
@@ -189,6 +265,18 @@ async function main() {
       await waitVisible(btn(page, 'Hacer el diagnóstico (recomendado)'), 'Hacer el diagnóstico (recomendado)', 60000);
     });
 
+    // Lote 1b: el menú tiene tres entradas; «Hoy» cabe en una pantalla con el botón principal a la vista.
+    await goTab(page, 'Hoy');
+    await waitVisible(btn(page, 'Hacer el diagnóstico (recomendado)'), 'Hoy el primer día con el diagnóstico', 5000);
+    assert.deepEqual(await navTabs(page), ['Hoy', 'Mi camino', 'Más'], 'el menú debe ser Hoy · Mi camino · Más');
+    await shot(page, '1_hoy_primer_dia');
+    let hoy = await hoyMetrics(page);
+    assert.ok(hoy.height <= 1.3, 'Hoy el primer día mide ' + hoy.height.toFixed(2) + ' pantallas (máximo 1,3)');
+    assert.ok(hoy.buttons <= 8, 'Hoy tiene ' + hoy.buttons + ' botones visibles (máximo 8): ' + hoy.texts.join(' | '));
+    assert.ok(hoy.mainBottom !== null && hoy.mainBottom <= VIEW.height, 'el botón principal de Hoy no cabe en la primera pantalla');
+    assert.ok(!hoy.texts.some(t => /Ahora no|repasos? vencidos?|práctica de código/i.test(t)), 'Hoy no muestra avisos de repasos ni de código');
+    await shot(page, '1_hoy_primer_dia');
+
     await stage('diagnóstico', url, page, async () => {
       await tap(btn(page, 'Hacer el diagnóstico (recomendado)'));
       // Las respuestas del simulador: siempre la opción correcta (el orden de las opciones es aleatorio);
@@ -197,10 +285,15 @@ async function main() {
       const correct = page.locator('button:not([disabled])', { hasText: new RegExp(key.diagnostico_correcto.map(escapeRe).join('|')) });
       const wrong = page.locator('button:not([disabled])', { hasText: new RegExp(escapeRe(key.diagnostico_incorrecto)) });
       const open = page.locator('textarea').last();
-      const end = btn(page, 'Terminar diagnóstico y empezar a aprender');
+      const end = btn(page, 'Empezar a aprender ya');
       const done = page.locator('button', { hasText: /^Empezar por/ });
+      // Desde la 4.ª pregunta se ofrece «Empezar a aprender ya» sin cortar el diagnóstico (el máximo no baja).
+      let contestadas = 0;
+      let vistoEmpezar = false;
+      const contada = async () => { contestadas += 1; };
       for (let i = 0; i < 40; i++) {
         await waitVisible(correct.or(wrong).or(btn(page, 'Siguiente')).or(end).or(btn(page, 'Enviar mi respuesta')).or(done), 'un paso del diagnóstico');
+        if (contestadas >= 4 && !vistoEmpezar && !(await done.count())) { await waitVisible(btn(page, 'Empezar a aprender ya'), 'Empezar a aprender ya desde la 4.ª pregunta', 5000); vistoEmpezar = true; }
         if (await done.count()) break;
         await dump(page, 'diagnóstico vuelta ' + i);
         const next = btn(page, 'Siguiente');
@@ -209,12 +302,14 @@ async function main() {
           await tap(wrong.first());
           await tap(btn(page, 'Responder'));
           await waitVisible(btn(page, 'Siguiente').or(end), 'resultado de la pregunta del diagnóstico');
+          await contada();
           continue;
         }
         if (await correct.count()) {
           await tap(correct.first());
           await tap(btn(page, 'Responder'));
           await waitVisible(btn(page, 'Siguiente').or(end), 'resultado de la pregunta del diagnóstico');
+          await contada();
           continue;
         }
         if (await open.count() && await btn(page, 'Enviar mi respuesta').count()) {
@@ -224,6 +319,7 @@ async function main() {
           await open.fill('Creo que la idea central es que la carga del polvo y la tierra de la pieza hacen que se adhiera bien.');
           await tap(btn(page, 'Enviar mi respuesta'));
           await waitVisible(btn(page, 'Siguiente').or(end), 'resultado de la pregunta abierta del diagnóstico');
+          await contada();
           continue;
         }
         break;
@@ -238,22 +334,36 @@ async function main() {
       await fetch(url + '__control?delay=/api/lesson:5000&fail=/api/lesson:1');
       const pedidosAntes = lessonRequests;
       await tap(page.locator('button', { hasText: /^Empezar por/ }).first());
+      await page.waitForTimeout(800);
+      await dump(page, 'tras Empezar por');
       await waitVisible(page.getByText('Preparando solo esta microlección…'), 'espera de la microlección');
+      // Durante el estudio no hay menú ni tarjeta de meta: solo la barra, la actividad y «⋯» (con la salida a Hoy).
+      assert.equal(await page.locator('nav.app-nav').count(), 0, 'durante el estudio no debe verse el menú de navegación');
+      assert.equal(await page.locator('.context-strip').count(), 0, 'durante el estudio no debe verse la tarjeta de meta y perfil');
+      await shot(page, '8_espera_modelo');
+      await tap(page.locator('.study-menu > summary'));
+      const menuTexts = await page.locator('.study-menu').textContent();
+      // «Esto está mal» aparece con la primera actividad (no hay contenido que reportar mientras se prepara).
+      for (const t of ['Dejar este tema por ahora', 'Por qué esta actividad', 'Salir a Hoy']) assert.ok(menuTexts.includes(t), 'el menú de estudio no tiene «' + t + '»');
+      await tap(btn(page, 'Salir a Hoy'));
+      await waitVisible(btn(page, 'Continuar'), 'Hoy durante la espera', 1500);
       await tap(btn(page, 'Menú'));
-      await waitVisible(btn(page, 'Aprendizaje'), 'menú abierto durante la espera', 1500);
+      await tap(btn(page, 'Más'));
+      await waitVisible(btn(page, 'Aprendizaje'), 'Más abierto durante la espera', 1500);
       await tap(btn(page, 'Aprendizaje'));
       await waitVisible(page.getByText(/Historial auditable/), 'Aprendizaje abierto durante la espera', 1500);
       await tap(btn(page, 'Menú'));
+      await tap(btn(page, 'Más'));
       await tap(btn(page, 'Metas'));
       await tap(btn(page, GOAL));
-      await waitVisible(btn(page, 'Seguir aprendiendo'), 'pantalla de la meta durante la espera', 1500);
+      await waitVisible(btn(page, 'Continuar'), 'pantalla de la meta durante la espera', 1500);
       await page.waitForFunction(() => { const st = document.getElementById('status'); return Boolean(st && st.className === 'err' && st.textContent.trim()); }, null, { timeout: 15000 })
         .catch(() => { throw new Error('el fallo de la microlección no se mostró en el estado de la página'); });
       await page.waitForTimeout(500);
       const pedidos = lessonRequests - pedidosAntes;
       assert.equal(pedidos, 1, '/api/lesson se pidió ' + pedidos + ' veces tras el fallo (se espera 1)');
       await fetch(url + '__control?reset=1');
-      await tap(btn(page, 'Seguir aprendiendo'));
+      await tap(btn(page, 'Continuar'));
       const empezar = page.locator('button', { hasText: /^Empezar por/ });
       await waitVisible(page.getByText(/^Paso 1 de \d/).or(empezar), 'Paso 1 de la lección por pasos o Empezar por', 25000).catch(async e => {
         const visibles = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).join(' | '));
@@ -286,17 +396,33 @@ async function main() {
         if (s.fail) {
           await tap(optionWith(page, s.fail));
           await tap(btn(page, 'Responder'));
-          await waitVisible(btn(page, 'Siguiente'), 'Siguiente tras la comprobación fallida');
+          await verdictCheck(page, 'bad', 'paso ' + (i + 1) + ' fallado');
+          await shot(page, '5_opcion_fallada');
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
           await tap(btn(page, 'Siguiente'));
           // Fallo: la idea se explica de otra forma y se vuelve a comprobar (reparación del paso).
           await waitVisible(page.getByText(/otra forma de verlo/), 'otra forma de verlo tras el fallo', 25000);
           await tap(btn(page, 'Comprobar que quedó claro'));
         }
+        if (i === 0) assert.ok((await page.locator('.study-menu').textContent()).includes('Esto está mal'), 'el menú de estudio debe incluir «Esto está mal» con la actividad');
+        if (i === 0) assert.ok(await page.locator('details.think-aloud').count() >= 1, '«Piensa en voz alta» y la seguridad van plegados en un <details>');
+        // La pregunta de opciones antes de responder (captura) y después la respuesta acertada.
+        await waitVisible(optionWith(page, s.ok), 'opciones del paso ' + (i + 1));
+        const cabecera = await page.locator('.item-prompt, h3').first().boundingBox();
+        assert.ok(cabecera && cabecera.y < VIEW.height, 'la pregunta del paso ' + (i + 1) + ' empieza fuera de la primera pantalla');
+        if (i === 0) await shot(page, '4_opcion_antes_de_responder');
         await tap(optionWith(page, s.ok));
         await tap(btn(page, 'Responder'));
-        await waitVisible(btn(page, 'Siguiente'), 'Siguiente tras la comprobación');
+        await verdictCheck(page, 'good', 'paso ' + (i + 1) + ' acertado');
+        if (i === 0) await shot(page, '6_opcion_acertada');
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await tap(btn(page, 'Siguiente'));
+        // Al cambiar de actividad la vista vuelve arriba.
+        await page.waitForTimeout(250);
+        assert.equal(await page.evaluate(() => window.scrollY), 0, 'al cambiar de actividad la vista no vuelve arriba');
       }
+      // Sin aviso flotante «Listo.» tras las respuestas.
+      assert.ok(!(await page.textContent('#status')).includes('Listo.'), 'el aviso flotante «Listo.» debe quitarse');
       const calls = await callsOf(url);
       assert.ok((calls['/api/lesson/step/repair'] || 0) >= 1, 'el fallo de un paso no pidió otra explicación: ' + JSON.stringify(calls));
     });
@@ -308,7 +434,7 @@ async function main() {
       await waitVisible(btn(page, 'Ahora lo intento'), 'Ahora lo intento', 20000);
       await tap(btn(page, 'Ahora lo intento'));
       // Fallo: respuesta incompleta (PARTIAL). Cualquier fallo abre una reparación del concepto.
-      await answerQuestion(page, 'La carga del polvo atrae el polvo hacia la pieza.');
+      await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo', 25000);
       await tap(btn(page, 'Continuar'));
       await waitVisible(page.getByText('Diagnóstico breve'), 'diagnóstico breve de la reparación', 25000);
@@ -342,6 +468,7 @@ async function main() {
         if (await btn(page, 'Siguiente').count()) { await tap(btn(page, 'Siguiente').first()); continue; }
         await answerRepairStep(page, 'Compartir mi intento', 'Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
         await waitVisible(btn(page, 'Continuar').or(btn(page, 'Siguiente')).or(fin), 'resultado de la actividad', 25000);
+        if (k === 0) await shot(page, '7_escrita_acertada');
       }
       // Fin de la visita: el límite de comprobaciones por visita termina el tema de hoy; el repaso queda programado.
       await waitVisible(page.getByText(/Terminamos las tres comprobaciones|Ideas clave de/), 'fin del tema de esta visita', 25000);
@@ -361,15 +488,20 @@ async function main() {
     await stage('día siguiente: repasos', url, next, async () => {
       await tap(next.getByRole('button', { name: PROFILE, exact: true }));
       await tap(next.getByRole('button', { name: GOAL, exact: true }));
-      await waitVisible(next.getByText(/repasos? vencidos?/), 'repasos vencidos el día siguiente', 20000);
-      await tap(btn(next, 'Sesión de hoy'));
-      await waitVisible(next.getByText(/Sesión de hoy|Hoy|Empezar:/).first(), 'plan de hoy', 20000);
-      await dump(next, 'sesión de hoy');
-      await tap(next.getByRole('button', { name: /^Empezar: / }).first());
+      // Lote 1b: «Hoy» dice qué toca en una línea y el botón principal abre la primera actividad con un toque.
+      await waitVisible(next.getByText(/repasos? y seguimos con/), 'línea de hoy: repasos y tema', 20000);
+      const hoy = await hoyMetrics(next);
+      assert.ok(hoy.height <= 1.3, 'Hoy al día siguiente mide ' + hoy.height.toFixed(2) + ' pantallas (máximo 1,3)');
+      assert.ok(hoy.buttons <= 8, 'Hoy al día siguiente tiene ' + hoy.buttons + ' botones (máximo 8)');
+      assert.ok(hoy.mainBottom !== null && hoy.mainBottom <= VIEW.height, 'el botón principal no cabe en la primera pantalla');
+      assert.ok(!hoy.texts.some(t => /repasos? vencidos?|Ahora no|Sesión de hoy/.test(t)), 'Hoy no muestra el aviso de repasos vencidos ni el botón antiguo');
+      await shot(next, '2_hoy_dia_siguiente');
+      await dump(next, 'hoy al día siguiente');
       const antes = (await callsOf(url))['/api/evaluate'] || 0;
+      await tap(next.getByRole('button', { name: /^(Empezar · unos 5 minutos|Continuar|Seguir donde ibas)$/ }).first());
       const caja = next.locator('textarea:not([disabled])').first();
       const opcion = next.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).first();
-      await waitVisible(caja.or(opcion), 'pregunta del repaso', 25000);
+      await waitVisible(caja.or(opcion), 'primera actividad del día con un toque', 25000);
       await dump(next, 'repaso');
       if (await caja.count()) {
         await tap(caja);
@@ -382,6 +514,24 @@ async function main() {
       await waitVisible(next.getByText(/Bien|Correcto|Todavía|Vas bien|Falta|falta/).first(), 'resultado del repaso', 25000);
       const despues = (await callsOf(url))['/api/evaluate'] || 0;
       assert.ok(despues > antes, 'el repaso no llamó a /api/evaluate (antes ' + antes + ', después ' + despues + ')');
+    });
+
+    // Mi camino y Más: todo lo que sale del inicio sigue alcanzable desde aquí.
+    await stage('mi camino y más', url, next, async () => {
+      // Desde el estudio no hay menú: se sale con «⋯ → Salir a Hoy».
+      if (await next.locator('nav.app-nav').count() === 0) { await tap(next.locator('.study-menu > summary')); await tap(btn(next, 'Salir a Hoy')); }
+      await goTab(next, 'Mi camino');
+      await waitVisible(next.getByText(/Cobertura del objetivo|Tu camino/).first(), 'Mi camino', 20000);
+      for (const t of ['Ver el plan completo', 'Nivel experto', 'Informe']) {
+        assert.ok(await btn(next, t).count() || await next.getByText(t, { exact: true }).count(), 'Mi camino no ofrece «' + t + '»');
+      }
+      await shot(next, '3_mi_camino');
+      await goTab(next, 'Más');
+      await waitVisible(btn(next, 'Aprendizaje'), 'Más', 20000);
+      for (const t of ['Aprendizaje', 'Preferencias', 'Fuentes', 'Caso práctico', 'Perfiles', 'Metas', 'Mis casos', 'Ver modelo del sistema']) {
+        assert.ok(await next.getByRole('button', { name: t, exact: true }).count() + await next.getByRole('button', { name: new RegExp('^' + escapeRe(t)) }).count() > 0, 'Más no ofrece «' + t + '»');
+      }
+      await shot(next, '4b_mas');
     });
 
     const esperados = httpErrors.filter(x => x === '400 /api/lesson');

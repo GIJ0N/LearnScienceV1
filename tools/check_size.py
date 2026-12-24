@@ -57,6 +57,7 @@ LIMITS = {
     "web/79-confirmacion.js": 40960,
     "web/80-tutor-ruta.js": 55904,
     "web/85-sesion-diaria.js": 40960,
+    "web/88-hoy-camino.js": 40960,
     "web/87-motivacion.js": 51986,
     "web/90-cierre-hosting.js": 40960,
     # case_log_v1: parte nueva de la bitácora de casos (mínimo 40 KB).

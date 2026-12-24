@@ -49,7 +49,7 @@ policy.setProfileForTests({ profile_id: 'profile-test', name: 'Prueba', preferen
   assert.equal(await failedWrite, false);
   assert.equal(indicator.textContent, 'Cambios sin confirmar');
   await policy.flushSave();
-  assert.match(status.textContent, /No se guardó la memoria durable/);
+  assert.match(status.textContent, /No se guardó tu progreso/);
   assert.equal(localWrites, 0, 'el progreso completo no vuelve a localStorage');
   assert.equal(requests[0].body.expected_revision, 1);
 

@@ -103,6 +103,10 @@ jobs:
           node tests/path_ui.test.js
           node tests/motivation.test.js
           node tests/nav_menu.test.js
+          node tests/desde_cero_start.test.js
+          node tests/area_retry_throttle.test.js
+          node tests/study_effort.test.js
+          python tests/quota_refund_backend.test.py
           node tests/qa_round8.test.js
       - name: Run step lesson tests
         run: |

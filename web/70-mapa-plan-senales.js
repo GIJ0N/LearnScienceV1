@@ -1,4 +1,4 @@
-const MAP_AREAS_VERSION='map_areas_v1',AREA_AUTO_EXPAND_REMAINING=2,AREA_RETRY_MS=60000,expandingAreas=new Set(),expandFailures=new Map();
+const MAP_AREAS_VERSION='map_areas_v1',AREA_AUTO_EXPAND_REMAINING=2,AREA_RETRY_MS=600000,expandingAreas=new Set(),expandFailures=new Map();
 function goalAreas(goal){return Array.isArray(goal?.areas)?goal.areas.filter(a=>a&&a.id&&a.name):[]}
 function pendingAreas(goal){return goalAreas(goal).filter(a=>a.status!=='expanded')}
 function incompleteTopics(goal){let open=new Set(goalAreas(goal).filter(a=>a.status==='expanded').flatMap(a=>Array.isArray(a.node_ids)?a.node_ids:[]));return goal.nodes.filter(n=>open.has(n.id)&&!settled(goal,n.id)&&!curriculumContinued(goal,n.id))}

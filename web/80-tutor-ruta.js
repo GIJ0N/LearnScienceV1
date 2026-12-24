@@ -22,7 +22,7 @@ function selectTutorAction(goal,now,options={}){
  const decision=(action,id,reason,target=null,purpose=null)=>({policy_version:TUTOR_POLICY_VERSION,...(purpose?{purpose}:{}),evidence_policy_version:EVIDENCE_POLICY_VERSION,action,node_id:id,target_dimension:target,reason,
   after:'Después revisaremos el resultado; puedes continuar con pendientes sin declarar dominio.',
   inputs:{now,focus:options.focus||null,models,curricular_order:relevant(goal).map(n=>n.id),prerequisites:goal.nodes.map(n=>({id:n.id,prerequisites:[...(n.prerequisites||[])]})),mode:s.mode,active_context:goal.contextStack?.at(-1)?.context_id||null,visit_node:budget.node_id||null,attempts:budget.attempts||0,reviews:budget.reviews||0,challenged:[...(budget.challenged||[])],continued:(goal.events||[]).filter(e=>e.type==='CURRICULUM_CONTINUED').map(e=>e.node_id)}});
- if(goal.contextStack?.length)return decision('RESUME_REPAIR',s.node,'Hay una reparación activa: retomamos su etapa y después el problema padre.');
+ if(goal.contextStack?.length)return decision('RESUME_REPAIR',s.node,'Hay una reparación activa: retomamos su etapa y después el problema original.');
  if(!options.reselect&&s.node&&s.mode!=='DIAGNOSTIC')return decision('RESUME',s.node,'Retomamos la actividad pendiente, conservando las ayudas y los intentos.');
  const focused=goal.nodes.find(n=>n.id===options.focus),waiting=n=>model(n.id).dims_sufficient&&!model(n.id).delayed_confirmed,selectorDone=id=>placementSkipped(goal,id)||(goal.events||[]).some(e=>e&&e.type==='CURRICULUM_CONTINUED'&&e.node_id===id&&(e.source!=='POLICY_NOTICE'||!(model(id)?.dims_sufficient&&!model(id)?.delayed_confirmed))),pending=relevant(goal).find(n=>!model(n.id).sufficient&&!selectorDone(n.id)&&!(waiting(n)&&!model(n.id).delayed_ready)),dueDelayed=focused?null:relevant(goal).find(n=>waiting(n)&&model(n.id).delayed_ready&&!selectorDone(n.id));
  const committedNode=focused?null:relevant(goal).filter(n=>model(n.id).committed_misconception&&!model(n.id).sufficient&&!curriculumContinued(goal,n.id)).sort((a,b)=>model(b.id).committed_at-model(a.id).committed_at||String(a.id).localeCompare(String(b.id)))[0];
@@ -66,7 +66,7 @@ function chooseNext(goal,options={}){
   s.mode='CONFIRMATION';s.confirmation={node_id:s.node,attempts:0,question:null,target_dimension:decision.target_dimension,purpose:decision.purpose==='delayed'?'delayed':decision.action==='CHALLENGE'?'challenge':'confirmation'};
   if(decision.action==='CHALLENGE')s.adaptive.challenged=[...new Set([...s.adaptive.challenged,s.node])];
  }else if(decision.action==='REVIEW'){s.mode='REVIEW';s.adaptive.reviews+=1}
- else if(decision.action==='INTRODUCE')s.mode='DIAGNOSTIC';
+ else if(decision.action==='INTRODUCE')s.mode=goal.start_level==='cero'&&goal.placement?.status==='declined'?'TEACH':'DIAGNOSTIC';
  else {s.mode=decision.action==='SCAFFOLD'?'GUIDED':'TEACH';if(['REPAIR','PREREQUISITE'].includes(decision.action))delete goal.lessons[s.node]}
  save();page='session';render();return decision
 }

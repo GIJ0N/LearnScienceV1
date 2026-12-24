@@ -559,7 +559,7 @@ function finishRepair(value, episode, independentHelp = 0) {
   raw.events = [];
   const imported = policy.normalizeGoal(raw).repairEpisodes[0];
   assert.equal(imported.status, 'PARTIAL');
-  assert.match(imported.close_reason, /fallo original del problema padre/);
+  assert.match(imported.close_reason, /fallo original de ese problema/);
 }
 {
   const value = goal();

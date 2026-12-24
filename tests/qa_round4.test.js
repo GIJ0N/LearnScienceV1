@@ -1,4 +1,4 @@
-// Ronda QA 4: pantalla de criterios sin códigos internos, historial con su propia pregunta, «Listo.» se apaga.
+// Ronda QA 4: pantalla de criterios sin códigos internos, historial con su propia pregunta. (El aviso «Listo.» se quitó en lote 1b.)
 const assert = require('node:assert/strict');
 function element(type = 'div') { return { type, textContent: '', value: '', className: '', disabled: false, children: [], append(...i) { this.children.push(...i); }, appendChild(i) { this.children.push(i); return i; }, replaceChildren(...i) { this.children = i; }, setAttribute() {} }; }
 global.document = { getElementById: () => element(), createElement: t => element(t) };
@@ -21,7 +21,8 @@ assert.ok(src.includes('question:criterionQuestion(goal,assessment)'));
 assert.ok(src.includes("(item.event?.criterion_assessment?.criteria||[]).map(c=>humanLabel(c.criterion_id)"), 'el historial resume la evaluación por criterio');
 
 // Mensajes y botones.
-assert.ok(src.includes("if(s==='Listo.'){let t=setTimeout("), '«Listo.» se apaga solo');
+// lote 1b: el aviso flotante «Listo.» se quitó; ya no existe ni se apaga con temporizador.
+assert.ok(!src.includes("'Listo.'"), '«Listo.» ya no se muestra (lote 1b)');
 assert.ok(src.includes("goal.mixed.status!=='done'"), 'una práctica terminada no se ofrece como «en curso»');
 assert.ok(src.includes("E('small','Motivo: '+failure)"), 'si falla la microlección se muestra el motivo');
 assert.ok(!src.includes("d.name+'='+coverageLabel"), 'cobertura sin «=»');

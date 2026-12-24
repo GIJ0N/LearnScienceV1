@@ -788,3 +788,52 @@ Sin validar:
 - Safari, iPhone y teléfono real: solo Chrome de escritorio con viewport 390×844.
 - Los descartes de `fadedStage`, `workedStage`, explicación directa, práctica, reto, caso y confirmación no tienen prueba de navegador propia; solo los cubre la revisión de código.
 - Fallo de paso con PARTIAL o MISCONCEPTION: en esta versión ambos abren reparación; el recorrido lo cubre así y no se cambió en el lote 1a.
+
+## lote 1b (Hoy, Mi camino, Más y pantalla de estudio)
+
+Medidas en `tests/browser_flow.test.js` con Chrome real y proveedor simulado, viewport 390×844 (`SHOTS_DIR=/home/claude/lotes/shots_1b`):
+toques, alto de la página en múltiplos de 844 px, botones visibles y llamadas al simulador por etapa. Comparación con la tabla del lote 1a (misma prueba de navegador; los milisegundos varían entre ejecuciones y no se comparan):
+
+| etapa | toques 1a → 1b | alto/844 1a → 1b | botones 1a → 1b | llamadas 1a → 1b |
+|---|---|---|---|---|
+| perfil nuevo | 1 → 1 | 2.1× → 2.1× | 4 → 4 | 0 → 0 |
+| crear meta | 1 → 1 | 1.3× → 1.3× | 3 → 3 | 4 → 4 |
+| diagnóstico | 25 → 25 | 1.3× → 1.3× | 2 → 2 | 10 → 10 |
+| primera lección | 7 → 11 | 1.8× → 1.2× | 5 → 6 | 5 → 5 |
+| pasos | 22 → 22 | 1.5× → 1.0× | 3 → 4 | 1 → 1 |
+| fallo y reparación | 24 → 24 | 2.0× → 1.1× | 6 → 6 | 10 → 10 |
+| acierto y fin del tema | 21 → 21 | 2.0× → 1.4× | 4 → 5 | 10 → 10 |
+| día siguiente: repasos | 6 → 5 | 2.4× → 1.6× | 7 → 8 | 2 → 2 |
+| mi camino y más | (no existía) → 6 | — → 3.0× | — → 21 | — → 0 |
+
+Lectura: la altura de cada pantalla baja salvo en «Mi camino y más», que ahora reúne en una página lo que antes estaba en Hoy. «Primera lección» sube de 7 a 11 toques y los botones de «Pasos» y «Acierto» suben en uno; no se investigó la causa en este lote, queda registrado como coste pendiente.
+Capturas: `/home/claude/lotes/shots_1b/` (viewport, 390×844) y `oscuro/` (modo oscuro). Revisadas: cortes de texto, solapes, botones fuera de pantalla y contraste.
+
+Comportamientos nuevos y su prueba:
+- Hoy: una pantalla, una acción principal, resumen del camino (`browser_flow`, `path_ui`).
+- Pantalla de estudio sin barra; «⋯» con las salidas («Salir a Hoy», «Dejar este tema por ahora», «Esto está mal») y «Piensa en voz alta» en `<details>` (`browser_flow`).
+- Veredicto por opción con color y símbolo (✓ / ✗), tras responder (`browser_flow`).
+- Espera al modelo: el texto escrito y la respuesta se conservan; el botón queda desactivado (`browser_flow`, `answerWhileWaiting`).
+- `isStudyAnswer` (racha y meta diaria): cuenta diagnóstico, pasos, comprobaciones y ejemplos worked, una vez por ítem; «No sé», lecturas y evidencia de auditoría no cuentan (`study_effort.test.js`). Sin uso en evidencia: solo `web/87` (racha, meta) y `reminderNoticeInfo` en `web/90`.
+- «Desde cero» + «Empezar desde el principio»: el primer tema enseña sin pregunta abierta y sin evidencia (`desde_cero_start.test.js`).
+- «Empezar a aprender ya» desde la 4.ª pregunta del diagnóstico; el máximo no baja (`browser_flow`).
+- Bitácora: «Esto envía el texto de tu caso a Gemini (Google).» junto a «Profundizar con el tutor» (`case_log.test.js`).
+- Palabras internas: «Demora no verificable», «memoria durable», «problema padre», «Práctica mixta» y «Continuar con pendientes» cambian por frases llanas (`durable_memory_frontend`, `microtutoring_repair_episode`, `daily_session`, `lesson_ui`).
+- Petición de área que falla: espera de 10 minutos; «Abrir ahora» la repite al momento (`area_retry_throttle.test.js`).
+- Cuota: una llamada que falla por red, tiempo o error del proveedor no descuenta cuota; una respuesta recibida sí, aunque se rechace (`quota_refund_backend.test.py`).
+
+Pruebas existentes que cambiaron, y por qué (ninguna aserción de evidencia ni de seguridad se debilitó):
+- `tests/nav_menu.test.js`: la barra tiene tres pestañas. Lo que antes estaba en la barra se comprueba ahora como alcanzable desde Hoy, Mi camino o Más. Empieza en Más porque la pantalla de estudio no muestra la barra.
+- `tests/browser_smoke.test.js`: «Plan» pasa a «Mi camino»; «Preferencias» se abre desde «Más»; el botón de Hoy tiene otro texto; tras elegir el contenido, la barra puede no existir (pantalla de estudio).
+- `tests/browser_flow.test.js`: los textos de Hoy y las medidas nuevas; `COLOR_SCHEME` opcional para la revisión en modo oscuro.
+- `tests/worked_examples.test.js`: un hueco worked cuenta para racha (antes no). Es el cambio de `isStudyAnswer` pedido por el lote.
+- `tests/motivation.test.js`: el anillo diario sale de Hoy; la constancia se comprueba en Mi camino.
+- `tests/path_ui.test.js`: el camino con nodos vive en Mi camino; Hoy tiene una sola acción principal.
+- `tests/study_plan.test.js`: el resumen del plan está en Hoy («Camino · X de Y») y la página completa en Mi camino.
+- `tests/lesson_ui.test.js`: «Continuar con pendientes» pasa a «Dejar este tema por ahora» (en el menú «⋯»).
+- `tests/rich_content.test.js`: la explicación del diagnóstico pasa por `verdictPanel` (un único punto de texto).
+- `tests/placement.test.js`: el selector de confianza y el campo de razonamiento van dentro de «Piensa en voz alta»; la comprobación busca en el árbol.
+- `tests/stuck_exits.test.js`: «Abandonar reparación» se ofrece en Mi camino, no en Hoy.
+- `tests/domain_profiles.test.js`, `tests/audit_fixes_v1.test.py`, `tests/hosting_ready.test.js`, `tests/usage_report.test.js`, `tests/durable_memory_frontend.test.js`, `tests/microtutoring_repair_episode.test.js`, `tests/qa_round4.test.js`: literales y lugares de las pantallas (Más, Mi camino) y textos nuevos. En `tests/audit_fixes_v1.test.py` las herramientas de Más ya no se pliegan según el perfil.
+
+Límites conocidos: los términos internos de la reparación («laguna», «episodio») siguen en textos del flujo de reparación; no se tocaron en este lote. El límite de 30 llamadas de fábrica no cambió (no estaba en la lista del lote).

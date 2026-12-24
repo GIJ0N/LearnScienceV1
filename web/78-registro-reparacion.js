@@ -132,7 +132,7 @@ function nextIntervention(goal,id,phase,result){let e=result?.error_type||'none'
 function originalQuestion(goal,id,phase){let l=goal.lessons[id];return phase==='COMPREHENSION'?l.check:phase==='GUIDED'?l.guided:phase==='INTEGRATE'?l.integration:l.independent}
 function openIntervention(goal,id,phase,answer,result,event,question=null){
  let q=question||originalQuestion(goal,id,phase),node=goal.nodes.find(x=>x.id===id),nearby=(node?.prerequisites||[]).map(pid=>goal.nodes.find(x=>x.id===pid)).filter(Boolean).map(x=>({id:x.id,name:x.name,outcome:x.outcome,kind:x.kind}));
- let decision=nextIntervention(goal,id,phase,result);rememberDecision(goal,{...selectTutorAction(goal,Date.now(),{focus:id,reselect:true}),action:'REPAIR',node_id:id,reason:'El intento mostró '+(event.error_type?'una dificultad de '+humanLabel(event.error_type):'una dificultad')+'. Reparamos ese punto y después volveremos al problema padre.'});
+ let decision=nextIntervention(goal,id,phase,result);rememberDecision(goal,{...selectTutorAction(goal,Date.now(),{focus:id,reselect:true}),action:'REPAIR',node_id:id,reason:'El intento mostró '+(event.error_type?'una dificultad de '+humanLabel(event.error_type):'una dificultad')+'. Reparamos ese punto y después volveremos al problema original.'});
  let pending=createPendingRepairDiagnosis(goal,id,phase,answer,result,event);pending.request.question=q;pending.request.nearby_prerequisites=nearby;pending.decision=decision;
  return task('Preparando una intervención específica…',async()=>{let allowed=canPushContext(goal,{});if(!allowed.ok)throw policyError(allowed.reason,'No se puede abrir otro contexto de reparación.');try{let outcome=await retryRepairDiagnosis(goal);if(outcome?.episode)render()}catch(error){render();throw error}})
 }

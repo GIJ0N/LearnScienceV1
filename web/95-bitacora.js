@@ -220,7 +220,7 @@ function caseDebriefPanel(box,goal,rec){
   let d=rec.debrief;
   if(!d){
     box.append(E('small','El tutor hace 2 o 3 preguntas sobre el caso. Tu caso ya está guardado aunque esto falle.'));
-    box.append(B('Profundizar con el tutor',async()=>{try{let qs=await caseDebriefRequest(goal,rec);caseDebriefQuestions(goal,rec.id,qs,now());save();render()}catch(e){note(e.message||String(e),true)}}));
+    box.append(B('Profundizar con el tutor',async()=>{try{let qs=await caseDebriefRequest(goal,rec);caseDebriefQuestions(goal,rec.id,qs,now());save();render()}catch(e){note(e.message||String(e),true)}}),E('p','Esto envía el texto de tu caso a Gemini (Google).'));
     return;
   }
   box.append(E('p','Debrief'));

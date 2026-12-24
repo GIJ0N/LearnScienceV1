@@ -408,7 +408,7 @@ const mathOf = (src, display = false) => { const m = p.texToMathML(src, display)
   {
     // 8i. Cada superficie de contenido usa el punto único X (explicación, ejemplo, error, pregunta, opción, feedback, escalera, pasos, ejemplo resuelto).
     const src = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-    for (const needle of ["X('p',l.explanation)", "X('div',l.example,'lesson-example')", "X('h3',question.prompt)", "X('p',assessment.feedback)", "richInto(button,`${o.id}) ${o.text}`)", "X('p',pk.model_answer)", "X('p',pk.steps[stage-1].body)", "X('h3',step.predict.prompt)", "X('p',f.worked.prompt)", "X('p',teaching.explanation)", "X('p',String(result.explanation||''))"])
+    for (const needle of ["X('p',l.explanation)", "X('div',l.example,'lesson-example')", "X('h3',question.prompt)", "X('p',assessment.feedback)", "richInto(button,`${o.id}) ${o.text}`)", "X('p',pk.model_answer)", "X('p',pk.steps[stage-1].body)", "X('h3',step.predict.prompt)", "X('p',f.worked.prompt)", "X('p',teaching.explanation)"]) // lote 1b: la explicación del diagnóstico ahora pasa por verdictPanel (punto X de feedback))
       assert.ok(src.includes(needle), 'falta el punto único en: ' + needle);
   }
   {

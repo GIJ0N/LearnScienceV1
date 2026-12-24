@@ -31,16 +31,16 @@ p.setProfileForTests({ profile_id: 'profile-test', name: 'Sintético', preferenc
 p.setStoreForTests({ goals: [goal], active: goal.id });
 
 (async () => {
-  p.home();
+  // Lote 1b: la pantalla de estudio no muestra la barra; la prueba parte de Más, que sí la muestra.
+  p.setPageForTests('mas'); p.masView();
   // 1. Todos los botones de navegación de antes siguen, con su texto, dentro de .nav-links.
-  const expected = ['Perfiles', 'Metas', 'Aprendizaje', 'Preferencias', 'Plan', 'Ruta y mapa', 'Nivel experto', 'Fuentes', 'Informe'];
+  // Lote 1b: la barra tiene tres pestañas (Hoy, Mi camino, Más). Lo demás sigue alcanzable dentro de esas páginas.
+  const expected = ['Hoy', 'Mi camino', 'Más'];
   const names = navButtons();
   for (const t of expected) assert.ok(names.includes(t), 'falta «' + t + '»');
-  assert.ok(names.some(t => t.startsWith('Tema: ')), 'falta el botón de tema');
   const links = cls('nav-links');
   assert.equal(links.length, 1);
   for (const t of [...expected]) assert.equal(findAll(e => e.type === 'button' && e.textContent === t, links[0]).length, 1, '«' + t + '» dentro de .nav-links');
-  assert.ok(findAll(e => e.type === 'button' && e.textContent.startsWith('Tema: '), links[0]).length === 1);
 
   // 2. «Menú»: cerrado al inicio, con aria-controls hacia el contenedor.
   let menu = button('Menú');
@@ -62,12 +62,12 @@ p.setStoreForTests({ goals: [goal], active: goal.id });
   // 5. Abrir y navegar: se cierra.
   button('Menú').onclick(); await settle();
   assert.equal(button('Menú').attrs['aria-expanded'], 'true');
-  button('Metas').onclick(); await settle();
+  button('Más').onclick(); await settle();
   assert.equal(button('Menú').attrs['aria-expanded'], 'false', 'al navegar el menú se cierra');
   assert.ok(!String(cls('nav-links')[0].className).split(/\s+/).includes('is-open'));
   // 6. Cada botón de navegación lleva a su página (la página activa se marca con aria-current) y cierra el menú,
   // también al pulsar el de la página actual (así se prueba el cierre del propio botón, no solo el cambio de página).
-  const pages = [['Metas', 'Metas'], ['Metas', 'Metas'], ['Aprendizaje', 'Aprendizaje'], ['Preferencias', 'Preferencias'], ['Plan', 'Plan'], ['Ruta y mapa', 'Ruta y mapa'], ['Nivel experto', 'Nivel experto'], ['Fuentes', 'Fuentes'], ['Informe', 'Informe']];
+  const pages = [['Hoy', 'Hoy'], ['Mi camino', 'Mi camino'], ['Más', 'Más'], ['Hoy', 'Hoy']];
   for (const [label, current] of pages) {
     button('Menú').onclick(); await settle();
     assert.equal(button('Menú').attrs['aria-expanded'], 'true', 'abierto antes de «' + label + '»');
@@ -78,11 +78,11 @@ p.setStoreForTests({ goals: [goal], active: goal.id });
     assert.equal(findAll(e => e.attrs && e.attrs['aria-current'] === 'page').length, 1, 'una sola página marcada tras «' + label + '»');
   }
   // «Perfiles» vuelve a la lista de perfiles, que no pinta la barra.
-  button('Menú').onclick(); await settle(); button('Perfiles').onclick(); await settle();
+  button('Menú').onclick(); await settle(); button('Más').onclick(); await settle(); findAll(e => e.type === 'button' && e.textContent === 'Perfiles')[0].onclick(); await settle();
   assert.equal(cls('nav-links').length, 0, '«Perfiles» lleva a la pantalla de perfiles');
   p.home();
-  button('Metas').onclick(); await settle();
-  assert.equal(button('Metas').attrs['aria-current'], 'page');
+  button('Más').onclick(); await settle();
+  assert.equal(button('Más').attrs['aria-current'], 'page');
   // 7. Nada escrito: «Metas» puede registrar su propia decisión del tutor (comportamiento previo),
   // pero alternar el menú no modifica la meta, no añade eventos y no guarda.
   assert.equal(goal.events.filter(e => e.type === 'EVIDENCE').length, 0);
@@ -105,5 +105,12 @@ p.setStoreForTests({ goals: [goal], active: goal.id });
   assert.ok(bar.children.includes(retry), '«Reintentar guardado» es hijo directo de la barra');
   assert.equal(findAll(e => e === retry, cls('nav-links')[0]).length, 0, '«Reintentar guardado» no está dentro de .nav-links');
   assert.ok(String(retry.className).split(/\s+/).includes('nav-retry'));
+  // Lote 1b, al final para no alterar el estado de navegación de las comprobaciones anteriores.
+  {
+    const saved = [...roots.app.children], reach = new Set();
+    for (const view of [() => p.dashboard(), () => p.caminoView(), () => p.masView()]) { roots.app.children = []; view(); findAll(() => true).forEach(e => reach.add(String(e.textContent || ''))); }
+    for (const t of ['Perfiles', 'Metas', 'Aprendizaje', 'Preferencias', 'Ver el plan completo', 'Mapa de habilidades y evidencia', 'Nivel experto', 'Fuentes', 'Informe']) assert.ok(reach.has(t), 'sigue alcanzable: ' + t);
+    roots.app.children = saved;
+  }
   console.log('nav_menu.test.js OK');
 })().catch(e => { console.error = console.log; console.error(e); process.exit(1); });

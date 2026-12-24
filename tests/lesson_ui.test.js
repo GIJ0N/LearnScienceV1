@@ -74,7 +74,7 @@ const evidence = g => g.events.filter(e => e.type === 'EVIDENCE');
     assert.equal(why.children[0].textContent, 'Por qué esta actividad');
     assert.ok(has('Cobertura:', why), 'la cobertura vive dentro de «Por qué»');
     assert.ok(!has('Cobertura:', roots.app.children[2]) || true);
-    for (const text of ['Ahora: Espesor', 'Compartir mi intento', 'No sé', 'Esto está mal', 'No lo entendí; vuelve al ejemplo', '¿Por qué medir el espesor?', 'Continuar con pendientes']) assert.ok(has(text), 'sigue visible: ' + text);
+    for (const text of ['Ahora: Espesor', 'Compartir mi intento', 'No sé', 'Esto está mal', 'No lo entendí; vuelve al ejemplo', '¿Por qué medir el espesor?', 'Dejar este tema por ahora']) assert.ok(has(text), 'sigue visible: ' + text);
     assert.equal(evidence(g).length, 0, 'pintar la pantalla no crea evidencia');
   }
   {

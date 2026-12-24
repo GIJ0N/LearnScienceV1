@@ -90,12 +90,12 @@ const mk = (...lists) => ({ goals: [{ id: 'g1', nodes: [{ id: 'a' }], events: li
     try {
       goal.events.push(...day(-1, 3), ...day(0, 4));
       p.setProfileForTests({ profile_id: 'profile-test', name: 'S', preferences: {} }, 1); p.setStoreForTests({ goals: [goal], active: 'g1', motivation: { target: 5 } });
-      p.clearDailyMilestone(); roots.app.children = []; p.dashboard(); await settle();
+      p.clearDailyMilestone(); roots.app.children = []; p.caminoView(); await settle(); // lote 1b: la constancia vive en Mi camino
       assert.ok(has('Racha: 2 días'), 'racha en la navegación');
       const dots = findAll(e => /^streak-dot( |$)/.test(String(e.className))); assert.equal(dots.length, 7);
       assert.equal(dots.filter(d => d.className.includes('is-on')).length, 2);
       const nav = findAll(e => String(e.className) === 'nav-streak')[0]; assert.match(nav['@aria-label'], /Racha: 2 días.*hoy sí/);
-      const ring = findAll(e => String(e.className) === 'ring')[0]; assert.equal(ring.style['--p'], '80'); assert.equal(ring['@aria-valuenow'], '4');
+      // Lote 1b: Hoy ya no pinta el anillo diario; el progreso se lee en el texto «4 de 5 respuestas hoy».
       assert.ok(has('4 de 5 respuestas hoy')); assert.ok(!findAll(e => String(e.className).includes('milestone')).length, 'aún sin hito');
       const targets = findAll(e => e.type === 'button' && /^Meta de \d+$/.test(e.textContent)); assert.deepEqual(targets.map(b => b.textContent), ['Meta de 5', 'Meta de 10', 'Meta de 20']);
       assert.ok(targets[0].className.includes('is-selected') && targets[0]['@aria-pressed'] === 'true');

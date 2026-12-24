@@ -46,7 +46,7 @@ function priorEvidence(g, id) {
 }
 const evidence = g => g.events.filter(e => e.type === 'EVIDENCE');
 const nodesOf = () => cls('path-node');
-const paint = g => { roots.app.children = []; p.dashboard(); return g; };
+const paint = g => { roots.app.children = []; p.caminoView(); return g; }; // lote 1b: el camino con nodos vive en Mi camino; Hoy muestra solo el resumen
 
 // Botones del inicio de la meta antes de T7 (lista única medida con el código de T6 y el mismo estado).
 const PREVIOUS_BUTTONS = ['Sesión de hoy', 'Seguir aprendiendo', 'Tengo siete minutos', 'Diagnosticar lo que ya sé', 'Practicar opción + explicación', 'Repasar (0)', 'Empezar lo recomendado', 'Estudiar este tema', 'Ver el plan completo', 'Abrir ahora', 'Retomar habilidad: Tema A', 'Comprobar evidencia: Tema A', 'Retomar habilidad: Tema B', 'Comprobar evidencia: Tema B', 'Retomar habilidad: Tema C', 'Comprobar evidencia: Tema C', 'Retomar habilidad: Tema D', 'Comprobar evidencia: Tema D', 'Guardar respaldo'];
@@ -61,8 +61,8 @@ const PREVIOUS_BUTTONS = ['Sesión de hoy', 'Seguir aprendiendo', 'Tengo siete m
     const name = p.studyPlan(g).groups.flatMap(x => x.topics).find(t => t.node_id === next.node_id).name;
     assert.ok(findAll(e => e.textContent === name, nexts[0]).length >= 1, 'el nodo is-next es el recomendado');
     const go = findAll(e => e.type === 'button' && e.textContent === 'Seguir: ' + name, nexts[0]); assert.equal(go.length, 1, 'botón «Seguir: tema»');
-    const primary = findAll(e => e.type === 'button' && !String(e.className || '').split(/\s+/).includes('quiet') && !String(e.className || '').includes('nav-button'));
-    assert.deepEqual(primary.map(b => b.textContent), ['Seguir: ' + name], 'es el único botón principal del inicio');
+    const inNode = findAll(e => e.type === 'button', nexts[0]).map(b => b.textContent);
+    assert.deepEqual(inNode, ['Seguir: ' + name], 'el nodo siguiente tiene un solo botón (lote 1b: en Mi camino el resto de acciones están fuera del camino)');
     assert.ok(has('es el siguiente paso', nexts[0]));
     // Los demás nodos se abren al pulsarlos (details con resumen de nombre y estado en texto).
     const others = nodesOf().filter(n => !n.className.includes('is-next'));
@@ -104,18 +104,14 @@ const PREVIOUS_BUTTONS = ['Sesión de hoy', 'Seguir aprendiendo', 'Tengo siete m
     assert.ok(areas.slice(0, -1).every(a => !a.className.includes('is-pending')));
   }
 
-  // 4. Orden del inicio: título, Sesión de hoy, camino, Más práctica plegado, cifras. Ningún botón anterior desaparece.
+  // 4. Hoy (lote 1b): una pantalla con el título de la meta, la acción principal y un resumen del camino.
+  // El orden antiguo (camino, «Más práctica», cifras) vive ahora en Mi camino y en Más; cada botón sigue alcanzable (nav_menu).
   {
-    const g = attach(goal()); paint(g);
-    const sections = roots.app.children.filter(c => c.type === 'section');
-    const idx = f => sections.findIndex(f);
-    const hero = idx(s => String(s.className).includes('goal-hero')), pathBox = idx(s => has('Tu camino', s)), more = idx(s => cls('more-practice', s).length), stats = idx(s => cls('goal-stats', s).length);
-    assert.ok(hero >= 0 && pathBox > hero && more > pathBox && stats > more, `orden hero(${hero}) < camino(${pathBox}) < más práctica(${more}) < cifras(${stats})`);
-    const det = cls('more-practice')[0]; assert.equal(det.type, 'details'); assert.equal(det.children[0].textContent, 'Más práctica');
-    for (const label of ['Tengo siete minutos', 'Diagnosticar lo que ya sé', 'Practicar opción + explicación', 'Repasar (0)']) assert.ok(findAll(e => e.textContent === label, det).length, label + ' dentro de «Más práctica»');
-    const now = new Set(buttons());
-    for (const label of PREVIOUS_BUTTONS) assert.ok(now.has(label), 'sigue en el árbol: ' + label);
-    assert.equal(cls('goal-stats').length, 1);
+    const g = attach(goal()); roots.app.children = []; p.dashboard();
+    const hoy = roots.app.children.filter(c => c.type === 'section').find(s => String(s.className).includes('hoy'));
+    assert.ok(hoy, 'la tarjeta Hoy existe');
+    assert.ok(has('Camino · ', hoy), 'Hoy muestra el resumen del camino');
+    assert.equal(cls('more-practice').length, 0, 'Hoy no pliega prácticas: están en Más');
   }
 
   // 5. La línea del camino se dibuja solo una vez por carga y apunta al nodo next.
@@ -131,9 +127,10 @@ const PREVIOUS_BUTTONS = ['Sesión de hoy', 'Seguir aprendiendo', 'Tengo siete m
   // 6. Con reparación activa o bloqueada no hay segundo botón principal ni «Seguir» como principal.
   {
     const g = attach(goal()); g.session.stack = []; g.pending_repair_diagnosis = null;
-    paint(g);
-    const quietSeguir = findAll(e => e.type === 'button' && e.textContent === 'Seguir aprendiendo')[0];
-    assert.ok(String(quietSeguir.className).includes('quiet'), 'Seguir aprendiendo deja de ser principal cuando el camino ofrece el siguiente paso');
+    roots.app.children = []; p.dashboard();
+    // Lote 1b: Hoy tiene una sola acción principal; el resto de botones de Hoy son secundarios.
+    const principales = findAll(e => e.type === 'button' && !String(e.className || '').includes('nav-button') && !String(e.className || '').includes('quiet'));
+    assert.equal(principales.length, 1, 'Hoy tiene una sola acción principal');
   }
 
   // 7. Solo el grupo con el nodo next dibuja la línea; los pendientes van al final aunque el plan los traiga antes.

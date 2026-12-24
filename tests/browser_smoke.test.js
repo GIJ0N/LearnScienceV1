@@ -65,7 +65,7 @@ async function openGoal(page, url) {
   await page.goto(url);
   await page.getByRole('button', { name: PROFILE }).click();
   await page.getByRole('button', { name: 'Comprender y resolver ecuaciones lineales' }).click();
-  await page.getByRole('button', { name: /^Seguir: /, }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('button', { name: /^(Seguir: |Seguir donde ibas|Continuar$|Empezar · unos 5 minutos)/, }).first().waitFor({ state: 'visible', timeout: 10000 });
 }
 
 // «Menú» y la marca «Ruta» en la misma fila, barra baja y sin desbordes; no depende de la fuente exacta.
@@ -118,6 +118,7 @@ async function main() {
         if (await pick.count()) await pick.click();   // el perfil puede restaurarse solo desde localStorage
         await extra.getByRole('button', { name: 'Menú', exact: true }).click();
         assert.equal(await extra.getByRole('button', { name: 'Cerrar sesión', exact: true }).count(), 0, 'sin auth no hay «Cerrar sesión»');
+        await extra.getByRole('button', { name: 'Más', exact: true }).click();   // lote 1b: Preferencias está en Más
         await extra.getByRole('button', { name: 'Preferencias', exact: true }).click();
         await extra.getByRole('button', { name: 'Activar recordatorios', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
         const fits = await extra.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -154,7 +155,7 @@ async function main() {
 
       // Menú: «Plan» oculto hasta pulsar «Menú».
       await page.evaluate(() => window.scrollTo(0, 0));
-      assert.equal(await visible(page, 'Plan'), false, '«Plan» no debe verse con el menú cerrado');
+      assert.equal(await visible(page, 'Mi camino'), false, '«Plan» no debe verse con el menú cerrado');
       assert.ok(await visible(page, 'Menú'), '«Menú» debe verse en móvil');
       const menu = page.getByRole('button', { name: 'Menú', exact: true });
       assert.equal(await menu.getAttribute('aria-expanded'), 'false');
@@ -162,18 +163,18 @@ async function main() {
       assert.ok(box.height >= 44 - 0.5 && box.width >= 44 - 0.5, 'objetivo táctil de «Menú» ≥ 44 px: ' + JSON.stringify(box));
       await menu.click();
       assert.equal(await page.getByRole('button', { name: 'Menú', exact: true }).getAttribute('aria-expanded'), 'true');
-      assert.ok(await visible(page, 'Plan'), '«Plan» debe verse tras pulsar «Menú»');
+      assert.ok(await visible(page, 'Mi camino'), '«Plan» debe verse tras pulsar «Menú»');
       const small = await page.evaluate(() => [...document.querySelectorAll('.nav-links button')].map(b => ({ t: b.textContent, h: b.getBoundingClientRect().height, w: b.getBoundingClientRect().width })).filter(b => b.h < 43.5 || b.w < 43.5));
       assert.deepEqual(small, [], 'botones del menú con objetivo táctil < 44 px');
-      assert.ok((await page.locator('.nav-links button').count()) >= 10, 'el menú abierto debe tener todos los botones');
+      assert.ok((await page.locator('.nav-links button').count()) >= 3, 'el menú abierto muestra las pestañas (Hoy, Mi camino, Más)');
       // Teclado: Enter sobre «Menú» alterna y conserva el foco en el botón.
-      await page.getByRole('button', { name: 'Plan', exact: true }).first().waitFor({ state: 'visible' });
+      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'visible' });
       await page.evaluate(() => document.getElementById('nav-toggle').focus());
       await page.keyboard.press('Enter');
-      await page.getByRole('button', { name: 'Plan', exact: true }).first().waitFor({ state: 'hidden', timeout: 5000 });
+      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'hidden', timeout: 5000 });
       assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'nav-toggle', 'tras Enter el foco debe seguir en «Menú»');
       await page.keyboard.press('Enter');
-      await page.getByRole('button', { name: 'Plan', exact: true }).first().waitFor({ state: 'visible', timeout: 5000 });
+      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'visible', timeout: 5000 });
       assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'nav-toggle', 'tras reabrir el foco debe seguir en «Menú»');
       // Con el menú abierto y la página desplazada la barra tampoco puede tapar la pantalla.
       await page.evaluate(() => window.scrollTo(0, 1400));
@@ -181,8 +182,8 @@ async function main() {
       assert.ok(openCover <= 0.15, 'con el menú abierto la barra cubre ' + (openCover * 100).toFixed(1) + ' % del viewport');
       await page.evaluate(() => window.scrollTo(0, 0));
       // Al navegar, el menú se cierra.
-      await page.getByRole('button', { name: 'Plan', exact: true }).first().click();
-      await page.getByRole('button', { name: 'Plan', exact: true }).first().waitFor({ state: 'hidden', timeout: 5000 });
+      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().click();
+      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'hidden', timeout: 5000 });
       assert.equal(await page.getByRole('button', { name: 'Menú', exact: true }).getAttribute('aria-expanded'), 'false', 'tras navegar el menú vuelve a cerrarse');
 
       assert.deepEqual(problems, [], 'errores de página o consola:\n' + problems.join('\n'));
@@ -195,9 +196,11 @@ async function main() {
       await openGoal(page, url);
       await page.getByRole('button', { name: 'Menú', exact: true }).click();
       assert.equal(await page.getByRole('button', { name: 'Menú', exact: true }).getAttribute('aria-expanded'), 'true');
-      await page.getByRole('button', { name: /^Seguir: / }).first().click();
-      await page.getByRole('button', { name: /^Seguir: / }).first().waitFor({ state: 'detached', timeout: 10000 });
-      assert.equal(await page.getByRole('button', { name: 'Menú', exact: true }).getAttribute('aria-expanded'), 'false', 'navegar desde el contenido cierra el menú');
+      await page.getByRole('button', { name: /^(Seguir: |Seguir donde ibas|Continuar$|Empezar · unos 5 minutos)/ }).first().click();
+      await page.getByRole('button', { name: /^(Seguir: |Seguir donde ibas|Continuar$|Empezar · unos 5 minutos)/ }).first().waitFor({ state: 'detached', timeout: 10000 });
+      // Lote 1b: la pantalla de estudio no muestra la barra; el menú cerrado significa que no hay «Menú» visible.
+      const menuTras = page.getByRole('button', { name: 'Menú', exact: true });
+      if (await menuTras.count()) assert.equal(await menuTras.getAttribute('aria-expanded'), 'false', 'navegar desde el contenido cierra el menú');
       await ctx.close();
     }
     // --- rich_content_v1: fórmulas (MathML real) y «Explora la relación» sin desbordar a 390 px ---
@@ -272,7 +275,7 @@ async function main() {
       page.on('pageerror', e => problems.push('pageerror: ' + e.message));
       page.on('console', m => { if (m.type() === 'error') problems.push('console.error: ' + m.text()); });
       await openGoal(page, url);
-      assert.ok(await visible(page, 'Plan'), '«Plan» debe verse sin menú en escritorio');
+      assert.ok(await visible(page, 'Mi camino'), '«Plan» debe verse sin menú en escritorio');
       assert.equal(await visible(page, 'Menú'), false, '«Menú» no debe verse en escritorio');
       const position = await page.evaluate(() => getComputedStyle(document.querySelector('.app-nav')).position);
       assert.equal(position, 'sticky', 'en escritorio la barra sigue fija');

@@ -56,3 +56,7 @@ Sin cambios de datos ni de rutas. Revertir el commit restaura el estilo anterior
 ## Sin validar
 
 Aspecto real en navegador y teléfono; los colores de los nodos del mapa sobre su fondo oscuro fijo.
+
+## Lote 1b
+
+Clases nuevas: `.hoy` y `.hoy-camino` (Hoy), `.hoy-links`, `.option-card.is-right` / `.is-wrong` / `.is-answer` con `.option-tag` (veredicto por opción: color y símbolo), `details.think-aloud` («Piensa en voz alta»), `.study-menu` (menú «⋯», absoluto en la esquina) y `.study-menu-extras`. En modo estudio (`body.study-mode`) se ocultan el título y el subtítulo; la barra no aparece.

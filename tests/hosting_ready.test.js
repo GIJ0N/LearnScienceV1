@@ -245,7 +245,7 @@ const rest = { ok: (body = {}) => ({ ok: true, status: 200, json: async () => bo
   roots.app.children = []; p.home();
   assert.equal(cls('reminder-notice').length, 1, 'aviso discreto, no bloqueante: una barra, el resto de la página sigue');
   assert.match(cls('reminder-notice')[0].children[0].textContent, /2 repasos vencidos y hoy aún no has estudiado/);
-  assert.ok(buttons().includes('Metas') && buttons().includes('Empezar ruta'), 'la página sigue completa');
+  assert.ok(buttons().includes('Más') && buttons().includes('Empezar ruta'), 'la página sigue completa (lote 1b: Metas está en Más)');
   button('Ahora no').onclick();
   assert.equal(p.reminderNoticeInfo(NOW), null, 'se puede descartar');
   p.setAuthForTests(null);
