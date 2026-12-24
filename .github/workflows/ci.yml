@@ -89,6 +89,7 @@ jobs:
           node tests/grounded_sources.test.js
           python tests/direct_teaching_backend.test.py
           node tests/direct_teaching.test.js
+          node tests/short_repair.test.js
           node tests/stuck_exits.test.js
           python tests/teaching_ladder_backend.test.py
           node tests/teaching_ladder.test.js

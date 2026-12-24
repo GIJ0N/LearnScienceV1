@@ -277,6 +277,24 @@ async function borradorConservado(page) {
   assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - antes) <= 2, 'al repintar la vista se mueve');
 }
 
+// Lote 2 (reparación corta): recorre la enseñanza directa (necesidades, pasos, ejemplo y su comprobación local) hasta «Volver a la pregunta».
+async function recorrerEnseñanzaDirecta(page) {
+  for (let k = 0; k < 16; k++) {
+    if (await btn(page, 'Volver a la pregunta').count()) { await tap(btn(page, 'Volver a la pregunta')); return; }
+    if (await btn(page, 'Empezar').count()) { await tap(btn(page, 'Empezar').first()); continue; }
+    if (await btn(page, 'Siguiente').count()) { await tap(btn(page, 'Siguiente').first()); continue; }
+    const opcion = page.locator('button.option-card:not([disabled])').first();
+    if (await opcion.count()) {
+      await tap(opcion);
+      await tap(btn(page, 'Responder'));
+      await waitVisible(btn(page, 'Volver a la pregunta').or(btn(page, 'Siguiente')), 'resultado de la comprobación directa', 25000);
+      continue;
+    }
+    await page.waitForTimeout(300);
+  }
+  const visibles = await page.evaluate(() => [...document.querySelectorAll('button,h3,p')].filter(b => b.getClientRects().length).map(b => (b.disabled ? '[off] ' : '') + b.textContent.trim().slice(0, 50)).join(' | '));
+  throw new Error('la enseñanza directa no llegó a «Volver a la pregunta». Visible: ' + visibles);
+}
 // Responde la actividad visible: escribe el texto y pulsa el botón de envío indicado.
 async function answerRepairStep(page, sendName, text) {
   const box = page.locator('textarea:not([disabled])').first();
@@ -630,7 +648,7 @@ async function main() {
       assert.ok((calls['/api/lesson/step/repair'] || 0) >= 1, 'el fallo de un paso no pidió otra explicación: ' + JSON.stringify(calls));
     });
 
-    await stage('fallo y reparación', url, page, async () => {
+    await stage('primer fallo (enseñanza directa)', url, page, async () => {
       // Tras los pasos puede aparecer un ejemplo resuelto (según el historial); se salta y se sigue.
       await waitVisible(page.getByText('Un ejemplo resuelto').or(btn(page, 'Ahora lo intento')), 'ejemplo resuelto o comprobación tras los pasos', 20000);
       if (await page.getByText('Un ejemplo resuelto').count()) await tap(btn(page, 'Saltar ejemplos'));
@@ -640,6 +658,23 @@ async function main() {
       await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo', 25000);
       await tap(btn(page, 'Continuar'));
+      // Lote 2 (reparación corta): el primer fallo de la idea abre una explicación directa con una comprobación local,
+      // no la reparación completa (ni /api/context/create).
+      const directAntes = (await callsOf(url))['/api/teach/direct'] || 0;
+      await waitVisible(page.getByText('Vamos a construirlo'), 'enseñanza directa tras el primer fallo', 25000);
+      assert.equal((await callsOf(url))['/api/context/create'] || 0, 0, 'el primer fallo abrió la reparación completa');
+      assert.ok(((await callsOf(url))['/api/teach/direct'] || 0) - directAntes <= 1, 'el primer fallo llamó más de una vez a la enseñanza directa');
+      await recorrerEnseñanzaDirecta(page);
+    });
+
+    await stage('segundo fallo y reparación completa', url, page, async () => {
+      // Segundo fallo de la misma idea: dos opciones, «Trabajarlo a fondo (unos 5 minutos)» o «Seguir y volver otro día».
+      await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
+      await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del segundo fallo', 25000);
+      await tap(btn(page, 'Continuar'));
+      await waitVisible(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'), 'opción «Trabajarlo a fondo» tras el segundo fallo', 25000);
+      assert.ok(await btn(page, 'Seguir y volver otro día').count() === 1, 'falta «Seguir y volver otro día» tras el segundo fallo');
+      await tap(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'));
       await waitVisible(page.getByText('Reforcemos esto antes de seguir'), 'línea de la reparación «Reforcemos esto antes de seguir»', 25000);
       // Lote 2 (pulido 2): antes de la pregunta solo hay una línea; la explicación queda en «⋯ → Por qué esta actividad».
       const antesPregunta = await visibleLeaves(page);

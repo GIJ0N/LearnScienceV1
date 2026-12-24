@@ -905,3 +905,11 @@ Pendiente, sin cerrar en este lote: el coste de toques de «primera lección» (
 - «IA»: la marca no depende de que exista `grounding`, y sobrevive a la reescritura de la etapa (`lessonProgressView` la separa del texto).
 - Literal cambiado: «Compartir mi intento» → «Responder» en `web/87-motivacion.js`. Se actualizó el literal en `tests/browser_flow.test.js`, `tests/lesson_ui.test.js` y `docs/lesson_ui_v1.md`. No se debilitó ninguna aserción.
 - Primera lección: el recorrido cuenta 3 toques del usuario (abrir, reintentar tras el fallo simulado, empezar). Las pulsaciones que comprueban que la app responde durante la espera pasan por `sonda()` y no se cuentan. Antes se contaban 9 toques; el cambio es de medición, no de interfaz.
+
+## Lote 2: reparación corta (feat/lote2)
+
+- `node tests/short_repair.test.js` (`short_repair_v1`, cliente en Node): el primer fallo de una idea en la visita abre la enseñanza directa (`trigger: first_error`) y no `/api/context/create`; el segundo ofrece «Trabajarlo a fondo (unos 5 minutos)» o «Seguir y volver otro día»; un fallo de prerrequisito no entra en el atajo; lo que sigue a un fallo tiene `help_used>=1` e `is_independent=false`; una oferta sin respuesta no crea evidencia; un acierto limpia el contador; reparación, enseñanza directa y confirmación no gastan el límite (`countsTowardBudget`).
+- Mutaciones probadas sobre `web/40` y `web/87`: quitar la ayuda al iniciar (falla), quitar la guardia de `isLearningFailure` (falla), contar también la reparación en el límite (falla). Tras cada una se restauró y el test volvió a pasar.
+- `tests/browser_flow.test.js`: la etapa «fallo y reparación» se parte en «primer fallo (enseñanza directa)» y «segundo fallo y reparación completa». En el primer fallo: 0 llamadas a `/api/context/create`, 2 a `/api/teach/direct` (generación y auditoría del paquete), 1 evaluación.
+- Simulador (`tools/serve_flow_demo.py`): nuevo `_direct_package()` para `ejemplos.DIRECT_SCHEMA`.
+- Pendiente: tras la explicación y su comprobación, el flujo vuelve a la misma pregunta de la fase. La regla de «no repetir igual» no está implementada.

@@ -240,6 +240,21 @@ def _wex_check(prompt, correct, wrong_a, wrong_b, misc_a, misc_b):
                         {'id': 'c', 'text': wrong_b, 'misconception': misc_b}]}
 
 
+def _direct_package():
+    """Enseñanza directa (direct_teaching_v1) del recorrido: ideas, pasos, ejemplo análogo y una comprobación local."""
+    check = _wex_check('Según la idea central, ¿qué hace que el polvo cargado se mueva hacia la pieza?',
+                       'La carga del polvo lo atrae hacia la pieza que está conectada a tierra.',
+                       'El aire caliente de la cabina empuja el polvo contra la pieza.',
+                       'El polvo se pega por su peso aunque la pieza no tenga carga.',
+                       'Creer que el aire empuja el polvo', 'Creer que el peso pega el polvo')
+    return {'needs': ['Saber qué carga tiene el polvo y cuál tiene la pieza.'],
+            'steps': [{'body': 'El polvo sale cargado en la pistola y lleva una carga eléctrica.'},
+                      {'body': 'Si la pieza está conectada a tierra, tiene una carga opuesta y atrae al polvo.'}],
+            'worked': {'prompt': 'Un grano de sal cargado se acerca a una regla de plástico frotada. ¿Qué pasa?',
+                       'steps': ['La regla frotada queda cargada.', 'El grano cargado se mueve hacia ella por la atracción.']},
+            'check': check}
+
+
 def _worked():
     """Ejemplo resuelto de tipo concepto: 4 pasos, dos porqués y tres gemelos con los dos últimos pasos en blanco."""
     worked = {'prompt': 'Una pieza sale con naranja en la capa de polvo. ¿Qué causa lo provoca y cómo lo compruebas?', 'steps': [
@@ -465,6 +480,8 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
         return _repair_teaching_powder()
     if schema is diagnostico.PLACEMENT_SCHEMA:
         return _placement(prompt)
+    if schema is ejemplos.DIRECT_SCHEMA:
+        return _direct_package()
     if schema is ejemplos.WEX_SCHEMA:
         return _worked()
     if schema is autentico.GRAPH_SCHEMA:

@@ -55,7 +55,7 @@ function selectTutorAction(goal,now,options={}){
 }
 function rememberDecision(goal,decision){const event={type:'TUTOR_DECISION',decision_id:newId('decision'),at:decision.inputs.now,...decision};goal.events.push(event);goal.session.tutor_decision=event;return event}
 function chooseNext(goal,options={}){
- if(options.newVisit&&!topContext(goal)){goal.session.adaptive={...(goal.session.adaptive||{}),node_id:options.focus||null,attempts:0};goal.session.direct_prompts=[];goal.session.ladder={}}
+ if(options.newVisit&&!topContext(goal)){goal.session.adaptive={...(goal.session.adaptive||{}),node_id:options.focus||null,attempts:0};goal.session.direct_prompts=[];goal.session.ladder={};goal.session.short_fails={};goal.session.short_offer=null}
  const decision=selectTutorAction(goal,Date.now(),options),s=goal.session;
  if(decision.action==='RESUME'){if(!s.tutor_decision)rememberDecision(goal,decision);save();page='session';render();return decision}
  rememberDecision(goal,decision);
