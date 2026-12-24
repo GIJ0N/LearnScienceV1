@@ -116,10 +116,10 @@ const evidence = g => g.events.filter(e => e.type === 'EVIDENCE');
     p.setClockForTests(() => 5000);
     const a = goal(); open(a); roots.app.children = []; p.caminoView();
     // Abandonar se ofrece en Mi camino (Progreso): Hoy muestra una sola acción principal (lote 1b).
-    assert.ok(has('Abandonar reparación')); const abandon = find('Abandonar reparación'); assert.ok(abandon, 'botón Abandonar reparación en Mi camino');
+    assert.ok(has('Dejar este refuerzo')); const abandon = find('Dejar este refuerzo'); assert.ok(abandon, 'botón Abandonar reparación en Mi camino');
     abandon.onclick(); await settle();
     const b = goal(), eb = open(b); eb.unsupported_plan_version = true; eb.plan_version = 'repair_teaching_v99';
-    const box = element('section'); p.contextScreen(box, b); const old = find('Abandonar episodio', box); assert.ok(old, 'el botón existente sigue ahí');
+    const box = element('section'); p.contextScreen(box, b); const old = find('Dejar este refuerzo', box); assert.ok(old, 'el botón existente sigue ahí');
     old.onclick(); await settle();
     assert.deepEqual(project(a), project(b));
     assert.equal(a.repairEpisodes[0].status, 'ABANDONED'); assert.equal(a.contextStack.length, 0); assert.ok(!a.session.stuck);
@@ -129,7 +129,7 @@ const evidence = g => g.events.filter(e => e.type === 'EVIDENCE');
   // Sin episodio abierto no hay botón de abandono.
   {
     const value = goal(); p.setStoreForTests({ goals: [value], active: value.id }); roots.app.children = []; p.dashboard();
-    assert.equal(find('Abandonar reparación'), null);
+    assert.equal(find('Dejar este refuerzo'), null);
   }
   console.log('stuck_exits.test.js OK');
 })().catch(e => { console.error(e); process.exit(1); });

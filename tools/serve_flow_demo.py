@@ -36,7 +36,7 @@ os.environ.setdefault('DAILY_CALL_LIMIT', '500')
 
 import app_legacy as app  # noqa: E402
 from memory_store import DurableMemory, LocalDatabaseServerLock  # noqa: E402
-from learnscience import autentico, comun, core, diagnostico, ejemplos, mapa, reparacion  # noqa: E402
+from learnscience import autentico, comun, core, diagnostico, ejemplos, mapa, practica, reparacion  # noqa: E402
 
 TOPIC = 'Pintura electrostática en polvo'
 CALLS = {}
@@ -388,6 +388,52 @@ def _evaluate(prompt):
     return {'status': 'PARTIAL', 'feedback': 'Vas bien; falta explicar la causa.', 'error_type': 'conceptual', 'hint': ''}
 
 
+
+def _placement_with_fix(prompt):
+    """Práctica «Encuentra el error»: cada ítem trae la opción que corrige el error (fix_reference)."""
+    data = _placement(prompt)
+    for item in data['items']:
+        item['fix_reference'] = 'El paso que falla es el que contradice la idea central del tema.'
+    return data
+
+
+def _error_hunt(prompt):
+    """«Encuentra el error»: una solución de tres pasos; en los temas con error, el paso 2 está mal."""
+    items = []
+    for node_id, name, bank in _bank_for(prompt)[:3]:
+        clean = re.search(re.escape(node_id) + r': [^;()]*\(resultado: [^;]*; solución SIN', prompt) is not None
+        fix = '' if clean else 'Paso 2 corregido: ' + bank[1] + '.'
+        items.append({'node_id': node_id,
+                      'prompt': 'Paso 1: se prepara la pieza según la ficha del producto. Paso 2: se aplica el polvo sin revisar la conexión a tierra. Paso 3: se cura la capa según la ficha. ¿Hay un error? Si lo hay, ¿dónde está?',
+                      'options': [{'id': 'a', 'text': 'Paso 1', 'misconception': 'creer que el primer paso siempre es el que falla'},
+                                  {'id': 'b', 'text': 'Paso 2', 'misconception': 'confundir el polvo con la carga que lo atrae'},
+                                  {'id': 'c', 'text': 'No hay error'}],
+                      'correct_option_id': 'c' if clean else 'b',
+                      'explanation': 'Sin conexión a tierra el polvo no se atrae bien; el paso que falla es el segundo.' if not clean else 'Todos los pasos son correctos.',
+                      'fix_reference': fix})
+    if not items:
+        raise ValueError('DEMO: encuentra el error no encontró temas conocidos en el simulador.')
+    return {'items': items}
+
+
+def _numeric_problem():
+    """Práctica de cálculo: un problema con una única respuesta numérica (10 min)."""
+    return {'applicable': True, 'prompt': 'Una pieza necesita 2 capas de 5 minutos cada una en el horno. ¿Cuántos minutos de horno necesita en total?',
+            'solution': '2 capas por 5 minutos = 10 minutos.', 'value': 10, 'unit': 'min', 'steps': ['2 × 5 = 10']}
+
+
+def _beto_start():
+    return {'belief': 'Creo que más polvo siempre da una capa más gruesa y mejor.',
+            'correct_idea': 'La carga atrae el polvo a la pieza conectada a tierra; más polvo no mejora la adherencia.',
+            'opening': 'Para mí, con más polvo la capa queda más gruesa y se pega mejor.'}
+
+
+def _beto_turn():
+    return {'beto_reply': 'Entonces el polvo no se pega solo por cantidad; ¿qué hace que llegue a la pieza?',
+            'status': 'CORRECTED', 'learner_issues': [],
+            'debrief': 'Explicaste la regla con tus palabras y por qué la creencia de Beto no se sostiene.'}
+
+
 def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
     route = getattr(core._CALL_CONTEXT, 'route', 'unknown')
     CALLS[route] = CALLS.get(route, 0) + 1
@@ -436,6 +482,18 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
         steps = _steps()['steps']
         check = next((st['check'] for st in steps if st['check']['prompt'] in prompt), steps[0]['check'])
         return {'body': 'Otra forma de verlo: piensa en lo que hace el paso en la línea, no en la regla de memoria.', 'check': check}
+    if schema is practica.DISC_SCHEMA:
+        return _placement(prompt)
+    if schema is practica.ERR_SCHEMA:
+        return _error_hunt(prompt)
+    if schema is practica.ERR_FIX_SCHEMA:
+        return _production_judge(prompt)
+    if schema is practica.PROD_SCHEMA:
+        return _numeric_problem()
+    if schema is reparacion.BETO_START_SCHEMA:
+        return _beto_start()
+    if schema is reparacion.BETO_TURN_SCHEMA:
+        return _beto_turn()
     raise ValueError('DEMO: esta operación no está en el simulador del recorrido; no se llamó a ningún proveedor.')
 
 

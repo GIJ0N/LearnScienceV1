@@ -103,6 +103,8 @@ jobs:
           node tests/path_ui.test.js
           node tests/motivation.test.js
           node tests/nav_menu.test.js
+          node tests/hoy_blocked_other.test.js
+          node tests/daily_blocked_skip.test.js
           node tests/desde_cero_start.test.js
           node tests/area_retry_throttle.test.js
           node tests/study_effort.test.js

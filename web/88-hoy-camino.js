@@ -8,9 +8,12 @@ function setStudyMode(on){try{document?.body?.classList?.toggle('study-mode',Boo
 const HOY_OPEN=t=>t.state!=='done'&&t.state!=='skipped';
 // Hay una sesión de hoy empezada, o un tema a medias en el que se trabajó hoy (no cuenta lo de ayer).
 function hoyInProgress(goal){if(dailyToday(goal))return true;if(!goal.session?.node||!goal.session.mode||goal.session.mode==='DIAGNOSTIC')return false;const today=dailyDate(now());return (goal.events||[]).some(e=>{const t=Number(e&&(e.at??e.timestamp));return Number.isFinite(t)&&t>0&&dailyDate(t)===today})}
+// Una práctica abierta (o una reparación) se continúa en la sesión; un bloque del plan que ya no puede ejecutarse
+// (p. ej. una práctica terminada sin cerrar, que bloquea las demás) se salta y se sigue con el siguiente.
+function hoyBlockedByPractice(goal){return Boolean((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')||(goal.challenge&&goal.challenge.status==='active'))}
 function hoyStart(goal){
  if(!dailyToday(goal)&&hoyInProgress(goal)){page='session';render();return}
- if(dailyToday(goal)){dailySync(goal);save();if(dailyRun(goal))return;if(!dailyCurrent(goal)){page='session';chooseNext(goal);return}page='session';render();return}
+ if(dailyToday(goal)){dailySync(goal);save();if(topContext(goal)||hoyBlockedByPractice(goal)){page='session';render();return}for(let guard=0;guard<10&&dailyCurrent(goal);guard++){const cur=dailyCurrent(goal);if(dailyRun(goal))return;if(dailyCurrent(goal)===cur&&cur.status==='pending'){dailySkip(goal);save()}}if(!dailyCurrent(goal)){page='session';chooseNext(goal);return}page='session';render();return}
  task('Preparando tu sesión…',async()=>{const health=await fetchHealth();ensureDaily(goal,now(),{lowQuota:dailyLowQuota(health)});dailySync(goal);save()}).then(()=>{if(goal!==g())return;if(dailyRun(goal))return;page='session';render()});
 }
 function dashboard(){
@@ -30,11 +33,11 @@ function dashboard(){
  let primary;
  if(blockedByOther)primary=B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id));
  else if(activeRepair)primary=B('Seguir donde ibas',()=>{page='session';render()});
- else if(offered)primary=B('Hacer el diagnóstico (recomendado)',()=>{startPlacement(goal);page='session';render()});
+ else if(offered)primary=B('Hacer el diagnóstico (recomendado) · unos 5 minutos',()=>{startPlacement(goal);page='session';render()});
  else if(!hoyInProgress(goal))primary=B('Empezar · unos 5 minutos',()=>hoyStart(goal));
  else primary=B(dailyToday(goal)&&!dailyCurrent(goal)?'Seguir aprendiendo':'Continuar',()=>hoyStart(goal));
  card.append(primary);
- if(offered&&!blockedByOther)card.append(B('Empezar desde el principio',()=>declinePlacement(goal),true));
+ if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;
  const way=E('div');way.className='hoy-camino';
  way.append(E('small',`Camino · ${done} de ${flat.length} temas`),E('p',cur?`Ahora: ${cur.name}`:'Ruta completa por ahora'),E('p',nxt?`Después: ${nxt.name}`:'Sin temas siguientes'),B('Ver mi camino',()=>{page='camino';render()},true));
@@ -44,8 +47,11 @@ function dashboard(){
  if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))links.append(B('Registrar un caso',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null}),true));
  if(links.children.length)card.append(links);
  app.append(card);
- const notice=policyNoticeView(goal);if(notice)app.append(notice);
+ const notice=policyNoticeView(goal);if(notice)app.append(notice);app.append(safetyFoot());
 }
+// Aviso de seguridad y confidencialidad: texto pequeño al pie de Hoy y de Más (lote 1b, D1).
+const SAFETY_TEXT='Usa ejemplos no confidenciales. Verifica cualquier decisión técnica o de seguridad con procedimientos autorizados; este tutor puede equivocarse.';
+function safetyFoot(){const p=E('p',SAFETY_TEXT);p.className='safety-foot';return p}
 function caminoView(){
  let goal=g();if(!goal){page='home';render();return}
  maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];
@@ -61,7 +67,7 @@ function caminoView(){
  if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);
  dailyGoalPanel(block('Tu constancia'));
  {const prog=block('Progreso');prog.append(E('p','Tu nivel y el informe de lo que has demostrado, cada uno en su pantalla.'),B('Nivel experto',()=>{page='expert';render()},true),B('Informe',()=>{page='report';render()},true));
-  if(activeRepair&&!blockedByOther){let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(ep&&!ep.closed_at)prog.append(B('Abandonar reparación',()=>{abandonRepairEpisode(goal,ep);render()},true))}}
+  if(activeRepair&&!blockedByOther){let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(ep&&!ep.closed_at)prog.append(B('Dejar este refuerzo',()=>{abandonRepairEpisode(goal,ep);render()},true))}}
 }
 function practiceBox(goal){
  const box=block('Prácticas sueltas');
@@ -89,17 +95,23 @@ function masView(){
  if(goal)ajustes.append(B('Fuentes',()=>{page='sources';render()},true),B('Caso práctico',()=>{page='case';render()},true));
  ajustes.append(B('Preferencias',()=>{page='preferences';render()},true),B('Aprendizaje',()=>{page='learning';render()},true),B('Perfiles',()=>{page='profiles';render()},true),B('Metas',()=>{page='home';render()},true),B('Exportar respaldo',()=>task('Preparando respaldo…',backup),true));
  if(authActive())ajustes.append(B('Cerrar sesión',()=>task('Cerrando sesión…',logout),true));
+ app.append(migrationBox());app.append(safetyFoot());
 }
 // Pantalla de estudio (lote 1b): durante una lección no hay menú ni tarjeta de meta; «⋯» reúne las salidas y los porqués.
 function studyMenu(goal){
  const menu=E('details'),summary=E('summary','⋯'),salir=B('Salir a Hoy',()=>{page='dashboard';render()},true);
- const extras=E('div');extras.className='study-menu-extras';
- menu.className='study-menu';summary.setAttribute?.('aria-label','Opciones de esta actividad');menu.salir=salir;menu.append(summary,extras,salir);
+ const extras=E('div'),report=E('div');
+ extras.className='study-menu-extras';report.className='study-report-slot';
+ menu.className='study-menu';summary.setAttribute?.('aria-label','Opciones de esta actividad');menu.salir=salir;menu.append(summary,extras,report,salir);
  menu.put=(...xs)=>{extras.append(...xs)};
+ // «Esto está mal» toma el tipo de la actividad abierta (pregunta, lección…): reportButton lo sustituye.
+ menu.report=(...xs)=>{report.replaceChildren(...xs)};
  if(goal.session?.node&&!topContext(goal)&&goal.session.mode!=='CONFIRMATION')menu.put(B('Dejar este tema por ahora',()=>continuePending(goal),true));
- menu.put(...studyReportButton(goal));
+ menu.report(...studyReportButton(goal));
  return menu
 }
+// Pantalla de estudio para cualquier actividad (R2): sin barra de pestañas, con «⋯» (salidas y «Esto está mal»).
+function studyBlock(goal,label=''){app.replaceChildren();studyPut=null;setStudyMode(false);const box=E('section'),menu=studyMenu(goal);box.className='box activity-panel study-panel';box.studyMenu=menu;box.append(menu);if(label){const k=E('p',label);k.className='activity-kicker';box.append(k)}app.append(box);studyPut=menu;setStudyMode(true);return box}
 // «Esto está mal» de la actividad abierta: reporta el tema y su lección, sea cual sea la forma de la actividad.
 function studyReportButton(goal){
  const holder=E('div'),nodeId=goal.session?.node||null,lesson=nodeId?goal.lessons?.[nodeId]:null,excerpt=String(lesson?.explanation||'').slice(0,600);

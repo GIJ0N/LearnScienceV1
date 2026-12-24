@@ -297,7 +297,7 @@ function finishRepair(value, episode, independentHelp = 0) {
   assert.equal(policy.canPushContext(value, { context_id: 'repeat', episode_id: episode.episode_id, gap_id: 'repeat-gap' }).reason, 'DUPLICATE_GAP');
   assert.throws(() => policy.pushContext(value, { context_id: 'repeat', episode_id: episode.episode_id, gap_id: 'repeat-gap' }), error => error.code === 'DUPLICATE_GAP');
   assert.equal(episode.status, 'PARTIAL');
-  assert.match(episode.close_reason, /misma laguna/);
+  assert.match(episode.close_reason, /ya está abierta/);
 }
 {
   const value = goal();

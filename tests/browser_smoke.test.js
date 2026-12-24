@@ -68,19 +68,25 @@ async function openGoal(page, url) {
   await page.getByRole('button', { name: /^(Seguir: |Seguir donde ibas|Continuar$|Empezar · unos 5 minutos)/, }).first().waitFor({ state: 'visible', timeout: 10000 });
 }
 
-// «Menú» y la marca «Ruta» en la misma fila, barra baja y sin desbordes; no depende de la fuente exacta.
+// Barra superior sin «Menú» (marca y acciones) y pestañas fijas abajo, con objetivo táctil ≥ 44 px y sin desbordes.
 async function checkClosedBar(page, etiqueta) {
   const m = await page.evaluate(() => {
     const nav = document.querySelector('.app-nav'), r = nav.getBoundingClientRect();
-    const brand = nav.querySelector('.nav-brand').getBoundingClientRect(), toggle = nav.querySelector('.nav-toggle').getBoundingClientRect();
-    return { height: r.height, brand: [brand.top, brand.bottom], toggle: [toggle.top, toggle.bottom, toggle.left, toggle.right, toggle.height, toggle.width],
-      navRight: r.right, innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth };
+    const brand = nav.querySelector('.nav-brand').getBoundingClientRect();
+    const tabs = document.querySelector('.app-tabs'), t = tabs.getBoundingClientRect();
+    const buttons = [...tabs.querySelectorAll('button')].map(b => { const q = b.getBoundingClientRect(); return { t: b.textContent, h: q.height, w: q.width }; });
+    return { height: r.height, brand: [brand.top, brand.bottom], tabs: [t.top, t.bottom, t.height, t.left, t.right], buttons,
+      navRight: r.right, innerWidth: window.innerWidth, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth,
+      menuCount: [...document.querySelectorAll('button')].filter(b => b.textContent === 'Menú').length };
   });
-  console.log(etiqueta + ': barra ' + Math.round(m.height) + ' px');
-  assert.ok(Math.min(m.brand[1], m.toggle[1]) - Math.max(m.brand[0], m.toggle[0]) > 0, etiqueta + ': «Menú» y «Ruta» deben estar en la misma fila ' + JSON.stringify(m));
-  assert.ok(m.height <= 110, etiqueta + ': barra cerrada demasiado alta: ' + m.height + ' px');
-  assert.ok(m.toggle[4] >= 43.5 && m.toggle[5] >= 43.5, etiqueta + ': «Menú» debe medir ≥ 44 px');
-  assert.ok(m.toggle[3] <= m.navRight + 0.5 && m.scrollWidth <= m.innerWidth, etiqueta + ': desbordamiento horizontal ' + JSON.stringify(m));
+  console.log(etiqueta + ': barra ' + Math.round(m.height) + ' px, pestañas ' + Math.round(m.tabs[2]) + ' px');
+  assert.equal(m.menuCount, 0, etiqueta + ': no hay botón «Menú»');
+  assert.ok(m.height <= 110, etiqueta + ': barra superior demasiado alta: ' + m.height + ' px');
+  assert.ok(m.tabs[1] >= m.innerHeight - 0.5, etiqueta + ': las pestañas van pegadas abajo ' + JSON.stringify(m.tabs));
+  assert.ok(m.tabs[2] <= 0.12 * m.innerHeight, etiqueta + ': pestañas demasiado altas ' + JSON.stringify(m.tabs));
+  assert.equal(m.buttons.length, 3, etiqueta + ': tres pestañas ' + JSON.stringify(m.buttons));
+  assert.deepEqual(m.buttons.filter(b => b.h < 43.5 || b.w < 43.5), [], etiqueta + ': pestañas con objetivo táctil < 44 px');
+  assert.ok(m.navRight <= m.innerWidth + 0.5 && m.scrollWidth <= m.innerWidth, etiqueta + ': desbordamiento horizontal ' + JSON.stringify(m));
 }
 
 const visible = (page, name) => page.getByRole('button', { name, exact: true }).first().isVisible();
@@ -116,7 +122,6 @@ async function main() {
         assert.deepEqual(await (await extra.request.get(url + 'api/auth/status')).json(), { auth: 'off', logged_in: true });
         const pick = extra.getByRole('button', { name: PROFILE });
         if (await pick.count()) await pick.click();   // el perfil puede restaurarse solo desde localStorage
-        await extra.getByRole('button', { name: 'Menú', exact: true }).click();
         assert.equal(await extra.getByRole('button', { name: 'Cerrar sesión', exact: true }).count(), 0, 'sin auth no hay «Cerrar sesión»');
         await extra.getByRole('button', { name: 'Más', exact: true }).click();   // lote 1b: Preferencias está en Más
         await extra.getByRole('button', { name: 'Preferencias', exact: true }).click();
@@ -153,54 +158,31 @@ async function main() {
       await checkClosedBar(page, '390 px fuente ancha');
       await page.evaluate(() => { for (const s of document.querySelectorAll('style')) if (s.textContent.includes('letter-spacing:.06em')) s.remove(); });
 
-      // Menú: «Plan» oculto hasta pulsar «Menú».
+      // Pestañas: «Mi camino» se ve sin pulsar nada; la página activa va marcada y al pulsar cambia la marca.
       await page.evaluate(() => window.scrollTo(0, 0));
-      assert.equal(await visible(page, 'Mi camino'), false, '«Plan» no debe verse con el menú cerrado');
-      assert.ok(await visible(page, 'Menú'), '«Menú» debe verse en móvil');
-      const menu = page.getByRole('button', { name: 'Menú', exact: true });
-      assert.equal(await menu.getAttribute('aria-expanded'), 'false');
-      const box = await menu.boundingBox();
-      assert.ok(box.height >= 44 - 0.5 && box.width >= 44 - 0.5, 'objetivo táctil de «Menú» ≥ 44 px: ' + JSON.stringify(box));
-      await menu.click();
-      assert.equal(await page.getByRole('button', { name: 'Menú', exact: true }).getAttribute('aria-expanded'), 'true');
-      assert.ok(await visible(page, 'Mi camino'), '«Plan» debe verse tras pulsar «Menú»');
-      const small = await page.evaluate(() => [...document.querySelectorAll('.nav-links button')].map(b => ({ t: b.textContent, h: b.getBoundingClientRect().height, w: b.getBoundingClientRect().width })).filter(b => b.h < 43.5 || b.w < 43.5));
-      assert.deepEqual(small, [], 'botones del menú con objetivo táctil < 44 px');
-      assert.ok((await page.locator('.nav-links button').count()) >= 3, 'el menú abierto muestra las pestañas (Hoy, Mi camino, Más)');
-      // Teclado: Enter sobre «Menú» alterna y conserva el foco en el botón.
-      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'visible' });
-      await page.evaluate(() => document.getElementById('nav-toggle').focus());
-      await page.keyboard.press('Enter');
-      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'hidden', timeout: 5000 });
-      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'nav-toggle', 'tras Enter el foco debe seguir en «Menú»');
-      await page.keyboard.press('Enter');
-      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'visible', timeout: 5000 });
-      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'nav-toggle', 'tras reabrir el foco debe seguir en «Menú»');
-      // Con el menú abierto y la página desplazada la barra tampoco puede tapar la pantalla.
-      await page.evaluate(() => window.scrollTo(0, 1400));
-      const openCover = await page.evaluate(() => { const r = document.querySelector('.app-nav').getBoundingClientRect(); return Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0)) / window.innerHeight; });
-      assert.ok(openCover <= 0.15, 'con el menú abierto la barra cubre ' + (openCover * 100).toFixed(1) + ' % del viewport');
-      await page.evaluate(() => window.scrollTo(0, 0));
-      // Al navegar, el menú se cierra.
+      assert.ok(await visible(page, 'Mi camino'), '«Mi camino» debe verse en la barra inferior');
+      assert.equal(await page.locator('.nav-toggle').count(), 0, 'no hay botón de menú plegable');
+      const current = () => page.evaluate(() => [...document.querySelectorAll('.app-tabs [aria-current="page"]')].map(e => e.textContent));
+      assert.deepEqual(await current(), ['Hoy'], 'Hoy marcada al entrar');
       await page.getByRole('button', { name: 'Mi camino', exact: true }).first().click();
-      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'hidden', timeout: 5000 });
-      assert.equal(await page.getByRole('button', { name: 'Menú', exact: true }).getAttribute('aria-expanded'), 'false', 'tras navegar el menú vuelve a cerrarse');
-
+      await page.getByRole('button', { name: 'Mi camino', exact: true }).first().waitFor({ state: 'visible', timeout: 5000 });
+      assert.deepEqual(await current(), ['Mi camino'], 'Mi camino marcada tras pulsarla');
+      // Con la página desplazada, la barra inferior no tapa más de un 12 % del viewport.
+      await page.evaluate(() => window.scrollTo(0, 1400));
+      const tabCover = await page.evaluate(() => { const r = document.querySelector('.app-tabs').getBoundingClientRect(); return Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0)) / window.innerHeight; });
+      assert.ok(tabCover <= 0.12, 'la barra de pestañas cubre ' + (tabCover * 100).toFixed(1) + ' % del viewport');
+      await page.evaluate(() => window.scrollTo(0, 0));
       assert.deepEqual(problems, [], 'errores de página o consola:\n' + problems.join('\n'));
       await ctx.close();
     }
-    // --- Navegar desde el contenido cierra el menú (contexto nuevo: la sesión cambia de página) ---
+    // --- En la pantalla de estudio no hay pestañas: la actividad ocupa la pantalla ---
     {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await ctx.newPage();
       await openGoal(page, url);
-      await page.getByRole('button', { name: 'Menú', exact: true }).click();
-      assert.equal(await page.getByRole('button', { name: 'Menú', exact: true }).getAttribute('aria-expanded'), 'true');
       await page.getByRole('button', { name: /^(Seguir: |Seguir donde ibas|Continuar$|Empezar · unos 5 minutos)/ }).first().click();
       await page.getByRole('button', { name: /^(Seguir: |Seguir donde ibas|Continuar$|Empezar · unos 5 minutos)/ }).first().waitFor({ state: 'detached', timeout: 10000 });
-      // Lote 1b: la pantalla de estudio no muestra la barra; el menú cerrado significa que no hay «Menú» visible.
-      const menuTras = page.getByRole('button', { name: 'Menú', exact: true });
-      if (await menuTras.count()) assert.equal(await menuTras.getAttribute('aria-expanded'), 'false', 'navegar desde el contenido cierra el menú');
+      assert.equal(await page.locator('.app-tabs:visible').count(), 0, 'en la pantalla de estudio no se ven las pestañas');
       await ctx.close();
     }
     // --- rich_content_v1: fórmulas (MathML real) y «Explora la relación» sin desbordar a 390 px ---
@@ -275,8 +257,8 @@ async function main() {
       page.on('pageerror', e => problems.push('pageerror: ' + e.message));
       page.on('console', m => { if (m.type() === 'error') problems.push('console.error: ' + m.text()); });
       await openGoal(page, url);
-      assert.ok(await visible(page, 'Mi camino'), '«Plan» debe verse sin menú en escritorio');
-      assert.equal(await visible(page, 'Menú'), false, '«Menú» no debe verse en escritorio');
+      assert.ok(await visible(page, 'Mi camino'), '«Mi camino» debe verse en escritorio');
+      assert.equal(await page.locator('.nav-toggle').count(), 0, 'sin menú plegable en escritorio');
       const position = await page.evaluate(() => getComputedStyle(document.querySelector('.app-nav')).position);
       assert.equal(position, 'sticky', 'en escritorio la barra sigue fija');
       assert.deepEqual(problems, [], 'errores de página o consola:\n' + problems.join('\n'));

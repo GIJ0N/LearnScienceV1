@@ -837,3 +837,61 @@ Pruebas existentes que cambiaron, y por qué (ninguna aserción de evidencia ni 
 - `tests/domain_profiles.test.js`, `tests/audit_fixes_v1.test.py`, `tests/hosting_ready.test.js`, `tests/usage_report.test.js`, `tests/durable_memory_frontend.test.js`, `tests/microtutoring_repair_episode.test.js`, `tests/qa_round4.test.js`: literales y lugares de las pantallas (Más, Mi camino) y textos nuevos. En `tests/audit_fixes_v1.test.py` las herramientas de Más ya no se pliegan según el perfil.
 
 Límites conocidos: los términos internos de la reparación («laguna», «episodio») siguen en textos del flujo de reparación; no se tocaron en este lote. El límite de 30 llamadas de fábrica no cambió (no estaba en la lista del lote).
+
+## lote 1b2 (correcciones R1–R8 y D1–D9 del lote 1b)
+
+Capturas a 390×844 con el proveedor simulado: `SHOTS_DIR=/home/claude/lotes/shots_1b2` (claro) y `SHOTS_DIR=/home/claude/lotes/shots_1b2/oscuro COLOR_SCHEME=dark` (oscuro). Lista: perfil nuevo, Hoy primer día, Hoy día siguiente, Mi camino, Más, pregunta del diagnóstico, paso antes de responder, acertado, fallado, respuesta escrita acertada, reparación, práctica mezclada, cálculo y espera al modelo (`0_perfil_nuevo`, `1_hoy_primer_dia`, `2_hoy_dia_siguiente`, `3_mi_camino`, `4b_mas`, `0b_diagnostico_pregunta`, `4_opcion_antes_de_responder`, `6_opcion_acertada`, `5_opcion_fallada`, `7_escrita_acertada`, `10_reparacion`, `11_practica_mezclada`, `14_calculo`, `8_espera_modelo`; además `13_beto` y `12_cazar_error`).
+Revisión visual hecha sobre esas capturas: el «⋯» de estudio pasó a flotar en la esquina (antes dejaba una franja vacía y en otra versión tapaba el texto de la etapa); se quitó el espacio sobrante del encabezado; y la pestaña activa de «Metas» ya no queda marcada como «Más».
+Aviso honesto: la franja amarilla «DEMOSTRACIÓN DEL RECORRIDO» pertenece al servidor de demostración y cuenta en la altura medida.
+
+Comportamientos nuevos y su prueba:
+- R1: el informe de un problema de una lección se guarda desde el menú «⋯» (`reportarDesdeMenu`, `browser_flow.test.js`).
+- R3: los textos de reparación no dicen «episodio» ni «laguna»; la pantalla de reparación empieza arriba (`sinJerga`, `scrollY 0`); el botón de salida se llama «Dejar este refuerzo» (`stuck_exits.test.js`, `microtutoring_repair_episode.test.js`).
+- R4: Hoy no se queda atascado por un bloque del plan diario que no puede ejecutarse; se salta y sigue con el siguiente. Una práctica abierta sí se continúa (`daily_blocked_skip.test.js`).
+- R4 (otra meta): mientras otra meta tiene una reparación abierta, Hoy de esta meta no ofrece empezar ni «Tengo prisa», y explica dónde está la reparación (`hoy_blocked_other.test.js`).
+- R5: Más ofrece «Practicar opción + explicación»; Mi camino ofrece «Retomar habilidad» y «Comprobar evidencia»; el anillo de constancia refleja las respuestas de hoy (`--p` = respuestas de hoy / meta); Hoy ofrece «Tengo prisa». Ver las mutaciones abajo.
+- R6: un borrador escrito en una pregunta se conserva al cambiar de pantalla (`borradorConservado`).
+- R7: una llamada que falla por red, tiempo, error de conexión o respuesta truncada (`OSError`, `http.client.HTTPException`) devuelve la cuota. Los fallos tienen su propio tope diario, `FAILED_LIMIT = 3 × DAILY_CALL_LIMIT`; al llegar, el mensaje dice «Demasiados intentos fallidos hoy con el proveedor» y no se llama al proveedor (`quota_refund_backend.test.py`).
+- R8: la pregunta de seguridad («¿Qué tan seguro estás?») va plegada en «Piensa en voz alta»; solo se ve su resumen y no las opciones del desplegable (`browser_flow.test.js`, etapa «pasos»).
+- D9: ningún botón visible de Hoy se sale del ancho ni se corta por dentro, en el día 1 y en el día 2 (`hoyMetrics.cortados`).
+- D5: la línea de etapa es «tema · Aprender · paso k de N» (sin «Actividad principal», «Ahora:» ni «Paso k de N» suelto).
+
+Pruebas existentes que cambiaron, y por qué (ninguna aserción de evidencia ni de seguridad se debilitó):
+- `tests/stuck_exits.test.js`: «Abandonar episodio» pasa a «Dejar este refuerzo» (R3: el mismo botón, con el nombre llano).
+- `tests/microtutoring_repair_episode.test.js`: «misma laguna» pasa a «misma idea» o «ya está abierta» (R3).
+- `tests/lesson_ui.test.js`: la etapa va en el título como «Espesor · Comprobar» (D5, no «Etapa 2 de 5: Comprobar»); «Ahora: Espesor» se quita (D5, línea eliminada); «Etapa 1 de 5: Aprender» pasa a «Espesor · Aprender» (D5). Además se elimina un `console.error` silenciado que ocultaba el fallo real.
+- `tests/nav_menu.test.js`: reescrito para la barra inferior de tres pestañas (Hoy, Mi camino, Más), sin botón «Menú». Las funciones que antes estaban en la barra se comprueban alcanzables desde las páginas.
+- `tests/browser_smoke.test.js`: «Menú» y el plegado de la barra se sustituyen por la barra inferior fija (≥ 44 px por pestaña, sin desbordes, sin tapar más del 12 % del viewport). En la pantalla de estudio no hay pestañas.
+- `tests/browser_flow.test.js`: el anillo deja de comprobar solo «0 o > 0»; ahora comprueba que `--p` coincide con respuestas de hoy / meta, y tras responder el día 1 muestra progreso. El envío de texto libre (Beto) espera a que la caja se vacíe antes de seguir, porque la caja se vuelve a pintar al procesar el turno (antes había un fallo intermitente por clic sobre un nodo reemplazado).
+
+Nuevos tests: `tests/hoy_blocked_other.test.js` y `tests/daily_blocked_skip.test.js` (en `.github/workflows/ci.yml`).
+
+Mutaciones (5 cambios deliberados, cada uno debe hacer fallar una prueba; el código se restauró después):
+
+| mutación | prueba que falla |
+|---|---|
+| M1: quitar «Practicar opción + explicación» de Más | `browser_flow` («Más no ofrece…») |
+| M2: quitar «Retomar habilidad» y «Comprobar evidencia» de Mi camino | `browser_flow` («Mi camino no ofrece «Retomar habilidad»») |
+| M3: anillo con `--p = 0` | `browser_flow` («el anillo no refleja … (--p=0)») |
+| M4: permitir empezar en Hoy con otra meta bloqueada | `hoy_blocked_other.test.js` (no la detecta `browser_flow`, que tiene una sola meta) |
+| M5: quitar «Tengo prisa» | `browser_flow` («Hoy debe ofrecer «Tengo prisa»») |
+
+Medidas (`browser_flow`, 390×844, proveedor simulado; los milisegundos varían entre ejecuciones):
+
+| etapa | toques | alto/844 | botones | llamadas |
+|---|---|---|---|---|
+| perfil nuevo | 1 | 1.0× | 3 | 0 |
+| crear meta | 1 | 1.0× | 5 | 4 |
+| diagnóstico | 27 | 1.0× | 4 | 10 |
+| primera lección | 9 | 1.0× | 6 | 5 |
+| pasos | 27 | 1.0× | 4 | 1 |
+| fallo y reparación | 24 | 1.0× | 6 | 10 |
+| acierto y fin del tema | 21 | 1.3× | 5 | 10 |
+| día siguiente: repasos | 5 | 1.2× | 6 | 2 |
+| mi camino y más | 4 | 2.9× | 25 | 0 |
+| práctica mezclada | 15 | 1.0× | 7 | 1 |
+| cazar el error | 6 | 1.0× | 7 | 2 |
+| Beto | 5 | 1.0× | 7 | 3 |
+| cálculo | 5 | 1.0× | 7 | 2 |
+
+Pendiente, sin cerrar en este lote: el coste de toques de «primera lección» (queda registrado en la sección anterior) y la comprobación de que R4 falla con el código anterior (no se hizo).
