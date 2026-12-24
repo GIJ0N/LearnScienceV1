@@ -38,12 +38,14 @@ def _anthropic_request(prompt, schema, max_tokens, images, trace):
     try:
         with urllib.request.urlopen(req,timeout=90) as resp:answer=json.load(resp)
     except urllib.error.HTTPError as exc:
+        core._refund_quota()
         try:detail=json.load(exc).get('error',{}).get('message','')
         except (ValueError,TypeError,AttributeError):detail=''
         if exc.code==401:raise ValueError('Anthropic rechazó la clave (401); revisa ANTHROPIC_API_KEY.')
         if exc.code==429:raise ValueError('Anthropic aplicó un límite de solicitudes (429); revisa tu cuota.')
         raise ValueError(f'Anthropic rechazó la solicitud ({exc.code}): {core.compact(core._scrub_secret(detail,key),260)}')
     except (TimeoutError,socket.timeout,urllib.error.URLError):
+        core._refund_quota()
         raise ValueError('Anthropic tardó demasiado o se perdió la conexión.')
     trace['usage']=answer.get('usage') or {}
     if answer.get('stop_reason')=='max_tokens':raise ValueError('Claude devolvió una salida incompleta (límite de tokens). No se guardó progreso.')
@@ -121,11 +123,13 @@ def _gemini_request(prompt, schema, max_tokens, images, trace, model=None):
     try:
         with urllib.request.urlopen(req,timeout=90) as resp:answer=json.load(resp)
     except urllib.error.HTTPError as exc:
+        core._refund_quota()
         try:detail=json.load(exc).get('error',{}).get('message','')
         except (ValueError,TypeError):detail=''
         if exc.code==429:raise ValueError('Gemini aplicó un límite de solicitudes (429); revisa la cuota del proyecto.')
         raise ValueError(f'Gemini rechazó la solicitud ({exc.code}): {core.compact(core._scrub_secret(detail,key),260)}')
     except (TimeoutError,socket.timeout,urllib.error.URLError):
+        core._refund_quota()
         raise ValueError('Gemini tardó demasiado o se perdió la conexión.')
     trace['usage']=answer.get('usageMetadata') or {}
     try:

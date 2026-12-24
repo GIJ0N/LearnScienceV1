@@ -246,6 +246,12 @@ def _consume_quota():
         if CALLS[today]>=LIMIT:raise ValueError('Límite local alcanzado; continúa con contenido guardado.')
         CALLS[today]+=1
 
+def _refund_quota():
+    """Devuelve la llamada descontada cuando el proveedor no respondió (red, tiempo o error del proveedor)."""
+    with LOCK:
+        today=date.today().isoformat()
+        if CALLS[today]>0:CALLS[today]-=1
+
 def _log_call(provider, model, usage, started, ok):
     """usage_telemetry_v1: counts and timings only. Must never break a model call."""
     try:
