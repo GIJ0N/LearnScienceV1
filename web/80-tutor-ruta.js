@@ -17,6 +17,8 @@ function learningState(goal,id,now){
  const lastLearning=effectiveEvidence((goal.events||[]).filter(e=>e&&e.node_id===id&&e.type==='EVIDENCE'&&e.evidence_role==='learning'&&e.evidence_scope!=='repair_episode'&&e.transfer_probe_version!==TRANSFER_VERSION&&!(eventBand(e)==='challenge'&&resultStatus(e.result??e.status)!=='CORRECT'))).filter(e=>resultStatus(e.result??e.status)!=='UNKNOWN').at(-1),committed=Boolean(lastLearning&&lastLearning.learner_signal_version&&lastLearning.calibration_signal==='committed_misconception'&&resultStatus(lastLearning.result??lastLearning.status)!=='CORRECT');
  const dimsSufficient=dimensions.length>0&&dimensions.every(d=>d.sufficient),delayedOk=dimsSufficient&&delayedConfirmed(coverage||{dimensions:[]},goal.events||[]);return {node_id:id,committed_misconception:committed,committed_at:committed?Number(lastLearning.timestamp)||0:0,dimensions,dims_sufficient:dimsSufficient,delayed_confirmed:delayedOk,delayed_ready:dimsSufficient&&!delayedOk&&delayedReady(goal,id,now),sufficient:dimsSufficient&&delayedOk,review_due:Boolean(review&&Number.isFinite(review.due)&&review.due<=now),review_due_at:review?.due??null,last_exposure:exposure};
 }
+// Lote 2 (pulido 3): el motivo de repaso se dice en llano, con los días desde la última vez (sin jerga de exposición).
+function reviewAgoReason(goal,id,at){const last=lastExposure(goal,id);if(!(last>0))return 'Toca repasarlo: todavía no hay una vez registrada.';const days=Math.floor((at-last)/86400000);return 'Toca repasarlo: la última vez fue '+(days<1?'hace menos de un día.':'hace '+days+(days===1?' día.':' días.'))}
 function selectTutorAction(goal,now,options={}){
  const s=goal.session||{},models=goal.nodes.map(n=>learningState(goal,n.id,now)),model=id=>models.find(m=>m.node_id===id),budget=s.adaptive||{};
  const decision=(action,id,reason,target=null,purpose=null)=>({policy_version:TUTOR_POLICY_VERSION,...(purpose?{purpose}:{}),evidence_policy_version:EVIDENCE_POLICY_VERSION,action,node_id:id,target_dimension:target,reason,
@@ -31,7 +33,7 @@ function selectTutorAction(goal,now,options={}){
  if(!focused){const pr=prerequisiteReviewPending(goal)[0];if(pr){const rv=(goal.reviews||[]).find(r=>r&&r.id===pr.prerequisite&&Number.isFinite(r.due)&&r.due<=now),seen=(goal.events||[]).some(e=>e&&e.node_id===pr.prerequisite&&['EVIDENCE','TEACHING_EXPOSURE'].includes(e.type));return decision(rv?'REVIEW':seen?'PREREQUISITE':'INTRODUCE',pr.prerequisite,prerequisiteReviewReason(pr))}}
  if(!focused&&(budget.reviews||0)<MAX_AUTOMATIC_REVIEWS){
   const due=reviewQueue(goal,now,{focus:options.focus||undefined}).offer.map(id=>(goal.reviews||[]).find(r=>r&&r.id===id)).find(r=>r&&model(r.id)?.review_due&&(!model(r.id).last_exposure||now-model(r.id).last_exposure>=DAY));
-  if(due)return decision('REVIEW',due.id,'Hay un repaso vencido y no hubo exposición registrada en las últimas 24 horas. Haremos como máximo un repaso antes de continuar.');
+  if(due)return decision('REVIEW',due.id,reviewAgoReason(goal,due.id,now));
  }
  if(!node){const wait=relevant(goal).find(n=>waiting(n)&&!selectorDone(n.id));if(wait)return decision('CONTINUE',wait.id,'Este tema se confirma otro día.',null,'wait')}
  if(!node){node=relevant(goal).find(n=>model(n.id).sufficient&&!(budget.challenged||[]).includes(n.id));if(!node)return decision('CONTINUE',null,'No quedan actividades automáticas útiles ahora. Las dimensiones pendientes siguen disponibles en la ruta.')}

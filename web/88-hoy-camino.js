@@ -111,6 +111,8 @@ function studyMenu(goal){
  return menu
 }
 // Pantalla de estudio para cualquier actividad (R2): sin barra de pestañas, con «⋯» (salidas y «Esto está mal»).
+// Lote 2 (pulido 4): el texto explicativo de una práctica queda en una línea; el resto va en «⋯».
+function studyIntro(box,short,full){box.append(E('small',short));if(box.studyMenu)box.studyMenu.put(E('small',full))}
 function studyBlock(goal,label=''){app.replaceChildren();studyPut=null;setStudyMode(false);const box=E('section'),menu=studyMenu(goal);box.className='box activity-panel study-panel';box.studyMenu=menu;box.append(menu);if(label){const k=E('p',label);k.className='activity-kicker';box.append(k)}app.append(box);studyPut=menu;setStudyMode(true);return box}
 // «Esto está mal» de la actividad abierta: reporta el tema y su lección, sea cual sea la forma de la actividad.
 function studyReportButton(goal){

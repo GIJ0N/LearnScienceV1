@@ -102,6 +102,10 @@ async function stage(name, url, page, fn) {
   }
 }
 
+// Sonda: pulsación que comprueba que la app responde (p. ej. navegar durante la espera). No es un toque del usuario.
+async function sonda(locator) {
+  await locator.click();
+}
 // Toques contados: toda pulsación de la prueba pasa por aquí.
 async function tap(locator) {
   if (current) current.taps += 1;
@@ -122,7 +126,7 @@ async function answerQuestion(page, text) {
   await waitVisible(box, 'caja de respuesta de la pregunta', 20000);
   await tap(box);
   await box.fill(text);
-  await tap(btn(page, 'Compartir mi intento'));
+  await tap(btn(page, 'Responder'));
   await waitVisible(btn(page, 'Continuar').or(btn(page, 'Siguiente')), 'resultado de la respuesta', 25000);
 }
 
@@ -134,10 +138,10 @@ async function answerWhileWaiting(page, url, text) {
   await waitVisible(box, 'caja de respuesta antes de la espera', 20000);
   await tap(box);
   await box.fill(text);
-  await tap(btn(page, 'Compartir mi intento'));
+  await tap(btn(page, 'Responder'));
   await waitVisible(page.getByText(/Analizando|Preparando|Corrigiendo/).first(), 'aviso de lo que prepara el modelo', 1500);
   assert.equal(await mensajesDeEspera(page), 1, 'durante la espera debe verse un solo mensaje (D6)');
-  assert.ok(await btn(page, 'Compartir mi intento').isDisabled(), 'el botón tocado debe quedar deshabilitado mientras se espera');
+  assert.ok(await btn(page, 'Responder').isDisabled(), 'el botón tocado debe quedar deshabilitado mientras se espera');
   assert.equal(await page.locator('textarea').first().inputValue(), text, 'repintar durante la espera no debe borrar lo escrito');
   await shot(page, '9_espera_respuesta');
   await fetch(url + '__control?reset=1');
@@ -182,6 +186,15 @@ async function practicaDe(page, url, nombre, fin, nombreCaptura) {
   assert.equal(await page.locator('nav.app-tabs').count(), 0, nombre + ': durante la práctica no debe verse la barra de pestañas');
   await waitVisible(page.getByText(fin).or(page.locator('button:not([disabled])', { hasText: /^[a-c]\) / })).or(page.locator('textarea:not([disabled])')).or(page.locator('input:not([disabled])')), nombre + ': primera actividad (aviso: ' + (await page.textContent('#status')) + ')', 25000);
   await sinJerga(page, nombre);
+  // Lote 2 (pulido 4 y 7): la cabecera de la práctica es una línea (la meta se recorta) y el texto gris explicativo
+  // es de una línea; lo demás va en «⋯».
+  const cabecera = await page.evaluate(() => {
+    const k = document.querySelector('.study-panel .activity-kicker');
+    const gris = [...document.querySelectorAll('.study-panel small')].filter(e => e.getClientRects().length && !e.closest('details')).map(e => e.textContent.trim());
+    return { alto: k ? k.getBoundingClientRect().height : 0, gris };
+  });
+  assert.ok(cabecera.alto > 0 && cabecera.alto <= 26, nombre + ': la cabecera ocupa más de una línea (' + Math.round(cabecera.alto) + ' px)');
+  assert.deepEqual(cabecera.gris.filter(t => t.length > 60), [], nombre + ': texto gris explicativo de más de una línea fuera de «⋯»');
   let primera = true;
   for (let k = 0; k < 14; k++) {
     if (await page.getByText(fin).count()) break;
@@ -214,10 +227,10 @@ async function practicaDe(page, url, nombre, fin, nombreCaptura) {
       await caja.waitFor({ state: 'visible', timeout: 25000 });
       await caja.fill('Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra, porque el campo eléctrico lo lleva.');
       if (nombreCaptura) await shot(page, nombreCaptura);
-      await tap(btn(page, 'Compartir mi intento').or(btn(page, 'Enviar a Beto')).first());
+      await tap(btn(page, 'Responder').or(btn(page, 'Enviar a Beto')).first());
       // Cada envío vuelve a pintar la caja (vacía) cuando el turno ya está procesado; así no se escribe sobre una caja que va a cambiar.
       await page.waitForFunction(() => { const t = document.querySelector('textarea'); return !t || t.value === ''; }, null, { timeout: 25000 }).catch(() => {});
-      await waitVisible(btn(page, 'Siguiente').or(btn(page, 'Continuar')).or(page.getByText(fin)).or(btn(page, 'Enviar a Beto')).or(btn(page, 'Compartir mi intento')), nombre + ': resultado de la respuesta escrita', 25000);
+      await waitVisible(btn(page, 'Siguiente').or(btn(page, 'Continuar')).or(page.getByText(fin)).or(btn(page, 'Enviar a Beto')).or(btn(page, 'Responder')), nombre + ': resultado de la respuesta escrita', 25000);
       continue;
     }
     await page.waitForTimeout(300);
@@ -284,6 +297,19 @@ async function shot(page, name) {
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.waitForTimeout(350); // la entrada del veredicto dura 180 ms
   await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: false });
+}
+
+// Lote 2 (pulido 1): el título de la tarjeta de estudio tiene el mismo margen superior que el resto de la tarjeta.
+async function margenTarjeta(page, what) {
+  const m = await page.evaluate(() => {
+    const panel = document.querySelector('.study-panel');
+    if (!panel) return null;
+    const r = panel.getBoundingClientRect();
+    const first = [...panel.querySelectorAll('h3,p,small,.activity-kicker')].find(e => e.getClientRects().length && !e.closest('.study-menu') && !e.closest('details'));
+    return first ? { top: first.getBoundingClientRect().top - r.top, pad: parseFloat(getComputedStyle(panel).paddingTop), txt: first.textContent.trim().slice(0, 40) } : null;
+  });
+  assert.ok(m, what + ': no hay título en la tarjeta de estudio');
+  assert.ok(m.top >= 12 && m.pad >= 12, what + ': el título está pegado al borde superior de la tarjeta (' + Math.round(m.top) + ' px, «' + m.txt + '»)');
 }
 
 // Medidas de «Hoy» (inicio de la meta): altura en pantallas, botones visibles y dónde acaba el botón principal.
@@ -434,6 +460,7 @@ async function main() {
 
     await stage('diagnóstico', url, page, async () => {
       await tap(btn(page, DIAG_BUTTON));
+      await margenTarjeta(page, 'diagnóstico');
       await shot(page, '0b_diagnostico_pregunta');
       let revisado = false;
       let borrador = false;
@@ -501,19 +528,19 @@ async function main() {
       assert.equal(await page.locator('nav.app-nav').count() + await page.locator('nav.app-tabs').count(), 0, 'durante el estudio no debe verse el menú de navegación');
       assert.equal(await page.locator('.context-strip').count(), 0, 'durante el estudio no debe verse la tarjeta de meta y perfil');
       await shot(page, '8_espera_modelo');
-      await tap(page.locator('.study-menu > summary'));
+      await sonda(page.locator('.study-menu > summary'));
       const menuTexts = await page.locator('.study-menu').textContent();
       // «Esto está mal» aparece con la primera actividad (no hay contenido que reportar mientras se prepara).
       for (const t of ['Dejar este tema por ahora', 'Por qué esta actividad', 'Salir a Hoy']) assert.ok(menuTexts.includes(t), 'el menú de estudio no tiene «' + t + '»');
-      await tap(btn(page, 'Salir a Hoy'));
+      await sonda(btn(page, 'Salir a Hoy'));
       await waitVisible(btn(page, 'Continuar'), 'Hoy durante la espera', 1500);
-      await goTab(page, 'Más');
+      await sonda(page.locator('nav.app-tabs').getByRole('button', { name: 'Más', exact: true }));
       await waitVisible(btn(page, 'Aprendizaje'), 'Más abierto durante la espera', 1500);
-      await tap(btn(page, 'Aprendizaje'));
+      await sonda(btn(page, 'Aprendizaje'));
       await waitVisible(page.getByText(/Historial auditable/), 'Aprendizaje abierto durante la espera', 1500);
-      await goTab(page, 'Más');
-      await tap(btn(page, 'Metas'));
-      await tap(btn(page, GOAL));
+      await sonda(page.locator('nav.app-tabs').getByRole('button', { name: 'Más', exact: true }));
+      await sonda(btn(page, 'Metas'));
+      await sonda(btn(page, GOAL));
       await waitVisible(btn(page, 'Continuar'), 'pantalla de la meta durante la espera', 1500);
       await page.waitForFunction(() => { const st = document.getElementById('status'); return Boolean(st && st.className === 'err' && st.textContent.trim()); }, null, { timeout: 15000 })
         .catch(() => { throw new Error('el fallo de la microlección no se mostró en el estado de la página'); });
@@ -538,6 +565,9 @@ async function main() {
       assert.ok((calls['/api/lesson/steps'] || 0) >= 1, 'la lección abrió sin llamar a /api/lesson/steps: ' + JSON.stringify(calls));
     });
 
+    // Lote 2 (pulido 6): en la primera lección el usuario toca 3 veces (abrir, reintentar tras el fallo, empezar); el resto son sondas.
+    assert.ok(stages.at(-1).taps <= 3, 'primera lección: el usuario toca ' + stages.at(-1).taps + ' veces (máximo 3)');
+
     await stage('pasos', url, page, async () => {
       const steps = [
         { predict: 'Creo que la pieza tiene que estar conectada', ok: 'Permite que el polvo', fail: null },
@@ -548,6 +578,7 @@ async function main() {
         const s = steps[i];
         await waitVisible(page.getByText(new RegExp('paso ' + (i + 1) + ' de ')), 'Paso ' + (i + 1));
         if (i === 0) await reportarDesdeMenu(page, url, 'lesson');
+        if (i === 0) assert.ok(await page.locator('.ai-mark', { hasText: 'IA' }).count() >= 1, 'pulido 5: la marca «IA» debe verse en el paso 1 (contenido generado)');
         await tap(page.locator('textarea').first());
         await page.locator('textarea').first().fill(s.predict);
         await tap(btn(page, 'Ver el paso'));
@@ -609,7 +640,14 @@ async function main() {
       await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo', 25000);
       await tap(btn(page, 'Continuar'));
-      await waitVisible(page.getByText('Diagnóstico breve'), 'diagnóstico breve de la reparación', 25000);
+      await waitVisible(page.getByText('Reforcemos esto antes de seguir'), 'línea de la reparación «Reforcemos esto antes de seguir»', 25000);
+      // Lote 2 (pulido 2): antes de la pregunta solo hay una línea; la explicación queda en «⋯ → Por qué esta actividad».
+      const antesPregunta = await visibleLeaves(page);
+      const sobrantes = antesPregunta.filter(t => /^(Ahora te conviene|Por qué:|Después revisaremos|Reparación en curso|La pregunta que falló|Lo que falta reforzar|Diagnóstico breve$)/.test(t));
+      assert.deepEqual(sobrantes, [], 'la reparación muestra explicaciones fuera de «⋯» antes de la pregunta: ' + sobrantes.join(' | '));
+      await tap(page.locator('.study-menu > summary'));
+      assert.ok((await page.locator('.study-menu').textContent()).includes('Por qué esta actividad'), 'la reparación no ofrece «Por qué esta actividad» en «⋯»');
+      await tap(page.locator('.study-menu > summary'));
       await dump(page, 'diagnóstico breve');
       await sinJerga(page, 'diagnóstico de la reparación');
       await page.waitForTimeout(300);
@@ -643,7 +681,7 @@ async function main() {
         if (await fin.count()) break;
         if (await btn(page, 'Continuar').count()) { await tap(btn(page, 'Continuar').first()); continue; }
         if (await btn(page, 'Siguiente').count()) { await tap(btn(page, 'Siguiente').first()); continue; }
-        await answerRepairStep(page, 'Compartir mi intento', 'Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
+        await answerRepairStep(page, 'Responder', 'Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
         await waitVisible(btn(page, 'Continuar').or(btn(page, 'Siguiente')).or(fin), 'resultado de la actividad', 25000);
         if (k === 0) await shot(page, '7_escrita_acertada');
       }
@@ -697,7 +735,7 @@ async function main() {
       if (await caja.count()) {
         await tap(caja);
         await caja.fill('Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
-        await tap(btn(next, 'Compartir mi intento'));
+        await tap(btn(next, 'Responder'));
       } else {
         await tap(opcion);
         await tap(btn(next, 'Responder'));
@@ -722,6 +760,10 @@ async function main() {
       assert.ok(anillo, 'Mi camino no muestra el anillo de constancia');
       // El anillo debe reflejar el progreso de hoy: --p = respuestas de hoy / meta, no un valor fijo.
       assert.equal(anillo.pct, Math.min(100, Math.round(anillo.now / anillo.max * 100)), 'el anillo no refleja ' + anillo.label + ' (--p=' + anillo.pct + ')');
+      // Lote 2 (pulido 3): el motivo de repaso va en llano y una sola vez; nada de «exposición registrada».
+      const textoCamino = await visibleLeaves(next);
+      assert.deepEqual(textoCamino.filter(t => /exposición registrada|últimas 24 horas/.test(t)), [], 'Mi camino muestra jerga de exposición');
+      assert.ok(textoCamino.filter(t => /Toca repasarlo: la última vez fue hace/.test(t)).length <= 1, 'el motivo de repaso aparece más de una vez en Mi camino');
       await shot(next, '3_mi_camino');
       await goTab(next, 'Más');
       await waitVisible(btn(next, 'Aprendizaje'), 'Más', 20000);

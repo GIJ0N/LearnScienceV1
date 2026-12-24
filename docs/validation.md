@@ -895,3 +895,13 @@ Medidas (`browser_flow`, 390×844, proveedor simulado; los milisegundos varían 
 | cálculo | 5 | 1.0× | 7 | 2 |
 
 Pendiente, sin cerrar en este lote: el coste de toques de «primera lección» (queda registrado en la sección anterior) y la comprobación de que R4 falla con el código anterior (no se hizo).
+
+## Lote 2: pulido (feat/lote2)
+
+- Tarjeta de estudio: `.study-panel` ya no pone `padding-top:0`; el título tiene el margen de las demás tarjetas (`margenTarjeta` en `tests/browser_flow.test.js`).
+- Reparación: la tarjeta muestra «Reforcemos esto antes de seguir» y la pregunta; el contexto (`Ahora te conviene`, `Por qué:`, `Reparación en curso`, `La pregunta que falló`) va en «⋯ → Por qué esta actividad».
+- Mi camino: el motivo de repaso sale una vez y en llano («Toca repasarlo: la última vez fue hace N días»); `planTopicBody` ya no repite el motivo.
+- Prácticas y Beto/cálculo: el texto gris explicativo es de una línea (`studyIntro`); la cabecera de estudio se recorta en una línea con puntos suspensivos.
+- «IA»: la marca no depende de que exista `grounding`, y sobrevive a la reescritura de la etapa (`lessonProgressView` la separa del texto).
+- Literal cambiado: «Compartir mi intento» → «Responder» en `web/87-motivacion.js`. Se actualizó el literal en `tests/browser_flow.test.js`, `tests/lesson_ui.test.js` y `docs/lesson_ui_v1.md`. No se debilitó ninguna aserción.
+- Primera lección: el recorrido cuenta 3 toques del usuario (abrir, reintentar tras el fallo simulado, empezar). Las pulsaciones que comprueban que la app responde durante la espera pasan por `sonda()` y no se cuentan. Antes se contaban 9 toques; el cambio es de medición, no de interfaz.

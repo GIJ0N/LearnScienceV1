@@ -10,7 +10,7 @@ presentación: no cambia ningún veredicto, regla de evidencia, calendario ni co
 Flujo principal (`session()`): «Actividad principal» / «Reparación activa», título de la meta, «Sesión breve…» y
 «Pausar y volver a la ruta», «Ahora te conviene… / Por qué: …», «Continuar con pendientes», «Ahora: tema · acción»,
 «Cobertura: …», oferta de confirmación rápida, oferta de «Estás atascado», la pregunta, caja de respuesta, caja de
-razonamiento, confianza, «Compartir mi intento», «No sé», feedback, «Pista», «Continuar», «Corregir evaluación»,
+razonamiento, confianza, «Responder», «No sé», feedback, «Pista», «Continuar», «Corregir evaluación»,
 «Esto está mal», «Dame una pista», «No lo entendí; vuelve al ejemplo». En TEACH: «Una idea a la vez», «Ejemplo»,
 «Error habitual», fuente/citas, «Regenerar con mis fuentes», «Por qué se eligió», «Adaptación», «Ahora lo intento».
 Las opciones tipo tarjeta solo existen en `renderPlacementItem` (colocación y el `check` de enseñanza directa);
@@ -29,7 +29,7 @@ Las opciones tipo tarjeta solo existen en `renderPlacementItem` (colocación y e
 - `.verdict` + `.good` (solo `CORRECT`) / `.bad` (`PARTIAL`, `MISCONCEPTION`) / `.unknown` (todo lo demás, incluido `UNKNOWN`).
   Primera línea: «Correcto», «Casi: falta una parte», «No es correcto», «Sin evaluar»; después el feedback y la pista, sin modificar.
   Entra con una animación de 180 ms (anulada con `prefers-reduced-motion`).
-- Una acción principal: tras responder, «Compartir mi intento» pasa a `.quiet`; «Continuar» es la principal.
+- Una acción principal: tras responder, «Responder» pasa a `.quiet`; «Continuar» es la principal.
 - `.milestone`: ver abajo.
 
 ## Hito (`.milestone`)
