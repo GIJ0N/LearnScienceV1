@@ -662,6 +662,7 @@ async function main() {
       // no la reparación completa (ni /api/context/create).
       const directAntes = (await callsOf(url))['/api/teach/direct'] || 0;
       await waitVisible(page.getByText('Vamos a construirlo'), 'enseñanza directa tras el primer fallo', 25000);
+      await shot(page, '15_fallo_explicacion');
       assert.equal((await callsOf(url))['/api/context/create'] || 0, 0, 'el primer fallo abrió la reparación completa');
       assert.ok(((await callsOf(url))['/api/teach/direct'] || 0) - directAntes <= 1, 'el primer fallo llamó más de una vez a la enseñanza directa');
       await recorrerEnseñanzaDirecta(page);
@@ -673,6 +674,7 @@ async function main() {
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del segundo fallo', 25000);
       await tap(btn(page, 'Continuar'));
       await waitVisible(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'), 'opción «Trabajarlo a fondo» tras el segundo fallo', 25000);
+      await shot(page, '16_segundo_fallo_dos_opciones');
       assert.ok(await btn(page, 'Seguir y volver otro día').count() === 1, 'falta «Seguir y volver otro día» tras el segundo fallo');
       await tap(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'));
       await waitVisible(page.getByText('Reforcemos esto antes de seguir'), 'línea de la reparación «Reforcemos esto antes de seguir»', 25000);

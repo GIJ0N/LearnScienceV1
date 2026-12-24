@@ -913,3 +913,14 @@ Pendiente, sin cerrar en este lote: el coste de toques de «primera lección» (
 - `tests/browser_flow.test.js`: la etapa «fallo y reparación» se parte en «primer fallo (enseñanza directa)» y «segundo fallo y reparación completa». En el primer fallo: 0 llamadas a `/api/context/create`, 2 a `/api/teach/direct` (generación y auditoría del paquete), 1 evaluación.
 - Simulador (`tools/serve_flow_demo.py`): nuevo `_direct_package()` para `ejemplos.DIRECT_SCHEMA`.
 - Pendiente: tras la explicación y su comprobación, el flujo vuelve a la misma pregunta de la fase. La regla de «no repetir igual» no está implementada.
+
+## Lote 2: cierre de visita, cierre de sesión y día cumplido (feat/lote2)
+
+- `node tests/visit_closure.test.js`: al llegar al límite de la visita con aciertos desde `visit_at`, se fija `visit_close` («Por hoy llegamos al límite de esta visita», «Seguir con otro tema») sin `CURRICULUM_CONTINUED` y sin evidencia nueva; sin aciertos no hay cierre; `milestonePanel` muestra «Repaso hecho», «Tema completado» o «Completado con apoyo».
+- `node tests/session_close.test.js`: `closeCanDo` solo toma aciertos de hoy (máximo 3); `closeProof` dice «Lo resolviste sin ayuda una vez; falta confirmarlo otro día.» o la versión con apoyo; `closeTomorrow` prefiere la pregunta de repaso y, si no hay, la comprobación del siguiente nodo; el cierre es de solo lectura (los eventos no cambian); aplazar 6 días es válido, 8 no.
+- `node tests/day_closed.test.js`: la racha cuenta días con cierre registrado (`store.motivation.closed_days`); tres días de tres respuestas no cambian al cerrar; cerrar dos veces no duplica; una sola respuesta no cuenta.
+- Racha: los días ya ganados no cambian; cerrar la sesión suma el día, y un cierre sin respuestas no crea evidencia.
+- CI: los tres tests están en `.github/workflows/ci.yml`.
+- Pendiente de este grupo: sin prueba de navegador para la tarjeta de cierre ni para la vista de límite de visita; sin capturas de esas pantallas; sin mutaciones sobre `web/86-cierre-sesion.js`.
+- Pendiente del grupo 4: `buildDailyPlan` (dos repasos y mixto/producción en días alternos) y mover la meta de 5/10/20 a Preferencias; el aviso «lo recordaste 9 días después».
+- Pendiente del grupo 5 («Tengo prisa» con reserva): no empezado.
