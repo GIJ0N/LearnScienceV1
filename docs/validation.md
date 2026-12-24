@@ -731,3 +731,48 @@ Contrato: `docs/code_practice_v1.md`. Base: informe por dominio, programación.
 - `python tests/code_practice_backend.test.py` (Gemini simulado, SQLite temporal, sin red): la clave de predecir es la salida real; código inválido no se guarda; Parsons descarta casos que no coinciden; cualquier orden que pase cuenta; casos ocultos no salen; evidencia solo en la primera respuesta, sin ayuda y con todos los casos; idempotencia; aislamiento por perfil.
 - `python tests/code_practice_mutations.test.py` (copia del repo, sin red): aplica trece defectos (permitir import, quitar el tiempo límite, usar la salida del modelo como clave, contar ayuda, revelar ocultos, contar reintentos, ignorar el apagado, quitar el límite de memoria, pasar el entorno del padre, quitar la prueba de determinismo, igualdad sin tipo, confirmar con otro evaluador, …) y exige que la suite falle en cada uno. Tarda unos 2 min.
 - Sin verificar: Gemini real; pantalla en navegador; Windows real (el Job Object se prueba con la API simulada, sin ejecutar en Windows); pistas (no existen en v1).
+
+## browser_flow_v1 (recorrido completo en navegador, lote 1a)
+
+Prueba: `node tests/browser_flow.test.js` (Playwright con Chrome, 390×844). Servidor real con proveedor simulado: `tools/serve_flow_demo.py` (sin Gemini ni proveedor de pago; SQLite temporal fuera del repo). Incluye un segundo arranque con el reloj adelantado un día para los repasos. Límite de la prueba: 3 minutos.
+
+Salida antes del arreglo (`web/` y `app.js` revertidos, mismo test):
+
+```
+browser_flow_v1 FALLO: no apareció «Paso 1 de la lección por pasos» en 25000 ms. Botones visibles: Menú | Continuar con pendientes | Esto está mal | Ahora lo intento | Probar la lección por pasos otra vez
+Llamadas al modelo simulado: {"/api/goal/expert-profile":2,"/api/lesson":2,"/api/map":2,"/api/map/expand":1,"/api/placement/items":4,"/api/placement/production/answer":3,"/api/placement/production/items":2}
+```
+
+Salida después del arreglo:
+
+```
+browser_flow_v1: OK
+```
+
+Medidas (última ejecución correcta, total 6182 ms, 40 llamadas simuladas):
+
+| etapa | toques | alto/844 | botones | llamadas | rutas | ms |
+|---|---|---|---|---|---|---|
+| perfil nuevo | 1 | 2.1× | 4 | 0 | - | 222 |
+| crear meta | 1 | 1.3× | 3 | 4 | goal/expert-profile 2, map 2 | 135 |
+| diagnóstico | 25 | 1.3× | 2 | 10 | map/expand 1, placement/items 4, placement/production/answer 3, placement/production/items 2 | 1434 |
+| primera lección | 1 | 1.8× | 5 | 4 | lesson 2, lesson/steps 2 | 92 |
+| pasos | 22 | 1.5× | 3 | 1 | lesson/step/repair 1 | 1081 |
+| fallo y reparación | 24 | 2.0× | 6 | 10 | context/create 2, context/step 6, evaluate 1, graph/extract 1 | 1499 |
+| acierto y fin del tema | 21 | 2.0× | 4 | 10 | confirmation 3, evaluate 7 | 1317 |
+| día siguiente: repasos | 4 | 2.0× | 5 | 1 | review 1 | 402 |
+
+Cambios de código asociados:
+
+- `web/85-sesion-diaria.js`: la generación de la microlección ya no pinta dentro de `task()`; la lección por pasos se pide con `ranSteps` y, si `task()` no pudo ejecutarse por estar ocupado, el botón de reintento queda visible. El texto del botón es «Probar la lección por pasos».
+- `web/07-explorar-expresiones.js`: `task()` devuelve `false` si se descarta por estar ocupado (no se registra como fallo de contenido).
+- `web/90-cierre-hosting.js`: `render()` se aplaza mientras hay una tarea en curso (`renderDeferred`), así las tareas anidadas no pierden su petición.
+- `tests/reachable_dimensions_runner.js`: la sesión ahora pide `/api/lesson/steps` tras generar la microlección (antes se perdía). La aserción de dos peticiones es un cambio deliberado de comportamiento, no un ajuste para pasar la prueba.
+
+Sitios revisados con `render()` dentro de `task()` (escaneo de `web/`): unos 40 en `07`, `20`, `30`, `55`, `60`, `65`, `70`, `78`, `79`, `80`, `85`, `97` y `97-idiomas`. Los de `85` (generación de lección y pasos) se corrigieron explícitamente. El resto queda cubierto por el aplazamiento de `render()` en `90` y `07`.
+
+Sin validar:
+
+- Gemini real: todo lo anterior usa proveedor simulado.
+- Safari, iPhone y teléfono real: solo Chrome en escritorio con viewport 390×844.
+- Fallo de paso con PARTIAL o MISCONCEPTION: en esta versión ambos abren reparación; el recorrido lo cubre así y no se cambió en el lote 1a.
