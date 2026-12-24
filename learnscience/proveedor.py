@@ -1,5 +1,6 @@
 """Proveedor de modelos (Gemini y Anthropic): entrada única gemini(), roles judge/audit, cuota, reintentos y auditoría de contenido generado."""
 from learnscience import comun, core
+import http.client
 import json
 import os
 import socket
@@ -44,7 +45,7 @@ def _anthropic_request(prompt, schema, max_tokens, images, trace):
         if exc.code==401:raise ValueError('Anthropic rechazó la clave (401); revisa ANTHROPIC_API_KEY.')
         if exc.code==429:raise ValueError('Anthropic aplicó un límite de solicitudes (429); revisa tu cuota.')
         raise ValueError(f'Anthropic rechazó la solicitud ({exc.code}): {core.compact(core._scrub_secret(detail,key),260)}')
-    except (TimeoutError,socket.timeout,urllib.error.URLError):
+    except (OSError,http.client.HTTPException):
         core._refund_quota()
         raise ValueError('Anthropic tardó demasiado o se perdió la conexión.')
     trace['usage']=answer.get('usage') or {}
@@ -128,7 +129,7 @@ def _gemini_request(prompt, schema, max_tokens, images, trace, model=None):
         except (ValueError,TypeError):detail=''
         if exc.code==429:raise ValueError('Gemini aplicó un límite de solicitudes (429); revisa la cuota del proyecto.')
         raise ValueError(f'Gemini rechazó la solicitud ({exc.code}): {core.compact(core._scrub_secret(detail,key),260)}')
-    except (TimeoutError,socket.timeout,urllib.error.URLError):
+    except (OSError,http.client.HTTPException):
         core._refund_quota()
         raise ValueError('Gemini tardó demasiado o se perdió la conexión.')
     trace['usage']=answer.get('usageMetadata') or {}
