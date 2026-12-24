@@ -136,7 +136,7 @@ async function answerRepairStep(page, sendName, text) {
 }
 
 const btn = (page, name, exact = true) => page.getByRole('button', { name, exact });
-const optionWith = (page, text) => page.locator('button', { hasText: text }).first();
+const optionWith = (page, text) => page.locator('button:not([disabled])', { hasText: text }).first();
 async function waitVisible(locator, what, timeout = 20000) {
   try { await locator.first().waitFor({ state: 'visible', timeout }); }
   catch {
@@ -169,9 +169,11 @@ async function main() {
     const page = await ctx.newPage();
     const problems = [];
     const httpErrors = [];
+    let lessonRequests = 0;
+    page.on('request', r => { if (new URL(r.url()).pathname === '/api/lesson') lessonRequests += 1; });
     page.on('response', r => { if (r.status() >= 400 && r.url().includes('/api/')) httpErrors.push(r.status() + ' ' + new URL(r.url()).pathname); });
     page.on('pageerror', e => problems.push('pageerror: ' + e.message));
-    page.on('console', m => { if (m.type() === 'error' && !/status of 400/.test(m.text())) problems.push('console.error: ' + m.text().slice(0, 240)); });
+    page.on('console', m => { if (m.type() === 'error' && !/status of 400|DEMO: fallo simulado/.test(m.text())) problems.push('console.error: ' + m.text().slice(0, 240)); });
 
     await page.goto(url);
     await stage('perfil nuevo', url, page, async () => {
@@ -230,9 +232,35 @@ async function main() {
       await dump(page, 'tras el diagnóstico');
     });
 
-    // Primera lección: debe abrir en «Paso 1» sin tocar nada más (lección por pasos).
+    // Espera de la microlección: el menú responde y se puede navegar; el fallo del proveedor se muestra
+    // y /api/lesson se pide una sola vez; luego, al reintentar, la lección abre en «Paso 1».
     await stage('primera lección', url, page, async () => {
+      await fetch(url + '__control?delay=/api/lesson:5000&fail=/api/lesson:1');
+      const pedidosAntes = lessonRequests;
       await tap(page.locator('button', { hasText: /^Empezar por/ }).first());
+      await waitVisible(page.getByText('Preparando solo esta microlección…'), 'espera de la microlección');
+      await tap(btn(page, 'Menú'));
+      await waitVisible(btn(page, 'Aprendizaje'), 'menú abierto durante la espera', 1500);
+      await tap(btn(page, 'Aprendizaje'));
+      await waitVisible(page.getByText(/Historial auditable/), 'Aprendizaje abierto durante la espera', 1500);
+      await tap(btn(page, 'Menú'));
+      await tap(btn(page, 'Metas'));
+      await tap(btn(page, GOAL));
+      await waitVisible(btn(page, 'Seguir aprendiendo'), 'pantalla de la meta durante la espera', 1500);
+      await page.waitForFunction(() => { const st = document.getElementById('status'); return Boolean(st && st.className === 'err' && st.textContent.trim()); }, null, { timeout: 15000 })
+        .catch(() => { throw new Error('el fallo de la microlección no se mostró en el estado de la página'); });
+      await page.waitForTimeout(500);
+      const pedidos = lessonRequests - pedidosAntes;
+      assert.equal(pedidos, 1, '/api/lesson se pidió ' + pedidos + ' veces tras el fallo (se espera 1)');
+      await fetch(url + '__control?reset=1');
+      await tap(btn(page, 'Seguir aprendiendo'));
+      const empezar = page.locator('button', { hasText: /^Empezar por/ });
+      await waitVisible(page.getByText(/^Paso 1 de \d/).or(empezar), 'Paso 1 de la lección por pasos o Empezar por', 25000).catch(async e => {
+        const visibles = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).join(' | '));
+        const llamadas = JSON.stringify(await callsOf(url));
+        throw new Error(e.message + '\nBotones visibles: ' + visibles + '\nLlamadas al modelo simulado: ' + llamadas);
+      });
+      if (await empezar.count()) await tap(empezar.first());
       await waitVisible(page.getByText(/^Paso 1 de \d/), 'Paso 1 de la lección por pasos', 25000).catch(async e => {
         const visibles = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).join(' | '));
         const llamadas = JSON.stringify(await callsOf(url));
@@ -303,14 +331,17 @@ async function main() {
 
     await stage('acierto y fin del tema', url, page, async () => {
       // Acierto: se responde bien hasta el cierre del tema (comprobación, práctica con apoyo, independiente e integración).
-      for (let k = 0; k < 12; k++) {
-        if (await page.getByText(/Terminamos las tres comprobaciones|Ideas clave de/).count()) break;
-        const box = page.locator('textarea:not([disabled])').first();
-        if (!(await box.count())) break;
+      // Cada vuelta espera a un estado estable: caja habilitada, resultado por continuar o fin del tema.
+      // La caja queda deshabilitada mientras el servidor califica; no se toma por el final.
+      const fin = page.getByText(/Terminamos las tres comprobaciones|Ideas clave de/);
+      const box = page.locator('textarea:not([disabled])').first();
+      for (let k = 0; k < 20; k++) {
+        await waitVisible(fin.or(btn(page, 'Continuar')).or(btn(page, 'Siguiente')).or(box), 'actividad, resultado o fin del tema', 25000);
+        if (await fin.count()) break;
+        if (await btn(page, 'Continuar').count()) { await tap(btn(page, 'Continuar').first()); continue; }
+        if (await btn(page, 'Siguiente').count()) { await tap(btn(page, 'Siguiente').first()); continue; }
         await answerRepairStep(page, 'Compartir mi intento', 'Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
-        await waitVisible(btn(page, 'Continuar').or(btn(page, 'Siguiente')).or(page.getByText(/Terminamos las tres comprobaciones|Ideas clave de/)), 'resultado de la actividad', 25000);
-        if (await btn(page, 'Continuar').count()) await tap(btn(page, 'Continuar').first());
-        else if (await btn(page, 'Siguiente').count()) await tap(btn(page, 'Siguiente').first());
+        await waitVisible(btn(page, 'Continuar').or(btn(page, 'Siguiente')).or(fin), 'resultado de la actividad', 25000);
       }
       // Fin de la visita: el límite de comprobaciones por visita termina el tema de hoy; el repaso queda programado.
       await waitVisible(page.getByText(/Terminamos las tres comprobaciones|Ideas clave de/), 'fin del tema de esta visita', 25000);
@@ -318,6 +349,7 @@ async function main() {
     });
 
     // --- Día siguiente: el servidor reinicia con el reloj adelantado y el cliente también (misma base). ---
+    await ctx.close();
     await stopAndWait();
     url = await startServer(['--resume', '--clock-days', '1']);
     const ctx2 = await browser.newContext({ viewport: VIEW });
@@ -334,11 +366,27 @@ async function main() {
       await waitVisible(next.getByText(/Sesión de hoy|Hoy|Empezar:/).first(), 'plan de hoy', 20000);
       await dump(next, 'sesión de hoy');
       await tap(next.getByRole('button', { name: /^Empezar: / }).first());
-      await waitVisible(next.getByText(/repaso/i).first(), 'repaso en curso', 25000);
+      const antes = (await callsOf(url))['/api/evaluate'] || 0;
+      const caja = next.locator('textarea:not([disabled])').first();
+      const opcion = next.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).first();
+      await waitVisible(caja.or(opcion), 'pregunta del repaso', 25000);
       await dump(next, 'repaso');
+      if (await caja.count()) {
+        await tap(caja);
+        await caja.fill('Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
+        await tap(btn(next, 'Compartir mi intento'));
+      } else {
+        await tap(opcion);
+        await tap(btn(next, 'Responder'));
+      }
+      await waitVisible(next.getByText(/Bien|Correcto|Todavía|Vas bien|Falta|falta/).first(), 'resultado del repaso', 25000);
+      const despues = (await callsOf(url))['/api/evaluate'] || 0;
+      assert.ok(despues > antes, 'el repaso no llamó a /api/evaluate (antes ' + antes + ', después ' + despues + ')');
     });
 
-    assert.deepEqual(httpErrors, [], 'respuestas HTTP de error en el recorrido: ' + httpErrors.join(', '));
+    const esperados = httpErrors.filter(x => x === '400 /api/lesson');
+    assert.equal(esperados.length, 1, 'el fallo simulado de /api/lesson debe aparecer una vez: ' + esperados.length);
+    assert.deepEqual(httpErrors.filter(x => x !== '400 /api/lesson'), [], 'respuestas HTTP de error en el recorrido: ' + httpErrors.join(', '));
     assert.deepEqual(problems, [], 'errores de página o consola:\n' + problems.join('\n'));
     const elapsed = Date.now() - started;
     assert.ok(elapsed < TOTAL_BUDGET_MS, 'el recorrido tardó ' + elapsed + ' ms (máximo 3 min)');

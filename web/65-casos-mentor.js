@@ -103,7 +103,7 @@ function caseHome(b,goal){
 }
 async function caseViewPage(){
  const goal=g();if(!goal){page='home';render();return}app.replaceChildren();nav();if(caseUI.goal_id!==goal.id)caseReset(goal);const b=block('Caso práctico · '+goal.goal,'activity-panel');
- if(!caseUI.loaded){b.append(E('p','Buscando tu caso…'));await task('Cargando tu caso…',async()=>{await caseRefresh(goal)});if(caseUI.loaded){render();return}b.append(E('p','No pude leer el caso ahora. No se perdió nada.'),B('Reintentar',()=>render()),B('Volver al mapa',()=>{page='dashboard';render()},true));return}
+ if(!caseUI.loaded){b.append(E('p','Buscando tu caso…'));let ran=await task('Cargando tu caso…',async()=>{await caseRefresh(goal)});if(!ran){markViewPending(goal);b.append(E('p','Hay otra acción en curso; tu caso se carga en cuanto termine.'));return}if(caseUI.loaded){render();return}b.append(E('p','No pude leer el caso ahora. No se perdió nada.'),B('Reintentar',()=>render()),B('Volver al mapa',()=>{page='dashboard';render()},true));return}
  const view=caseUI.view;if(caseUI.conflicts)b.append(E('small',`${caseUI.conflicts} etapa(s) tienen un identificador de intento en conflicto y no se registraron como evidencia.`));
  if(view&&caseUI.model){caseModelScreen(b,goal,view);return}
  if(view&&view.status==='ACTIVE'){caseActiveScreen(b,goal,view);b.append(B('Volver al mapa',()=>{page='dashboard';render()},true));return}

@@ -56,12 +56,13 @@ async function confirmationView(box,goal,node){
  if(!target){box.append(E('p','Lo pendiente requiere un repaso diferido o una evaluación de transferencia. Puedes continuar; no se acredita por repetir ahora.'));return}
  if(!c.question||c.target_dimension!==target){
   const loading=box.appendChild(E('p','Preparando una comprobación independiente…'));let generated=false;
-  await task('Preparando evidencia adicional…',async()=>{
+  const ran=await task('Preparando evidencia adicional…',async()=>{
    const decision=practiceBand(goal,node.id,c.purpose==='challenge'?'challenge':'confirmation'),response=await api('/api/confirmation',confirmationPayload(goal,node,target,decision.band));
    // A paused or changed session must not accept a late generation response.
    if(goal!==g()||s.mode!=='CONFIRMATION'||s.confirmation!==c)return;
    c.question=acceptConfirmation(goal,node.id,response.question,target,{band:PRACTICE_BANDS.includes(response.difficulty_band)?response.difficulty_band:decision.band,reason:decision.reason});c.target_dimension=target;generated=true;save();render()
   });
+  if(!ran){markViewPending(goal,node.id);loading.textContent='Hay otra acción en curso; la comprobación se prepara en cuanto termine.';return}
   if(!generated){loading.textContent='No se pudo preparar una comprobación válida. Tu evidencia se conserva.';box.append(B('Reintentar comprobación',()=>render(),true))}return
  }
  renderQuestion(box,c.question,node.id,'CONFIRMATION','evidence_confirmation')

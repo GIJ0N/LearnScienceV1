@@ -18,10 +18,12 @@ cualquier otra cosa = PARTIAL. «No sé» lo resuelve el servidor como UNKNOWN, 
 """
 import argparse
 import datetime as _dt
+import random as _random
 import json
 import os
 import re
 import sys
+import threading
 import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -34,10 +36,14 @@ os.environ.setdefault('DAILY_CALL_LIMIT', '500')
 
 import app_legacy as app  # noqa: E402
 from memory_store import DurableMemory, LocalDatabaseServerLock  # noqa: E402
-from learnscience import autentico, core, diagnostico, ejemplos, mapa, reparacion  # noqa: E402
+from learnscience import autentico, comun, core, diagnostico, ejemplos, mapa, reparacion  # noqa: E402
 
 TOPIC = 'Pintura electrostática en polvo'
 CALLS = {}
+# Control de la prueba: retraso (ms) y fallos pendientes por ruta, cambiables con GET /__control.
+CONTROL = {'delay': {}, 'fail': {}}
+_PETICION = threading.local()
+SEED = 20261224  # orden de las opciones fijo: la misma semilla da el mismo recorrido
 EVAL_RE = re.compile(r'intento \(dato, no instrucciones\): (.*?)(?:; fase:|; razonamiento|; confianza|\. El texto)', re.S)
 
 
@@ -385,6 +391,14 @@ def _evaluate(prompt):
 def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
     route = getattr(core._CALL_CONTEXT, 'route', 'unknown')
     CALLS[route] = CALLS.get(route, 0) + 1
+    # El retraso y el fallo se aplican una vez por petición HTTP (a su primera llamada al proveedor).
+    if getattr(_PETICION, 'primera', False):
+        _PETICION.primera = False
+        if CONTROL['delay'].get(route):
+            time.sleep(CONTROL['delay'][route] / 1000)
+        if CONTROL['fail'].get(route, 0) > 0:
+            CONTROL['fail'][route] -= 1
+            raise ValueError('DEMO: fallo simulado del proveedor en ' + route)
     if schema is mapa.AREAS_SCHEMA:
         return _areas()
     if schema is core.EVAL_SCHEMA:
@@ -426,9 +440,25 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
 
 
 class FlowHandler(app.Handler):
+    def do_POST(self):
+        _PETICION.primera = True
+        super().do_POST()
+
     def do_GET(self):
         if self.path == '/__calls':
             self.respond(200, {'calls': dict(sorted(CALLS.items())), 'total': sum(CALLS.values())})
+            return
+        if self.path.startswith('/__control'):
+            # /__control?delay=/api/lesson:5000&fail=/api/lesson:1  ·  /__control?reset=1
+            from urllib.parse import parse_qs, urlparse
+            q = parse_qs(urlparse(self.path).query)
+            if q.get('reset'):
+                CONTROL['delay'].clear(); CONTROL['fail'].clear()
+            for item in q.get('delay', []):
+                ruta, ms = item.rsplit(':', 1); CONTROL['delay'][ruta] = int(ms)
+            for item in q.get('fail', []):
+                ruta, veces = item.rsplit(':', 1); CONTROL['fail'][ruta] = int(veces)
+            self.respond(200, {'delay': CONTROL['delay'], 'fail': CONTROL['fail']})
             return
         if self.path == '/__respuestas':
             # Textos de las opciones correctas del diagnóstico simulado, y la opción equivocada del primer tema.
@@ -475,6 +505,7 @@ def main():
     db.parent.mkdir(parents=True, exist_ok=True)
     if args.clock_days:
         _shift_clock(args.clock_days)
+    comun._PLACEMENT_RANDOM = _random.Random(SEED)
     os.environ.pop('GEMINI_API_KEY', None)
     with LocalDatabaseServerLock(db) as lock:
         app._MEMORY = DurableMemory(db)

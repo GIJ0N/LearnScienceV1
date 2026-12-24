@@ -734,13 +734,15 @@ Contrato: `docs/code_practice_v1.md`. Base: informe por dominio, programación.
 
 ## browser_flow_v1 (recorrido completo en navegador, lote 1a)
 
-Prueba: `node tests/browser_flow.test.js` (Playwright con Chrome, 390×844). Servidor real con proveedor simulado: `tools/serve_flow_demo.py` (sin Gemini ni proveedor de pago; SQLite temporal fuera del repo). Incluye un segundo arranque con el reloj adelantado un día para los repasos. Límite de la prueba: 3 minutos.
+Prueba: `node tests/browser_flow.test.js` (Playwright con Chrome, 390×844). Servidor real con proveedor simulado: `tools/serve_flow_demo.py` (sin Gemini ni proveedor de pago; SQLite temporal fuera del repo; orden de opciones con semilla fija). Incluye un segundo arranque con el reloj adelantado un día para los repasos. Límite de la prueba: 3 minutos.
 
-Salida antes del arreglo (`web/` y `app.js` revertidos, mismo test):
+Controles del simulador (solo para la prueba): `GET /__control?delay=/api/lesson:5000&fail=/api/lesson:1` retrasa o hace fallar la primera llamada al proveedor de cada petición; `GET /__control?reset=1` lo limpia. Las peticiones HTTP a `/api/lesson` se cuentan en el navegador, no las llamadas al proveedor: una microlección hace generación y auditoría (dos llamadas al proveedor por petición).
+
+Salida antes del arreglo (`web/` y `app.js` del commit base `b587264`, misma prueba):
 
 ```
-browser_flow_v1 FALLO: no apareció «Paso 1 de la lección por pasos» en 25000 ms. Botones visibles: Menú | Continuar con pendientes | Esto está mal | Ahora lo intento | Probar la lección por pasos otra vez
-Llamadas al modelo simulado: {"/api/goal/expert-profile":2,"/api/lesson":2,"/api/map":2,"/api/map/expand":1,"/api/placement/items":4,"/api/placement/production/answer":3,"/api/placement/production/items":2}
+browser_flow_v1 FALLO: no apareció «Paso 1 de la lección por pasos o Empezar por» en 25000 ms. Botones visibles: Menú | Continuar con pendientes | Esto está mal | Ahora lo intento | Probar la lección por pasos otra vez
+Llamadas al modelo simulado: {"/api/goal/expert-profile":2,"/api/lesson":3,"/api/map":2,"/api/map/expand":1,"/api/placement/items":4,"/api/placement/production/answer":3,"/api/placement/production/items":2}
 ```
 
 Salida después del arreglo:
@@ -749,30 +751,40 @@ Salida después del arreglo:
 browser_flow_v1: OK
 ```
 
-Medidas (última ejecución correcta, total 6182 ms, 40 llamadas simuladas):
+Estabilidad: 15 ejecuciones seguidas, 15 OK (cada una 42 llamadas simuladas y unos 12 s). Una ejecución previa falló en «fin del tema»: la vuelta de respuestas salía al ver la caja de respuesta deshabilitada mientras el servidor calificaba; el bucle ahora espera a un estado estable (caja habilitada, resultado o fin del tema).
+
+Medidas (una de las 15 ejecuciones correctas):
 
 | etapa | toques | alto/844 | botones | llamadas | rutas | ms |
 |---|---|---|---|---|---|---|
-| perfil nuevo | 1 | 2.1× | 4 | 0 | - | 222 |
-| crear meta | 1 | 1.3× | 3 | 4 | goal/expert-profile 2, map 2 | 135 |
-| diagnóstico | 25 | 1.3× | 2 | 10 | map/expand 1, placement/items 4, placement/production/answer 3, placement/production/items 2 | 1434 |
-| primera lección | 1 | 1.8× | 5 | 4 | lesson 2, lesson/steps 2 | 92 |
-| pasos | 22 | 1.5× | 3 | 1 | lesson/step/repair 1 | 1081 |
-| fallo y reparación | 24 | 2.0× | 6 | 10 | context/create 2, context/step 6, evaluate 1, graph/extract 1 | 1499 |
-| acierto y fin del tema | 21 | 2.0× | 4 | 10 | confirmation 3, evaluate 7 | 1317 |
-| día siguiente: repasos | 4 | 2.0× | 5 | 1 | review 1 | 402 |
+| perfil nuevo | 1 | 2.1× | 4 | 0 | - | 172 |
+| crear meta | 1 | 1.3× | 3 | 4 | goal/expert-profile 2, map 2 | 114 |
+| diagnóstico | 25 | 1.3× | 2 | 10 | map/expand 1, placement/items 4, placement/production/answer 3, placement/production/items 2 | 1717 |
+| primera lección | 7 | 1.8× | 5 | 5 | lesson 3, lesson/steps 2 | 5697 |
+| pasos | 22 | 1.5× | 3 | 1 | lesson/step/repair 1 | 1075 |
+| fallo y reparación | 24 | 2.0× | 6 | 10 | context/create 2, context/step 6, evaluate 1, graph/extract 1 | 1461 |
+| acierto y fin del tema | 21 | 2.0× | 4 | 10 | confirmation 3, evaluate 7 | 1481 |
+| día siguiente: repasos | 6 | 2.4× | 7 | 2 | evaluate 1, review 1 | 498 |
+
+Qué comprueba la etapa «primera lección»: con `/api/lesson` retrasado 5 s, «Menú» abre, «Aprendizaje» se abre y se navega, y la meta responde; con el primer intento fallando, el aviso del proveedor aparece en el estado de la página, `/api/lesson` se pidió una sola vez hasta ese punto, y el reintento abre la lección en «Paso 1».
+
+Qué comprueba «día siguiente»: el repaso se responde en la interfaz y se espera un resultado y una llamada a `/api/evaluate`.
 
 Cambios de código asociados:
 
-- `web/85-sesion-diaria.js`: la generación de la microlección ya no pinta dentro de `task()`; la lección por pasos se pide con `ranSteps` y, si `task()` no pudo ejecutarse por estar ocupado, el botón de reintento queda visible. El texto del botón es «Probar la lección por pasos».
-- `web/07-explorar-expresiones.js`: `task()` devuelve `false` si se descarta por estar ocupado (no se registra como fallo de contenido).
-- `web/90-cierre-hosting.js`: `render()` se aplaza mientras hay una tarea en curso (`renderDeferred`), así las tareas anidadas no pierden su petición.
-- `tests/reachable_dimensions_runner.js`: la sesión ahora pide `/api/lesson/steps` tras generar la microlección (antes se perdía). La aserción de dos peticiones es un cambio deliberado de comportamiento, no un ajuste para pasar la prueba.
+- `web/07-explorar-expresiones.js`: `task()` devuelve `false` si la acción se descarta por estar ocupado. Una vista que recibe `false` llama a `markViewPending` y, al terminar la acción en curso, `repaintDiscarded` repinta solo si seguimos en el mismo perfil, página, meta y tema, y no hay un aviso de error.
+- `web/90-cierre-hosting.js`: `render()` vuelve a pintar siempre (sin aplazamiento global).
+- Llamadores que tomaban el descarte por fallo del contenido y ahora lo distinguen: `fadedStage` y `workedStage` (`web/30`; antes ponían `l.faded`/`l.worked` a `null`), explicación directa (`web/40`; antes la marcaba `failed`), otra explicación de un paso (`web/40`), práctica y reto (`web/55`), caso práctico (`web/65`), comprobación de confirmación (`web/79`), microlección y lección por pasos (`web/85`), pregunta de diagnóstico (`web/20`, `ensurePlacementItem`, que devuelve `'busy'`) y pregunta abierta del diagnóstico (`web/20`, `ensurePlacementProduction`, que antes saltaba la pregunta sin aviso).
+- `tests/reachable_dimensions_runner.js`: la sesión pide `/api/lesson/steps` tras generar la microlección. La aserción de peticiones es un cambio de comportamiento deliberado.
 
-Sitios revisados con `render()` dentro de `task()` (escaneo de `web/`): unos 40 en `07`, `20`, `30`, `55`, `60`, `65`, `70`, `78`, `79`, `80`, `85`, `97` y `97-idiomas`. Los de `85` (generación de lección y pasos) se corrigieron explícitamente. El resto queda cubierto por el aplazamiento de `render()` en `90` y `07`.
+Mutaciones comprobadas (cada una hace fallar la prueba):
+
+- Volver a aplazar `render()` mientras hay una tarea: falla al crear el perfil (la vista no se repinta).
+- Repintar siempre al terminar una tarea, sin `viewPending` ni comprobación de error: falla porque el aviso del proveedor se borra.
 
 Sin validar:
 
 - Gemini real: todo lo anterior usa proveedor simulado.
-- Safari, iPhone y teléfono real: solo Chrome en escritorio con viewport 390×844.
+- Safari, iPhone y teléfono real: solo Chrome de escritorio con viewport 390×844.
+- Los descartes de `fadedStage`, `workedStage`, explicación directa, práctica, reto, caso y confirmación no tienen prueba de navegador propia; solo los cubre la revisión de código.
 - Fallo de paso con PARTIAL o MISCONCEPTION: en esta versión ambos abren reparación; el recorrido lo cubre así y no se cambió en el lote 1a.

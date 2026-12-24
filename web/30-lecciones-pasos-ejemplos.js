@@ -73,7 +73,7 @@ async function fetchFaded(goal,n,l){try{let res=await api('/api/lesson/faded',{p
 function fadedBlanks(l){return (l?.faded?.faded?.steps||[]).filter(x=>x&&x.blank===true).map(x=>x.check)}
 function fadedAnswered(goal,item){return (goal.events||[]).find(e=>e&&e.type==='FADED_STEP'&&e.item_id===item.item_id)||null}
 function applyFadedStep(goal,id,item,result,attemptId,selected,confidence){goal.events=Array.isArray(goal.events)?goal.events:[];if(goal.events.some(e=>e&&e.type==='FADED_STEP'&&e.attempt_id===attemptId))return false;if(!result||!['CORRECT','MISCONCEPTION','UNKNOWN'].includes(result.status)||result.item_id!==item.item_id||result.node_id!==id)throw policyError('INVALID_FADED_RESULT','La corrección no corresponde al hueco.');let conf=selected===null?null:normalizeLearnerConfidence(confidence);markReviewExposure(goal,id,now());goal.events.push({type:'FADED_STEP',node_id:id,item_id:item.item_id,attempt_id:attemptId,status:result.status,learner_confidence:conf,at:now(),policy_version:FADE_VERSION});save();return true}
-async function fadedStage(b,goal,n,l,force=false){if(l.faded===undefined){b.append(E('p','Preparando un ejemplo con huecos…'));await task('Preparando un ejemplo con huecos…',async()=>{await fetchFaded(goal,n,l)});if(l.faded===undefined&&goal===g()){l.faded=null;save()}render();return true}
+async function fadedStage(b,goal,n,l,force=false){if(l.faded===undefined){b.append(E('p','Preparando un ejemplo con huecos…'));let ran=await task('Preparando un ejemplo con huecos…',async()=>{await fetchFaded(goal,n,l)});if(!ran){markViewPending(goal,n.id);b.append(E('p','Hay otra acción en curso; el ejemplo se prepara en cuanto termine.'));return true}if(l.faded===undefined&&goal===g()){l.faded=null;save()}render();return true}
  if(!(force?Boolean(l.faded)&&!l.faded_skipped&&!l.faded_done:fadedAllowed(l))||!l.faded)return false;
  if(!l.faded_exposed){l.faded_exposed=true;noteTeachingExposure(goal,n.id,Date.now());save()}
  let f=l.faded;b.append(E('h3','Un ejemplo resuelto'),X('p',f.worked.prompt));f.worked.steps.forEach((t,i)=>b.append(X('p',(i+1)+'. '+t)));
@@ -209,7 +209,7 @@ function workedSolutions(b,sw){
  sw.view.blanks.forEach(bl=>{const r=(sw.results||{})[bl.item_id];if(!r)return;if(bl.blank_kind==='numeric')b.append(X('p','Resultado: '+r.correct_value+' '+r.correct_unit));if(r.step_text)b.append(X('p',String(r.step_text)));if(r.explanation)b.append(X('p',String(r.explanation)));if(Array.isArray(r.correct_order))b.append(X('p',r.correct_order.map(x=>x.text).join(' → ')))});
 }
 async function workedStage(b,goal,n,l,force=false){
- if(l.worked===undefined&&l.faded===undefined){b.append(E('p','Preparando un ejemplo resuelto…'));await task('Preparando un ejemplo resuelto…',async()=>{await fetchWorked(goal,n,l)});if(l.worked===undefined&&goal===g()){l.worked=null;save()}render();return true}
+ if(l.worked===undefined&&l.faded===undefined){b.append(E('p','Preparando un ejemplo resuelto…'));let ran=await task('Preparando un ejemplo resuelto…',async()=>{await fetchWorked(goal,n,l)});if(!ran){markViewPending(goal,n.id);b.append(E('p','Hay otra acción en curso; el ejemplo se prepara en cuanto termine.'));return true}if(l.worked===undefined&&goal===g()){l.worked=null;save()}render();return true}
  if(!(force?Boolean(l.worked)&&!l.worked_skipped&&!l.worked_done:workedAllowed(l))||!l.worked)return false;
  const set=l.worked,today=dailyDate();
  if(!l.worked_exposed){l.worked_exposed=true;noteTeachingExposure(goal,n.id,Date.now())}
