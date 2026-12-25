@@ -101,6 +101,7 @@ jobs:
           node tests/lote2f_tiempo.test.js
           node tests/lote2f_leccion_borrada.test.js
           node tests/lote2f_confirmar_otro_dia.test.js
+          node tests/lote2f_saltar_comprobacion.test.js
           node tests/daily_target.test.js
           node tests/discrimination_daily.test.js
           python tests/expert_profile_backend.test.py
