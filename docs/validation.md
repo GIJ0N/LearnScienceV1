@@ -972,3 +972,20 @@ Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obli
 - `dailyTargetOn`: apagada para perfiles nuevos; `target_on` explícito manda; una meta guardada distinta del valor por defecto (10) sigue encendida (quien ya la cambió). Sin meta encendida no hay panel «Meta de hoy cumplida».
 - `tests/daily_target.test.js` fija la regla; mutación comprobada.
 - `tests/browser_flow.test.js`: las aserciones de anillo de R5 en Mi camino («Día 1» y «mi camino y más») cambian a «no debe aparecer» por la especificación E; se añade la comprobación de Preferencias.
+
+## Lote 2b3 (1-3): primer día, bloque de aprendizaje y salidas de Hoy
+
+- Puntos 2 y 3 de 2b3: el bloque de aprendizaje termina por sus señales guardadas (`learn_end`, tres respuestas de aprendizaje) y el «Siguiente» de la misma respuesta lleva a `dailyNext` porque `session()` evalúa el bloque al pintar. Las salidas de Hoy pasan por `dailyTurn`: «Seguir con otro tema» (`directOther`), «Seguir y volver otro día» de la enseñanza directa y el DIAGNOSTIC correcto dentro de la sesión. Mi camino (elegir a mano) sigue igual.
+- `tests/daily_turn_callers.test.js` fija esas llamadas leyendo `web/`. Es una prueba de texto: el DOM simulado no recorre estos caminos. No se ha comprobado por mutación.
+- Lo que no está cubierto aquí: los recorridos de navegador de 2b3 punto 5 (plan con 0, 1 y 4 repasos, «Seguir otros 5 minutos» en cada caso, «Ahora no» sin insistir 7 días, «Repaso hecho» en tema saltado). Quedan para el lote 2b5.
+
+## Lote 2b4: cierre que dice la verdad y restos
+
+- 1 (web/86). Los aciertos del diagnóstico (`evidence_role: diagnostic`, p. ej. `placement_multiple_choice`, que no son independientes por contrato) no son logros ni «con apoyo». «Ubicó N temas» excluye los temas ya mostrados y usa el texto acordado en su propio párrafo. Cada grupo lleva su prueba. «Mañana: repasamos X» solo si el repaso vence antes de que acabe mañana. El título es «Listo por hoy ✓» con alguna respuesta de estudio hoy (misma regla que la racha) y «Sesión terminada» si no. Horas en una fila secundaria; «Ahora no» como enlace; «Terminar» es el único principal.
+  - Literales cambiados en `tests/browser_flow.test.js`: «Sesión de hoy: cerrada» → «Listo por hoy ✓»; «Hasta mañana» → «Terminar». Motivo: el título y el botón del cierre cambian por la especificación 1e y 1f.
+  - Nuevas aserciones en `tests/session_close.test.js` (diagnóstico sin logro, «ubicó» singular, grupos con su prueba, «Sesión terminada», mañana sin repaso de pasado mañana). Antes de la corrección la primera falló con «Controlar el espesor de la capa» como logro.
+- 2 (web/87). `temporalText(review, {placed})`: sin origen ni exposición y con `PLACEMENT_REVIEW_SCHEDULED` del tema, el texto dice «Lo ubicó el diagnóstico; ahora comprobamos si lo recuerdas.». `tests/placement_review_text.test.js` comprueba que no cambian `origin_at`, `last_exposure_at` ni la revisión.
+- 3. `tests/motivation.test.js` enciende la meta con `target_on:true` donde comprueba el avance (en Preferencias, no en Mi camino) y añade el caso apagado. El hito «Meta de hoy cumplida» solo se registra con la meta encendida (`motivationTick`).
+  - Literales cambiados: «4 de 5 respuestas hoy» en Mi camino → «Hoy llevas 4 de 5 respuestas» en Preferencias. Motivo: 2b2 E sacó la meta de Mi camino; la prueba seguía buscándola allí.
+- 5 (capturas). `20_cierre_primer_dia` (día 1, sin logros, con «ubicó» y «Mañana»), `21_cierre_con_aciertos` (día siguiente, con un logro sin ayuda; el recorrido exige «sin ayuda»). `22_cierre_sin_aciertos`: pendiente, no se produjo en el recorrido.
+- Medidas: el cierre de 390×844 mide 1.0× con un logro. Con tres logros no se midió.
