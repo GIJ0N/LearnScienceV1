@@ -1064,3 +1064,4 @@ Resultados de esta sección: `tests/browser_days.test.js` pasa en la ejecución 
   - e) «Mañana» incluye repasos atrasados.
   - f) El texto «Lo confirmaste otro día.» sale solo si la política ya da el tema por verificado (`verified`); no hay prueba de Node para esa rama.
   - Prueba que cambia: `tests/session_close.test.js` decía «Hoy trabajaste en X.» sin respuestas; ahora dice el texto del punto a). El caso con un fallo hoy conserva «Hoy trabajaste en X.».
+- **6. Racha: un día con solo «No sé» no cuenta (`web/86-cierre-sesion.js`, `tests/streak_unknown_day.test.js`).** El cierre marcaba el día como cerrado con cualquier evidencia de hoy (`closeToday`), y `streak` cuenta los días cerrados. Ahora solo marca con una respuesta propia de hoy (`closeAnsweredToday`, que excluye `UNKNOWN`). Mutación comprobada: la prueba falla con el código anterior (el día queda cerrado con solo «No sé»); con un acierto sigue contando.

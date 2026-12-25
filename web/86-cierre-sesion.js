@@ -98,7 +98,7 @@ function placedProvenToday(goal,at=now()){const since=localDayStart(at),shown=ne
 // Pantalla de cierre (página session_close): ordenada de arriba abajo; cabe en 390×844 con tres logros.
 function sessionCloseCard(box,goal,at=now()){
  briefRefillSoon(goal);
- if(closeToday(goal,at).length)markSessionClosed(at);
+ if(closeAnsweredToday(goal,at))markSessionClosed(at);// lote 2d 6: solo una respuesta propia de hoy cierra el día (un «No sé» no)
  const sec=E('section'),rec=closeRecall(goal,at),extra=Number(goal.daily?.extra_due)||0;
  const answered=closeAnsweredToday(goal,at);sec.className='session-close';sec.append(E('h3',answered?'Listo por hoy ✓':'Sesión terminada'));
  if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('p',`${rec.name}, sin ayuda.`));
@@ -114,7 +114,7 @@ function sessionCloseCard(box,goal,at=now()){
 function seguirOtroMas(goal){const b=B('Seguir otros 5 minutos',null,true),go=answerGate(()=>[b],'',()=>{dailyMore(goal);dailyNext(goal)});b.onclick=()=>go();return b}
 // Hoy cuando la sesión ya está cerrada: «Listo por hoy ✓», lo de mañana y «Seguir otros 5 minutos».
 function hoyDayDone(box,goal,at=now()){
- if(closeToday(goal,at).length)markSessionClosed(at);
+ if(closeAnsweredToday(goal,at))markSessionClosed(at);// lote 2d 6: solo una respuesta propia de hoy cierra el día (un «No sé» no)
  box.append(E('p',closeAnsweredToday(goal,at)?'Listo por hoy ✓':'Sesión terminada'),E('p',closeTomorrowText(closeTomorrow(goal,at))),seguirOtroMas(goal));
  return box
 }
