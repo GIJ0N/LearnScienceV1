@@ -41,7 +41,7 @@ tampoco sale del PC.
 
 ## Datos
 
-- Registros viejos o importados (lote 3b, punto 4): `misiones.sanitize_goal` no muestra texto libre de ninguna misión.
+- Registros viejos o importados (lotes 3b y 3c): `misiones.sanitize_goal` no muestra texto libre de ninguna misión. Un registro con texto libre (título, predicción, observación, `thing` o `detail`) se recompone desde la identidad; si la identidad no es válida, se usa una cerrada elegida por el registro (`tests/mission_backend.test.py`, «registro viejo»).
   Recompone cada una desde `{mode, thing, detail}` válidos con `compose_mission`; si no hay huecos válidos, usa la plantilla
   segura del perfil. Un registro sin id, tema o lugar válido se descarta; uno con misión malformada se conserva con la plantilla.
   Así también se corrige un texto guardado a mano: `validate_store` lo recompone en cada guardado y en cada carga.

@@ -120,6 +120,20 @@ class Store(Base):
         self.assertEqual(shown['mode'], 'observar')
         self.assertIn(shown['detail_id'], misiones.DETAIL_TEXT)
 
+    def test_a_legacy_record_with_free_text_is_recomposed_and_its_text_is_dropped(self):
+        legacy = {'mode': 'preguntar', 'title': 'Pregunta que no existe', 'predict': 'Predicción vieja',
+                  'observe': 'Toca el horno y sube la temperatura.', 'report': 'Reporte viejo', 'minutes': 5,
+                  'thing': 'el horno', 'detail': 'la temperatura final'}
+        self.goal['missions'] = [{'id': 'm5', 'node_id': 'n1', 'place': 'casa', 'status': 'open', 'created_at': 4, 'mission': legacy}]
+        store, _counts = validate_store({'goals': [self.goal]}, self.pid)
+        mission = store['goals'][0]['missions'][0]['mission']
+        text = json.dumps(mission, ensure_ascii=False)
+        for old in ('Pregunta que no existe', 'Predicción vieja', 'Toca el horno', 'Reporte viejo', 'la temperatura final'):
+            self.assertNotIn(old, text)
+        self.assertEqual(mission['mode'], 'preguntar')
+        self.assertIn(mission['detail_id'], misiones.DETAIL_IDS['preguntar'])
+        self.assertIn('«Curado del polvo en horno»', mission['observe'])
+
     def test_an_invalid_identity_is_replaced_by_a_closed_one(self):
         self.goal['missions'] = [{'id': 'm4', 'node_id': 'n1', 'place': 'ninguno', 'status': 'open', 'created_at': 9,
                                   'mission': {'mode': 'observar', 'detail_id': 'texto libre', 'variant': 7}}]
