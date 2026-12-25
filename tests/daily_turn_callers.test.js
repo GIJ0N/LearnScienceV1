@@ -11,5 +11,6 @@ assert.match(d40, /B\('Seguir y volver otro día',\(\)=>\{s\.short_offer=null;s\
 // DIAGNOSTIC correcto dentro de la sesión.
 assert.match(d87, /if\(phase==='DIAGNOSTIC'\)\{if\(event\.result==='CORRECT'\)\{st\.level=Math\.max\(st\.level,3\);dailyTurn\(goal,\(\)=>chooseNext\(goal,\{focus:id,reselect:true\}\)\)\}/, 'DIAGNOSTIC correcto pasa por dailyTurn');
 // Los de Mi camino (elegir un tema a mano) se quedan como estaban.
-assert.match(leer('88-hoy-camino.js'), /chooseNext\(goal,\{focus:n\.id,reselect:true,newVisit:true\}\)/);
+// Lote 2f 2: «Retomar habilidad» llama a focusTopic (limpia la enseñanza del tema dejado y pone el tema de hoy).
+assert.match(leer('88-hoy-camino.js'), /focusTopic\(goal,n\.id\)/);
 console.log('daily_turn_callers: OK');
