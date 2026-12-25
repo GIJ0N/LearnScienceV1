@@ -46,7 +46,7 @@ tampoco sale del PC.
   segura del perfil. Un registro sin id, tema o lugar válido se descarta; uno con misión malformada se conserva con la plantilla.
   Así también se corrige un texto guardado a mano: `validate_store` lo recompone en cada guardado y en cada carga.
 - `goal.missions` (lista, saneada en `validate_store` por `misiones.sanitize_goal`): id, `node_id`, lugar, estado
-  (`open`, `done`, `closed`), misión validada, predicción (≤400), observación (≤600), veredicto (`as_expected`,
+  (`open`, `done`, `closed`), misión validada, plan (≤120), predicción (≤400), observación (≤600), veredicto (`as_expected`,
   `partly`, `different`, `not_done`), motivo opcional (≤300), `saved_case`. Registros malformados se descartan. Solo una
   misión abierta por meta: la más reciente; las demás pasan a `closed`.
 - Eventos `MISSION_*`: forzados a `creates_evidence: false` en `validate_store`. Nunca entran en `EXPOSURE_TYPES`, en
@@ -78,8 +78,8 @@ Código: `web/98-misiones.js` (parte nueva); enganches: `web/86-cierre-sesion.js
   un acierto, no hay misión abierta, la última misión es de hace 3 días o más y hoy no hubo «Ahora no».
 - Lugar: «¿Dónde usarás esto?» la primera vez en la meta, con tres botones secundarios. Se edita en Más.
 - Oferta: «La hago», «Otra» (una sola vez) y «Ahora no». Al aceptar se crea el registro y sale la predicción obligatoria.
-- Predicción: el botón «Ahora no» deja la misión como «No pude hacerla»; el aviso rojo se quita al escribir.
-- Comparación: «Listo» se activa solo tras elegir; la opción elegida aparece con «✓».
+- Predicción en dos campos (lote 3c, punto 4): el primero dice qué se va a mirar, a quién se pregunta, qué se va a leer o a quién se explica (según el modo, ≤120); el segundo, «¿Qué crees que encontrarás?» (≤400). Los dos son obligatorios; el aviso rojo indica cuál falta y se quita al escribir. El botón «Ahora no» deja la misión como «No pude hacerla».
+- Comparación: «Listo» se activa solo tras elegir; la opción elegida aparece con «✓». Muestra el plan, la predicción y lo que se vio.
 - Hacer: texto de la misión; en lugar de trabajo, el texto fijo de seguridad; «Puedes contarlo al salir.».
 - «¿Qué viste?» (≤600) en cualquier momento. Comparación: predicción y observación juntas; veredictos; en «En parte» o
   «Fue distinto», explicación opcional (≤300).

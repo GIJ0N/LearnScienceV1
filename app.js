@@ -4522,15 +4522,16 @@ function setMotorUIForTests(value){motorUI=value;return motorUI}
 if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{MOTOR_VERSION,MOTOR_LOG_MAX,MOTOR_METRICS,MOTOR_METRIC_DIRECTION,motorDangerous,motorExerciseClean,motorPlanSet,motorPlanFor,motorMet,motorRecordSession,motorRecordCold,motorColdAvailable,motorSummary,motorSuggest,motorRetention,motorReminderDue,motorReminderAct,motorStartAllowed,motorPhotoRecorded,motorPhotoAllowed,motorTrimLog,motorDaysBetween,motorPracticeView,motorCard,motorPanelLines,motorStatusText,motorExerciseCard,motorChart,setMotorUIForTests});}
 // field_mission_v1 (cliente): misiones cortas para aplicar lo aprendido.
 // Una misión nunca crea evidencia, cobertura, repasos ni calendario de temas: solo eventos MISSION_* con creates_evidence:false.
-// Texto del modelo: X()/richInto. Texto del aprendiz: textContent. El reporte se queda en el PC: no sale a ningún modelo.
+// Lote 3c: la misión no llama al modelo. Todo su texto (también la etiqueta del tema) se pinta con textContent.
+// El plan, la predicción y el reporte se quedan en el PC.
 const MISSION_VERSION='field_mission_v1',MISSION_PLACES=['trabajo','casa','ninguno'];
 const MISSION_PLACE_LABELS={trabajo:'En mi trabajo',casa:'En casa o en la calle',ninguno:'Todavía en ningún lado'};
 const MISSION_PLACE_QUESTION='¿Dónde usarás esto?';
 const MISSION_WORKPLACE_TEXT='Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono.';
 const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes se queda en tu PC.';
 const MISSION_VERDICT_LABELS={as_expected:'Pasó lo que esperaba',partly:'En parte',different:'Fue distinto',not_done:'No pude hacerla'};
-const MISSION_DAY_MS=86400000,MISSION_EXPIRE_MS=14*MISSION_DAY_MS,MISSION_OFFER_GAP_MS=3*MISSION_DAY_MS,MISSION_MAX={predict:400,report:600,why:300};
-let missionUI=null;// {goalId, recId, step: place|offer|predict|do|report|compare, offer: {node_id,place,source,mission,changes}|null}
+const MISSION_DAY_MS=86400000,MISSION_EXPIRE_MS=14*MISSION_DAY_MS,MISSION_OFFER_GAP_MS=3*MISSION_DAY_MS,MISSION_MAX={plan:120,predict:400,report:600,why:300};
+let missionUI=null;// {goalId, recId, step: place|offer|predict|do|report|compare, offer: {node_id,place,mission,changes}|null}
 function missionList(goal){if(!Array.isArray(goal.missions))goal.missions=[];return goal.missions}
 function missionOpen(goal,at=now()){for(let r of missionList(goal))if(r.status==='open'&&r.expires_at&&at>r.expires_at)r.status='closed';return missionList(goal).find(r=>r.status==='open')||null}
 function missionEvent(goal,type,nodeId,at=now(),extra={}){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type,version:MISSION_VERSION,node_id:nodeId||null,creates_evidence:false,at,...extra})}
@@ -4538,19 +4539,19 @@ function missionPlace(goal){return MISSION_PLACES.includes(goal.mission_place)?g
 function missionTopic(goal){const learned=(goal.events||[]).filter(e=>e&&e.node_id&&e.type==='EVIDENCE'&&!e.audit_only);const id=learned.length?learned[learned.length-1].node_id:goal.session?.node;return (goal.nodes||[]).find(n=>n.id===id)||(goal.nodes||[])[0]||null}
 function missionLabel(place){return place==='trabajo'?'Misión de planta':'Misión'}
 function missionGoto(goal,step,recId=null){missionUI={goalId:goal.id,recId,step,offer:null,loading:false};page='mision';render()}
-async function missionFetch(goal,node,place){return api('/api/mission/create',{profile_id:activeProfile?.profile_id,goal_id:goal.id,node_id:node.id,place,domain_profile:goal.domain_profile||''})}
+async function missionFetch(goal,node,place,avoid='',changes=0){return api('/api/mission/create',{profile_id:activeProfile?.profile_id,goal_id:goal.id,node_id:node.id,place,avoid,changes})}
 async function missionLoadOffer(goal,changed=false){
-  const node=missionTopic(goal),place=missionPlace(goal),prev=missionUI?.offer?.changes||0;
+  const node=missionTopic(goal),place=missionPlace(goal),prev=missionUI?.offer?.changes||0,avoid=missionUI?.offer?.mission?.mode||'';
   if(!node){page='dashboard';render();return}
   if(missionUI)missionUI.offer=null;
   render();
-  const ran=await task('Preparando la misión…',async()=>{const res=await missionFetch(goal,node,place);if(missionUI?.goalId!==goal.id)return;missionUI.offer={node_id:node.id,place,source:res.source,mission:res.mission,changes:prev+(changed?1:0)}});
+  const ran=await task('Preparando la misión…',async()=>{const res=await missionFetch(goal,node,place,changed?avoid:'',prev+(changed?1:0));if(missionUI?.goalId!==goal.id)return;missionUI.offer={node_id:node.id,place,mission:res.mission,changes:prev+(changed?1:0)}});
   if(missionUI){missionUI.loading=false;missionUI.failed=!missionUI.offer}
   render();
 }
 function missionAccept(goal){
   const o=missionUI?.offer;if(!o)return;
-  const at=now(),rec={id:newId('mission'),node_id:o.node_id,place:o.place,status:'open',source:o.source,mission:o.mission,created_at:at,expires_at:at+MISSION_EXPIRE_MS,predicted:null,predicted_at:null,observed:null,observed_at:null,verdict:null,verdict_at:null,why:null,saved_case:false,shown_day:null};
+  const at=now(),rec={id:newId('mission'),node_id:o.node_id,place:o.place,status:'open',mission:o.mission,created_at:at,expires_at:at+MISSION_EXPIRE_MS,plan:null,predicted:null,predicted_at:null,observed:null,observed_at:null,verdict:null,verdict_at:null,why:null,saved_case:false,shown_day:null};
   missionList(goal).push(rec);missionEvent(goal,'MISSION_STARTED',o.node_id,at,{mission_id:rec.id});
   missionUI={goalId:goal.id,recId:rec.id,step:'predict',offer:null,loading:false};save();render();
 }
@@ -4587,22 +4588,30 @@ function missionOfferScreen(box,goal){
   const o=missionUI.offer;
   if(!o){box.append(E('p',missionUI.failed?'No se pudo preparar la misión ahora.':'Preparando la misión…'));if(missionUI.failed)box.append(B('Reintentar',()=>{missionUI.failed=false;missionUI.loading=true;missionLoadOffer(goal)},true));return}
   box.append(E('h3',`Son ${o.mission.minutes} minutos`));
-  box.append(X('p',o.mission.title));
+  box.append(E('p',o.mission.title));
   box.append(B('La hago',()=>missionAccept(goal)));
   if(o.changes<1)box.append(B('Otra',()=>{missionUI.loading=true;missionUI.failed=false;missionLoadOffer(goal,true)},true));
   box.append(B('Ahora no',()=>{missionEvent(goal,'MISSION_SKIPPED',o.node_id);save();page='dashboard';render()},true));
 }
 function missionPredictScreen(box,goal,rec){
   box.append(E('h3','Antes de hacerla, predice'));
-  box.append(X('p',rec.mission.predict));
-  const ta=E('textarea');ta.placeholder='Escribe lo que crees que pasará (obligatorio).';ta.maxLength=MISSION_MAX.predict;ta.value=rec.predicted||'';box.append(ta);
-  ta.addEventListener('input',()=>{if(statusEl?.textContent==='Escribe tu predicción para seguir.')note('')});
-  box.append(B('Guardar mi predicción',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe tu predicción para seguir.',true);return}rec.predicted=text.slice(0,MISSION_MAX.predict);rec.predicted_at=now();missionEvent(goal,'MISSION_PREDICTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='do';save();render()}));
+  const plan=E('textarea'),predict=E('textarea');
+  plan.placeholder='Una frase, en tus palabras (obligatorio).';plan.maxLength=MISSION_MAX.plan;plan.value=rec.plan||'';
+  predict.placeholder='Escribe lo que crees que pasará (obligatorio).';predict.maxLength=MISSION_MAX.predict;predict.value=rec.predicted||'';
+  box.append(E('p',rec.mission.plan_q),plan,E('p',rec.mission.predict_q),predict);
+  for(const ta of [plan,predict])ta.addEventListener('input',()=>{if(statusEl?.textContent?.startsWith('Escribe tu'))note('')});
+  box.append(B('Guardar mi predicción',()=>{
+    const p1=String(plan.value||'').trim(),p2=String(predict.value||'').trim();
+    if(!p1){note('Escribe tu plan para seguir.',true);return}
+    if(!p2){note('Escribe tu predicción para seguir.',true);return}
+    rec.plan=p1.slice(0,MISSION_MAX.plan);rec.predicted=p2.slice(0,MISSION_MAX.predict);rec.predicted_at=now();
+    missionEvent(goal,'MISSION_PREDICTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='do';save();render();
+  }));
   box.append(B('Ahora no',()=>{missionSetVerdict(goal,rec,'not_done');page='dashboard';render()},true));
 }
 function missionDoScreen(box,goal,rec){
   box.append(E('h3',rec.mission.title));
-  box.append(X('p',rec.mission.observe));
+  box.append(E('p',rec.mission.observe));
   box.append(E('p','Qué contar: '+rec.mission.report));
   if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
@@ -4617,7 +4626,7 @@ function missionReportScreen(box,goal,rec){
 }
 function missionCompareScreen(box,goal,rec){
   box.append(E('h3','Lo que predijiste y lo que viste'));
-  box.append(E('p','Predijiste: '+(rec.predicted||'—')),E('p','Viste: '+(rec.observed||'todavía no lo escribiste')));
+  box.append(E('p','Tu plan: '+(rec.plan||'—')),E('p','Predijiste: '+(rec.predicted||'—')),E('p','Viste: '+(rec.observed||'todavía no lo escribiste')));
   box.append(E('p','¿Qué pasó?'));
   for(const [key,label] of Object.entries(MISSION_VERDICT_LABELS)){const chosen=rec.verdict===key,b=B((chosen?'✓ ':'')+label,()=>{missionSetVerdict(goal,rec,key);render()},!chosen);b.setAttribute?.('aria-pressed',chosen?'true':'false');box.append(b)}
   if(rec.verdict==='partly'||rec.verdict==='different'){

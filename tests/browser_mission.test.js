@@ -168,10 +168,14 @@ async function main() {
     await waitVisible(page.getByRole('heading', { name: 'Antes de hacerla, predice' }), 'predicción');
     assert.equal(await page.getByRole('button', { name: 'No pude hacerla', exact: true }).count(), 0, 'en la predicción el botón dice «Ahora no»');
     assert.ok(await btn(page, 'Ahora no').isVisible(), '«Ahora no» está en la predicción');
+    // Lote 3c, punto 4: dos campos. El primero dice qué se va a mirar (según el modo); el segundo, qué se predice.
+    await btn(page, 'Guardar mi predicción').click();
+    assert.equal(await page.getByText('Escribe tu plan para seguir.').count(), 1, 'sin el plan no se guarda');
+    await page.locator('textarea').nth(0).fill('Miraré el panel del horno desde fuera.');
     await btn(page, 'Guardar mi predicción').click();
     const vacia = await page.getByText('Escribe tu predicción para seguir.').count();
     assert.equal(vacia, 1, 'una predicción vacía no se guarda');
-    await page.locator('textarea').first().fill('Creo que el panel marcará unos 180 grados al final del ciclo.');
+    await page.locator('textarea').nth(1).fill('Creo que el panel marcará unos 180 grados al final del ciclo.');
     assert.equal(await page.getByText('Escribe tu predicción para seguir.').count(), 0, 'el aviso rojo desaparece al escribir');
     report.push(['predicción', await shot(page, '4_prediccion')]);
     await btn(page, 'Guardar mi predicción').click();
@@ -216,6 +220,7 @@ async function main() {
     await waitVisible(next.getByRole('heading', { name: 'Lo que predijiste y lo que viste' }), 'comparación día siguiente');
     const comp = await visibleTexts(next);
     assert.ok(comp.some(t => t.startsWith('Predijiste:') && t.includes('180 grados')), 'la predicción del día 1 aparece junto a la observación');
+    assert.ok(comp.some(t => t.startsWith('Tu plan:') && t.includes('Miraré el panel')), 'el plan del día 1 aparece en la comparación');
     assert.ok(await btn(next, 'Listo').isDisabled(), '«Listo» no se activa antes de elegir');
     report.push(['comparación', await shot(next, '6_comparacion')]);
     await btn(next, 'Fue distinto').click();

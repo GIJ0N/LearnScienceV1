@@ -10,12 +10,12 @@ const roots = { app: element('main'), status: element('div') };
 global.document = { getElementById: id => (id === 'app' ? roots.app : roots.status), createElement: t => element(t), body: element('body') };
 global.localStorage = { getItem: () => null, setItem: () => {} };
 global.confirm = () => true;
-const MISSION = { title: 'Mira el panel del horno', predict: '¿Qué temperatura marcará?', observe: 'Mira desde la puerta de observación el panel y anota la temperatura.', report: 'Qué temperatura viste.', minutes: 5, mode: 'observar' };
+const MISSION = { schema_version: 'field_mission_v1', mode: 'observar', detail_id: 'observar.1', variant: 0, node_id: 'n1', title: 'Mira desde fuera', observe: 'Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Curado del polvo». Fíjate en lo que cambia de un momento a otro.', report: 'Cuenta qué viste y si coincidió con tu predicción.', plan_q: '¿Qué vas a mirar?', predict_q: '¿Qué crees que encontrarás?', minutes: 7 };
 const SECRET = 'SECRETO_NO_DEBE_SALIR_9981';
 let requests = [];
 global.fetch = async (route, init) => {
   requests.push({ route, body: JSON.parse(init.body) });
-  return { ok: true, status: 200, json: async () => ({ schema_version: 'field_mission_v1', source: 'model', node_id: 'n1', place: 'trabajo', mission: MISSION }) };
+  return { ok: true, status: 200, json: async () => ({ schema_version: 'field_mission_v1', node_id: 'n1', place: 'trabajo', mission: MISSION }) };
 };
 const policy = require('../app.js');
 
@@ -76,7 +76,7 @@ async function main() {
     await policy.missionLoadOffer(g);
     assert.equal(requests.length, 1);
     assert.equal(requests[0].route, '/api/mission/create');
-    assert.deepEqual(Object.keys(requests[0].body).sort(), ['domain_profile', 'goal_id', 'node_id', 'place'].sort());
+    assert.deepEqual(Object.keys(requests[0].body).sort(), ['avoid', 'changes', 'goal_id', 'node_id', 'place'].sort());
     assert.equal(JSON.stringify(requests[0].body).includes(SECRET), false);
     assert.equal(requests[0].body.node_id, 'n1');
   });
@@ -84,7 +84,7 @@ async function main() {
   await check('aceptar la misión crea un registro abierto y solo eventos MISSION_* sin evidencia', () => {
     const g = goal();
     const before = footprint(g);
-    policy.missionSetUIForTests({ goalId: g.id, recId: null, step: 'offer', loading: false, failed: false, offer: { node_id: 'n1', place: 'trabajo', source: 'model', mission: MISSION, changes: 0 } });
+    policy.missionSetUIForTests({ goalId: g.id, recId: null, step: 'offer', loading: false, failed: false, offer: { node_id: 'n1', place: 'trabajo', mission: MISSION, changes: 0 } });
     policy.missionAccept(g);
     const rec = g.missions.find(r => r.status === 'open');
     assert.ok(rec, 'queda un registro abierto');
