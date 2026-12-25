@@ -264,7 +264,7 @@ async function responderRapida(page, veredictos) {
   const cierre = page.getByText('Sesión rápida terminada', { exact: true });
   for (let k = 0; k < 12 && !(await cierre.count()); k++) {
     const opciones = page.locator('button.option-card:not([disabled])');
-    const pregunta = page.getByText(/^Pregunta \d de \d · sin llamadas al modelo$/);
+    const pregunta = page.getByText(/^Pregunta \d de \d$/);
     await waitVisible(pregunta.or(cierre), 'pregunta rápida o cierre', 10000);
     if (await cierre.count()) break;
     await shot(page, '2c_pregunta_rapida');
@@ -277,6 +277,7 @@ async function responderRapida(page, veredictos) {
     veredictos.push(texto);
     if (texto === 'No coincide.') {
       await waitVisible(page.getByText(/^Idea a revisar: /), '«Idea a revisar» tras una respuesta incorrecta', 5000);
+      await shot(page, '2c_respuesta_rapida_fallada');
     }
     await shot(page, '2c_respuesta_rapida');
     await btn(page, 'Siguiente').or(btn(page, 'Ver el cierre')).first().click();
@@ -357,7 +358,7 @@ async function main() {
       await abrirPerfilNombre(page, nombre);
       const primario = page.getByRole('button', { name: '3 preguntas rápidas (sin gastar llamadas)', exact: true });
       await waitVisible(primario, '«3 preguntas rápidas» con la cuota agotada y reserva', 20000);
-      assert.ok(await page.getByText('Hoy ya se usaron las llamadas del modelo; mañana se renuevan.', { exact: true }).count() >= 1, 'Hoy debe decir que la cuota se renueva mañana');
+      assert.ok(await page.getByText('Hoy ya se usó el límite gratis de la IA; mañana se renueva.', { exact: true }).count() >= 1, 'Hoy debe decir que la cuota se renueva mañana');
       await shot(page, '2c_hoy_sin_cuota_con_reserva');
       registro.push('día +3, cuota agotada: Hoy ofrece «3 preguntas rápidas (sin gastar llamadas)»');
 
@@ -368,7 +369,7 @@ async function main() {
         const veredictos = [];
         const t0 = Date.now();
         await tap(page.getByRole('button', { name: /^(3 preguntas rápidas \(sin gastar llamadas\)|Tengo prisa)$/ }).first());
-        await waitVisible(page.getByText(/^Pregunta \d de \d · sin llamadas al modelo$/), 'primera pregunta rápida', 5000);
+        await waitVisible(page.getByText(/^Pregunta \d de \d$/), 'primera pregunta rápida', 5000);
         tiempos.push(Date.now() - t0);
         await responderRapida(page, veredictos);
         sesiones++;

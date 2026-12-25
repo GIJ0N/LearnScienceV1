@@ -59,7 +59,7 @@ const sinModelo = () => llamadas.filter(r => !SIN_MODELO.test(r));
   p.dashboard(); await flush(); await flush();
   let t = texts(roots.app);
   assert.ok(t.includes('[button] 3 preguntas rápidas (sin gastar llamadas)'), 'Hoy ofrece las preguntas rápidas sin llamadas: ' + t.join(' | '));
-  assert.ok(t.some(x => x === 'Hoy ya se usaron las llamadas del modelo; mañana se renuevan.'), 'Hoy lo dice en una línea');
+  assert.ok(t.some(x => x === 'Hoy ya se usó el límite gratis de la IA; mañana se renueva.'), 'Hoy lo dice en una línea');
   assert.ok(!t.some(x => /^\[button\] (Empezar|Continuar|Seguir aprendiendo)/.test(x)), 'sin llamadas no se ofrece empezar una sesión que llamaría al modelo');
   console.log('  - Hoy sin llamadas con reserva: preguntas rápidas');
 
@@ -75,6 +75,7 @@ const sinModelo = () => llamadas.filter(r => !SIN_MODELO.test(r));
   assert.ok(t.includes('[button] Ver mi camino') || t.some(x => x === '[button] Ver mi camino'), 'Mi camino sigue disponible');
   assert.ok(!t.some(x => x.startsWith('[button] 3 preguntas')), 'sin reserva no se ofrecen preguntas rápidas');
   assert.ok(!t.some(x => /^\[button\] (Empezar|Continuar|Seguir aprendiendo)/.test(x)), 'sin llamadas ni reserva Hoy no ofrece empezar ni seguir (llamaría al modelo)');
+  assert.ok(!t.includes('[button] Tengo prisa'), 'sin cuota no se repite «Tengo prisa» abajo: ' + t.join(' | '));
   console.log('  - Hoy sin llamadas y sin reserva: vuelve mañana');
 
   // 3. La reserva se pide una vez al día al cerrar una sesión normal (no en cada repintado).
@@ -94,7 +95,7 @@ const sinModelo = () => llamadas.filter(r => !SIN_MODELO.test(r));
   const eventosAntes = JSON.stringify(g.events);
   p.briefStart(g); await flush(); await flush();
   let box = roots.app.children[0];
-  assert.ok(texts(roots.app).some(x => x === 'Pregunta 1 de 3 · sin llamadas al modelo'), 'abre con la primera pregunta');
+  assert.ok(texts(roots.app).some(x => x === 'Pregunta 1 de 3'), 'abre con la primera pregunta');
   for (let i = 0; i < 3; i++) {
     const botones = [];
     walk(roots.app, e => { if (e.type === 'button' && e.onclick) botones.push(e); });
@@ -104,12 +105,18 @@ const sinModelo = () => llamadas.filter(r => !SIN_MODELO.test(r));
     const responder = botones.find(b => b.textContent === 'Responder');
     assert.ok(responder, 'hay Responder en la pregunta ' + (i + 1));
     responder.onclick(); await flush(); await flush();
+    // Lote 2e 15 b: la correcta (elegida) en verde con ✓; el veredicto va como título.
+    const marcadas = []; walk(roots.app, e => { if (e.type === 'button' && /is-right|is-wrong|is-answer/.test(e.className)) marcadas.push(e.className); });
+    assert.ok(marcadas.some(c => c.includes('is-right')), 'la opción acertada sale en verde: ' + marcadas.join(','));
     const siguiente = []; walk(roots.app, e => { if (e.type === 'button' && /^(Siguiente|Ver el cierre)$/.test(e.textContent)) siguiente.push(e); });
     assert.ok(siguiente.length >= 1, 'tras responder aparece el paso siguiente');
     siguiente[0].onclick(); await flush(); await flush();
   }
   t = texts(roots.app);
   assert.ok(t.includes('Sesión rápida terminada'), 'cierra con el resumen de la sesión rápida: ' + t.join(' | '));
+  await flush(); await flush();
+  const cierre = texts(roots.app);
+  assert.ok(cierre.includes('[button] Ahora no') && cierre.includes('[button] 20:00') && cierre.includes('[button] 13:00'), 'el cierre rápido usa la misma fila de horas y «Ahora no» que el normal: ' + cierre.join(' | '));
   assert.ok(t.some(x => x === 'No cuenta como prueba de dominio ni cambia tus repasos.'), 'dice que no cuenta como prueba');
   assert.deepEqual(sinModelo(), [], 'la sesión rápida no llama al modelo: ' + llamadas.join(','));
   assert.equal(JSON.stringify(g.events), eventosAntes, 'responder no añade eventos de evidencia');
@@ -129,5 +136,28 @@ const sinModelo = () => llamadas.filter(r => !SIN_MODELO.test(r));
   assert.ok(t.includes('Hoy no tengo preguntas guardadas'), 'sin reserva se dice: ' + t.join(' | '));
   assert.ok(t.some(x => x.startsWith('[button] Empezar')), 'sin reserva se ofrece una sesión normal');
   console.log('  - sin reserva: se ofrece la sesión normal diciéndolo');
+  // 6. Lote 2e 13: con una o dos preguntas guardadas el botón dice el número real, no «3 preguntas».
+  for (const [n, etiqueta] of [[1, '1 pregunta rápida (sin gastar llamadas)'], [2, '2 preguntas rápidas (sin gastar llamadas)']]) {
+    estado = { calls_left: 0, reserve: n, items: null, answers: {} };
+    g = goal({ id: 'g6-' + n });
+    p.setStoreForTests({ goals: [g], active: g.id, motivation: {} });
+    roots.app.children = [];
+    p.setPageForTests('dashboard');
+    p.dashboard(); await flush(); await flush(); await flush();
+    t = texts(roots.app);
+    assert.ok(t.includes('[button] ' + etiqueta), 'con reserva ' + n + ' el botón dice «' + etiqueta + '»: ' + t.join(' | '));
+    assert.ok(!t.some(x => x.startsWith('[button] 3 preguntas')), 'con reserva ' + n + ' no promete tres');
+  }
+  console.log('  - reserva de una o dos preguntas: el botón dice el número real');
+  // 7. Lote 2e 15 c: con cuota disponible, «Tengo prisa» sigue abajo.
+  estado = { calls_left: 20, reserve: 0, items: null, answers: {} };
+  g = goal({ id: 'g7' });
+  p.setStoreForTests({ goals: [g], active: g.id, motivation: {} });
+  roots.app.children = [];
+  p.setPageForTests('dashboard');
+  p.dashboard(); await flush(); await flush(); await flush();
+  t = texts(roots.app);
+  assert.ok(t.includes('[button] Tengo prisa'), 'con cuota, «Tengo prisa» sigue en Hoy: ' + t.join(' | '));
+  console.log('  - con cuota, «Tengo prisa» sigue en Hoy');
   console.log('brief_quick.test.js OK');
 })().catch(e => { process.stderr.write(String(e && e.stack || e) + '\n'); process.exit(1); });

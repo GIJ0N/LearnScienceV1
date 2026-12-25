@@ -1136,3 +1136,85 @@ de listas cerradas; el modelo no participa; el tema va como etiqueta entre « »
 - `python .claude/skills/learnscience-dev/scripts/run_ci.py --repo .`: 216 de 217 comandos OK. El único fallo es
   `node tests/browser_prisa.test.js` («no apareció la pantalla de cierre de la sesión de hoy»). Falla igual en `da3fc98`
   (comprobado con una exportación del commit base); no se tocó, porque es de otra rama.
+
+## Lote 2e: cola de 2d
+
+### Punto 11: pruebas que faltaban (`tests/lote2e_guards.test.js`)
+
+Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido, prueba ejecutada y original restaurado byte a byte). Resultado con el código de este commit: la prueba pasa; con cada mutación, falla.
+
+| Mutación | Resultado |
+|---|---|
+| M1 `reportButton` ignora `studyPut.report` (web/85) | falla |
+| M2 cierre y Hoy marcan el día sin respuestas (web/86, 2 sitios) | falla |
+| M3 se oculta «Quedan N repasos» (web/86) | falla |
+| M4 el hito se oculta con la meta de respuestas apagada (web/90) | falla |
+| M5a `endMixed` sin `dailyTurn` (web/50) | falla |
+| M5b `endProduction` sin `dailyTurn` (web/55) | falla |
+| M5c `visitCloseView` sin `dailyTurn` (web/80) | falla |
+| M5d `shortOffer` sin `dailyTurn` (web/40) | falla |
+
+- Código muerto borrado: `dailyGoalPanel` (web/87) y su export. Prueba que cambia: `tests/daily_target.test.js` ya no comprueba que el panel no se dibuje; sigue comprobando `dailyTargetOn`, que es lo que decide si la meta se ve.
+- Export nuevo para pruebas: `setMilestoneForTests` (web/90), con el mismo patrón que `setClosureForTests`.
+- Las aserciones de M1 y M5 son de texto sobre `web/`, como `tests/daily_turn_callers.test.js`: estas funciones no se exportan y el DOM simulado no recorre esos caminos. Los recorridos de navegador son la red de seguridad.
+- El script de mutación vive fuera del repo (`/home/claude/lotes/mut_2e.py`).
+
+### Punto 12: fallos en los recorridos de días (`tests/browser_days.test.js`)
+
+- **Hecho: primer día con un fallo.** El día 0 normal responde la primera pregunta mal (`terminarSesion(page, RESPUESTA_BIEN, 'reparacion')`); la reparación va antes del cierre y el cierre sigue con «Ahora no» y «Seguir otros 5 minutos». La prueba comprueba además en el perfil que quedó una evidencia que no es acierto (no basta con que se pinte la reparación).
+- **Pendiente: día normal con un fallo (+3).** Probado y no resuelto: el fallo en una lección de un tema ya empezado lleva a enseñanza directa, comprobaciones y ofertas de reparación («Resuelve un problema escrito», «Volver a aprender esta habilidad») que el bucle genérico de `terminarSesion` no cierra de forma fiable. Se dejó como «bien» para no fijar una secuencia que no se entiende todavía.
+- **Pendiente: repaso fallado con otro vencido detrás (+9).** El perfil sintético de cuatro repasos ya usa repasos sin pregunta (la app pide la real a `/api/review`). Con un fallo, el repaso entra en reparación y el mismo problema de ofertas aparece. Queda para un lote con un escenario propio en el simulador.
+- Cambios de apoyo en el bucle de `terminarSesion`: cada rama de opción múltiple prueba una opción que no se haya probado; «Volver a la pregunta» (comprobación tras un fallo) y «Salir» (práctica que el simulador no puede preparar, con el texto «No se registró nada») se pulsan; los pasos de lección («Ver el paso») valen en cualquier modo; el mensaje de fallo indica la línea que llamó.
+
+### Punto 13: «Tengo prisa» con tres preguntas pronto (`learnscience/rapida.py`, `web/89-prisa.js`)
+
+- Una llamada de recarga (`brief_refill`) pide hasta seis preguntas (`BRIEF_REFILL = 6`) repartidas entre los temas ya enseñados (hasta seis temas): varios ángulos por tema, y ningún enunciado repetido (se compara sin mayúsculas ni espacios dobles, también contra la reserva que ya existe). El tope total sigue siendo `BRIEF_MAX = 12`. Antes salía una pregunta por tema, como mucho cinco por llamada.
+- Tras la primera sesión normal completa hay al menos tres si la llamada de recarga funciona y queda cuota (`tests/brief_quick_backend.test.py`, `test_refill_asks_up_to_six_with_several_angles`).
+- El botón de Hoy aparece con una pregunta o más y dice el número real: «1 pregunta rápida», «2 preguntas rápidas», «3 preguntas rápidas (sin gastar llamadas)» (`briefLabel`). Prueba: `tests/brief_quick.test.js`, caso 6.
+- **No reutilizar ítems locales (decisión por ahora).** Las preguntas de pasos, discriminación o ejemplos que ya existen en el perfil no se usan como reserva: la reserva solo sale de `brief_refill`. Es un cambio posible más adelante; no está hecho.
+- **La reserva no va en la copia de seguridad.** `export`/`restore` del perfil guardan el JSON de la meta (no la tabla `brief_items`), así que la reserva se regenera. Prueba: `test_restore_backup_without_reserve_does_not_fail`: restaurar en otro perfil y sobre el mismo no falla; la reserva del perfil nuevo queda en cero y el del mismo perfil conserva la suya.
+- Sin pruebas nuevas de navegador para la etiqueta con una o dos preguntas: el caso se fija en Node (`brief_quick.test.js`). El recorrido de navegador sigue cubriendo las tres preguntas (`browser_prisa`).
+
+### Punto 14: «Repaso hecho» en tema saltado (parcial)
+
+- Hecho en Node: `tests/lote2e_guards.test.js` (bloque del punto 14). Un tema que el diagnóstico ya dio por conocido (`PLACEMENT_SKIP`, `basis: probed`) y que después pasa un repaso muestra «Repaso hecho», nunca «Tema completado».
+- Pendiente: el recorrido de navegador (diagnóstico que salta un tema, repaso programado, acierto y panel «Repaso hecho») no está montado en `browser_days`. El simulador no tiene todavía ese escenario.
+
+### Punto 15: detalles de las capturas 2c (`web/89-prisa.js`, `web/88-hoy-camino.js`, `tests/brief_quick.test.js`)
+
+- a) El cierre rápido usa `closeWhenBlock`, el mismo componente del cierre normal: misma fila de horas y «Ahora no» como enlace. Prueba: caso 4 de `brief_quick.test.js`.
+- b) Al responder, la correcta sale en verde con ✓ y la elegida fallada, con `markOptionResult` (el mismo que las demás preguntas); el veredicto («Correcto.» / «No coincide.») es el título. Prueba: caso 4.
+- c) Sin cuota, Hoy no muestra además el «Tengo prisa» de abajo: con reserva está el botón principal; sin reserva no llevaría a nada. Prueba: caso 2 y caso 7 (con cuota sí aparece).
+- d) Lenguaje de persona: «Pregunta 3 de 3» (sin «llamadas al modelo»); «Hoy ya se usó el límite gratis de la IA; mañana se renueva.»; el botón dice el número («3 preguntas rápidas», «1 pregunta rápida»). Pruebas: `brief_quick.test.js` y `browser_prisa.test.js` actualizados a los nuevos literales.
+
+### Lote 2e C: detalles de las capturas 2d (`web/86-cierre-sesion.js`, `tests/lote2e_guards.test.js`)
+
+- «Ahora no» va en su propio botón, debajo de la frase de la alarma (no pegado a ella); ya era así y queda fijado.
+- Con «Añadir a mi calendario» visible, ese es el único botón principal y «Terminar» pasa a secundario (`closeWhenBlock(when,goal,at,terminar)`).
+- «y N más» va en el primer grupo de logros, después de su lista y antes de la frase de prueba (antes salía al final del cierre).
+- «Solo funciona si tu teléfono puede ver el servidor.» y «O pon una alarma…» ya van en párrafos distintos; queda fijado en la prueba de texto.
+
+### Lote 2e: fallo previo de `browser_prisa` (simulador, no la app)
+
+- Reproducido en el commit base `3478a9c` (worktree temporal): «Reintentar comprobación» al día +1 o +2.
+- Causa: `tools/serve_flow_demo.py` servía siempre la misma comprobación por tema. La app rechaza una comprobación repetida (`REPEATED_CONFIRMATION`) y la recarga de «Tengo prisa» descarta enunciados repetidos (punto 13). El producto hacía lo correcto; el simulador no ofrecía otro ángulo.
+- Corrección en el simulador: (a) `_review` sirve otra pregunta del tema si la del tema ya figura en la lista de preguntas previas del prompt, y un último respaldo distinto por intento; (b) `_placement` en peticiones de «Tengo prisa» da «Caso distinto: …» cuando el enunciado ya está en «No repitas estos enunciados», con incorrectas tan largas como la correcta (la validación de calidad no la delata). Comprobado con los 12 temas del simulador.
+- No cambia ninguna aserción de `browser_prisa`: la reserva sigue esperando tres preguntas tras tres días.
+
+### Lote 2e: estado final
+
+| Bloque | Estado | Prueba |
+|---|---|---|
+| A 11 (mutaciones) | hecho: 8 mutaciones, todas detectadas y restauradas | `tests/lote2e_guards.test.js`; tabla arriba |
+| A 12 (fallos en días) | parcial: fallo el primer día hecho; día normal (+3) y repaso con otro vencido (+9) pendientes | `tests/browser_days.test.js` |
+| A 13 («Tengo prisa» con tres) | hecho | `tests/brief_quick_backend.test.py`, `tests/brief_quick.test.js` |
+| A 14 (repaso hecho en tema saltado) | parcial: prueba de Node; recorrido de navegador pendiente | `tests/lote2e_guards.test.js` |
+| A 15 (detalles 2c) | hecho | `tests/brief_quick.test.js`, `tests/lote2e_guards.test.js` |
+| B (evidencia de navegador 4 y 9) | pendiente: no hay recorrido de espera de confirmación ni de caso práctico con «⋯» | — |
+| B (fallo previo de browser_prisa) | arreglado en el simulador (ver arriba) | `tests/browser_prisa.test.js` |
+| C (detalles de las capturas 2d) | hecho | `tests/lote2e_guards.test.js` |
+| D (capturas) | parcial: 2c (pregunta, respuesta acertada y fallada, cierre rápido, Hoy sin cuota con y sin reserva; claro y oscuro donde se tomó). Pendientes: práctica con «⋯» abierto, espera de confirmación, cierre rápido y Hoy sin cuota en oscuro sin reserva | `SHOTS_DIR=/home/claude/lotes/shots_2d` |
+| E (CI y repeticiones) | hecho: `run_ci` 212/212 antes del último cambio de captura; `browser_flow`, `browser_days` y `browser_prisa` cinco veces cada uno, todas en código 0 | ver commit final |
+
+- Tests existentes cambiados: `tests/daily_target.test.js` (quitada la aserción de `dailyGoalPanel`, función borrada); `tests/brief_quick.test.js` y `tests/browser_prisa.test.js` (literales de 2c: «Pregunta N de M», «límite gratis de la IA»). No se debilitó ninguna aserción de evidencia.
+- Un cambio de texto de prueba del simulador (`tools/serve_flow_demo.py`) para que las comprobaciones y las recargas den otro ángulo cuando la app repite (ver «fallo previo de browser_prisa»).
