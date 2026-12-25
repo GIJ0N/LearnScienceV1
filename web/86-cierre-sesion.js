@@ -91,6 +91,11 @@ function closeAchievementLines(sec,goal,at){
  const all=closeRichItems(goal,at),logros=all.filter(x=>x.achieved);
  if(!all.length){
   const learn=closeLearning(goal,at);
+  // Lote 2f 9: un tema solo enseñado hoy, o respondido con «No sé», se nombra como visto y queda para mañana.
+  const visto=(id)=>{const n=(goal.nodes||[]).find(x=>x.id===id);sec.append(X('p',`Hoy viste ${n?.name||goal.goal}. Mañana lo intentas.`))};
+  const expo=(goal.events||[]).filter(e=>e&&e.type==='TEACHING_EXPOSURE'&&Number(e.at)>=localDayStart(at)).at(-1);
+  if(!learn.length&&!closeAnsweredToday(goal,at)&&expo){visto(expo.node_id);return}
+  if(learn.length&&learn.every(e=>resultStatus(e.result??e.status)==='UNKNOWN')){visto(learn.at(-1).node_id);return}
   if(!learn.length&&closeAnsweredToday(goal,at)){const corr=(goal.events||[]).filter(e=>closeCorrectionToday(e,localDayStart(at))).sort((a,b)=>Number(a.timestamp??a.at)-Number(b.timestamp??b.at)).at(-1),n=(goal.nodes||[]).find(x=>x.id===corr?.node_id);sec.append(X('p',`Hoy trabajaste en ${n?.name||goal.goal}.`));return}
   if(!learn.length){const b=(goal.daily?.plan||[]).find(x=>x&&x.kind==='learn'&&x.node_id),next=nextNode(goal),id=b?.node_id||goal.session?.node||next?.id,n=(goal.nodes||[]).find(x=>x.id===id);sec.append(X('p',`Hoy no respondiste preguntas. Cuando quieras, seguimos con ${n?.name||goal.goal}.`));return}
   const last=[...learn].sort((a,b)=>Number(a.timestamp??a.at)-Number(b.timestamp??b.at)).at(-1),n=(goal.nodes||[]).find(x=>x.id===last.node_id);
