@@ -28,6 +28,12 @@ artículo, ≤50 caracteres, ≤7 palabras) y `detail` en qué fijarse o de qué
 forma determinista por los huecos: `misiones.compose_mission`). Los campos de texto libre que el modelo añada se ignoran.
 La plantilla segura usa huecos fijos (`misiones._template_for`).
 
+Validador de huecos (`misiones.validated_hole`, lista de lo permitido): empieza por artículo (el, la, los, las, un, una);
+solo letras, dígitos, espacio, guion, % y °; ≤50 caracteres y ≤7 palabras; sin conectores (y, o, que, si, para, sin, desde…);
+sin «dentro», «interior», «debajo», «puerta», «guarda», «barrera» ni «contacto»; sin enclíticos ni infinitivos ni gerundios
+(salvo una lista corta de sustantivos); y la lista de intervención como segunda capa. Un rechazo se reintenta una vez; después
+sale la plantilla segura.
+
 ## Qué sale al modelo
 
 Solo: nombre de la meta, nombre del tema, su resultado esperado, lugar (`trabajo`, `casa`, `ninguno`) y perfil de

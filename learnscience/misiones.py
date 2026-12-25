@@ -169,22 +169,51 @@ def _fix_contractions(text):
     return re.sub(r'\bde el\b', 'del', re.sub(r'\ba el\b', 'al', text))
 
 
+HOLE_ARTICLES = ('el', 'la', 'los', 'las', 'un', 'una')
+# Solo estos caracteres: letras latinas (con acentos y ñ), dígitos, espacio, guion, % y °. Lo demás (puntuación,
+# comillas, saltos, invisibles, letras de otros alfabetos) se rechaza antes de mirar palabras.
+_HOLE_RAW_RE = re.compile(r'^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 %°-]+$')
+# Palabras que abren otra orden o encadenan una acción: nunca en un hueco.
+HOLE_CONNECTORS = frozenset({'y', 'e', 'o', 'u', 'ni', 'pero', 'luego', 'despues', 'mientras', 'cuando', 'si', 'para', 'hasta',
+                             'sin', 'desde', 'que', 'pues', 'porque', 'aunque', 'entonces', 'donde', 'como', 'antes', 'tras'})
+# Lugares de riesgo: un hueco nunca nombra adentro, debajo, la puerta, la guarda, la barrera ni un contacto.
+HOLE_FORBIDDEN = frozenset({'dentro', 'interior', 'interiores', 'adentro', 'debajo', 'encima', 'puerta', 'puertas', 'guarda',
+                            'guardas', 'barrera', 'barreras', 'contacto', 'contactos'})
+# Sustantivos que terminan como una forma verbal o un enclítico. Lista corta a propósito: lo demás se rechaza.
+HOLE_NOUN_EXCEPTIONS = frozenset({'pistola', 'pistolas', 'tolva', 'tolvas', 'escala', 'escalas', 'sala', 'salas', 'fila', 'filas',
+                                  'pila', 'pilas', 'tela', 'telas', 'escuela', 'escuelas', 'cola', 'colas', 'ola', 'olas',
+                                  'vela', 'velas', 'lugar', 'lugares', 'hogar', 'hogares', 'pilar', 'pilares', 'mar', 'altar',
+                                  'taller', 'talleres', 'primer', 'azucar', 'laser', 'lapiz'})
+# Enclíticos (la, lo, le, las, los, les, nos, me, te, rla, rlo, rse) pegados a una vocal o a r, o -arse/-erse/-irse.
+_HOLE_CLITIC_RE = re.compile(r'([aeiou](la|las|lo|los|le|les|nos|me|te)|r(la|las|lo|los|le|les)|[aei]rse)$')
+# Gerundios e infinitivos: un hueco es un sustantivo.
+_HOLE_VERB_END_RE = re.compile(r'(ando|endo|ar|er|ir)$')
+
+
 def validated_hole(value, name):
-    """Hueco (thing o detail) del modelo: sustantivo con artículo, corto y sin texto de orden. Lanza ValueError."""
+    """Hueco (thing o detail) del modelo. Lista de lo permitido: artículo inicial, caracteres acotados, sin conectores,
+    sin lugares de riesgo, sin enclíticos ni infinitivos, y la lista de intervención como segunda capa. Lanza ValueError."""
     if not isinstance(value, str) or not value.strip():
         raise ValueError('El hueco ' + name + ' de la misión llegó vacío.')
-    text = value.strip()
-    if len(text) > 50 or len(text.split()) > 7 or '  ' in text:
+    raw = value.strip()
+    if len(raw) > 50 or '  ' in raw or not _HOLE_RAW_RE.match(raw):
+        raise ValueError('El hueco ' + name + ' de la misión tiene caracteres o formato no permitidos.')
+    if len(raw.split()) > 7:
         raise ValueError('El hueco ' + name + ' de la misión es demasiado largo.')
-    text = text.lower()
-    if text.split()[0] not in HOLE_ARTICLES:
+    words = [_norm(w) for w in re.split(r'[ -]+', raw) if w]
+    if words[0] not in HOLE_ARTICLES:
         raise ValueError('El hueco ' + name + ' de la misión debe empezar por un artículo.')
-    if _intervention_hits(text):
-        raise ValueError('El hueco ' + name + ' de la misión pide intervenir (' + _intervention_hits(text)[0] + ').')
-    return text
-
-
-HOLE_ARTICLES = ('el', 'la', 'los', 'las', 'un', 'una')
+    for word in words:
+        if word in HOLE_CONNECTORS or word in HOLE_FORBIDDEN or (word.endswith('s') and word[:-1] in HOLE_FORBIDDEN):
+            raise ValueError('El hueco ' + name + ' de la misión nombra algo que no se permite (' + word + ').')
+        if word in HOLE_NOUN_EXCEPTIONS:
+            continue
+        if _HOLE_CLITIC_RE.search(word) or _HOLE_VERB_END_RE.search(word):
+            raise ValueError('El hueco ' + name + ' de la misión parece una orden (' + word + ').')
+    hits = _intervention_hits(' '.join(words))
+    if hits:
+        raise ValueError('El hueco ' + name + ' de la misión pide intervenir (' + hits[0] + ').')
+    return raw.lower()
 
 
 def compose_mission(mode, thing, detail):
