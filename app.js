@@ -4597,6 +4597,8 @@ function missionOfferScreen(box,goal){
   if(!o){box.append(E('p',missionUI.failed?'No se pudo preparar la misión ahora.':'Preparando la misión…'));if(missionUI.failed)box.append(B('Reintentar',()=>{missionUI.failed=false;missionUI.loading=true;missionLoadOffer(goal)},true));return}
   box.append(E('h3',`Son ${o.mission.minutes} minutos`));
   box.append(E('p',o.mission.title));
+  box.append(E('p',o.mission.observe));
+  if(o.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(B('La hago',()=>missionAccept(goal)));
   if(o.changes<1)box.append(B('Otra',()=>{missionUI.loading=true;missionUI.failed=false;missionLoadOffer(goal,true)},true));
   box.append(B('Ahora no',()=>{missionEvent(goal,'MISSION_SKIPPED',o.node_id);save();page='dashboard';render()},true));
@@ -4606,6 +4608,8 @@ function missionPredictScreen(box,goal,rec){
   const plan=E('textarea'),predict=E('textarea');
   plan.placeholder='Una frase, en tus palabras (obligatorio).';plan.maxLength=MISSION_MAX.plan;plan.value=rec.plan||'';
   predict.placeholder='Escribe lo que crees que pasará (obligatorio).';predict.maxLength=MISSION_MAX.predict;predict.value=rec.predicted||'';
+  box.append(E('p',rec.mission.observe));
+  if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('p',rec.mission.plan_q),plan,E('p',rec.mission.predict_q),predict);
   for(const ta of [plan,predict])ta.addEventListener('input',()=>{if(statusEl?.textContent?.startsWith('Escribe tu'))note('')});
   box.append(B('Guardar mi predicción',()=>{
@@ -4663,7 +4667,7 @@ function missionPage(){
   missionCompareScreen(box,goal,rec);
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate});}
 // Caso rápido (lote 3 C): dos campos, «¿Qué pasó?» y «¿Qué crees que lo causó?» (o «No sé todavía»).
 // Guarda con caseLogAdd (case_log_v1): un caso con causa entra al repaso existente. «Completar» abre el formulario
 // completo con lo escrito. No llama al modelo y no sale del PC; no crea evidencia ni cobertura.

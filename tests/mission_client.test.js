@@ -81,6 +81,26 @@ async function main() {
     assert.equal(requests[0].body.node_id, 'n1');
   });
 
+  const allText = el => [el.textContent || '', ...(el.children || []).map(allText)].join('\n');
+  await check('la oferta muestra la instrucción completa y el aviso de trabajo antes de elegir', () => {
+    const g = goal(); const box = sec();
+    policy.missionSetUIForTests({ goalId: g.id, recId: null, step: 'offer', loading: false, failed: false, offer: { node_id: 'n1', place: 'trabajo', mission: MISSION, changes: 0 } });
+    policy.missionOfferScreen(box, g);
+    const t = allText(box);
+    assert.ok(t.includes(MISSION.observe), 'la instrucción completa, no solo el título');
+    assert.ok(t.includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso de trabajo');
+    assert.ok(t.includes('La hago') && t.includes('Otra') && t.includes('Ahora no'), 'las tres acciones');
+  });
+  await check('la predicción muestra la instrucción completa y el aviso de trabajo', () => {
+    const g = goal(); const box = sec();
+    const rec = { id: 'p1', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW, expires_at: NOW + DAY, mission: MISSION, plan: null, predicted: null };
+    g.missions = [rec];
+    policy.missionPredictScreen(box, g, rec);
+    const t = allText(box);
+    assert.ok(t.includes(MISSION.observe), 'la instrucción completa antes de predecir');
+    assert.ok(t.includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso de trabajo');
+  });
+
   await check('aceptar la misión crea un registro abierto y solo eventos MISSION_* sin evidencia', () => {
     const g = goal();
     const before = footprint(g);

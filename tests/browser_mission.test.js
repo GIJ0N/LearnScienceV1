@@ -163,6 +163,10 @@ async function main() {
     // 4. Oferta con «La hago», «Otra» (una sola vez) y «Ahora no»
     await btn(page, 'En mi trabajo').click();
     await waitVisible(btn(page, 'La hago'), 'La hago');
+    // Punto 1: la instrucción completa se ve antes de aceptar, con el aviso de trabajo.
+    const ofertaTextos = await visibleTexts(page);
+    assert.ok(ofertaTextos.some(t => /«.+»/.test(t) && t.length > 60 && !t.startsWith('¿')), 'la oferta muestra la instrucción completa');
+    assert.ok(ofertaTextos.some(t => t.includes(WORK_TEXT)), 'la oferta muestra el aviso de trabajo');
     report.push(['oferta', await shot(page, '2_oferta')]);
     assert.ok(await btn(page, 'Otra').isVisible(), 'se puede cambiar la misión una vez');
     // Lote 3c, punto 5: «Otra» cambia de modo (el título fijo del modo cambia) y no llama al modelo.
@@ -177,6 +181,9 @@ async function main() {
 
     // 5. Predicción obligatoria antes de hacerla
     await waitVisible(page.getByRole('heading', { name: 'Antes de hacerla, predice' }), 'predicción');
+    const predicTextos = await visibleTexts(page);
+    assert.ok(predicTextos.some(t => /«.+»/.test(t) && t.length > 60 && !t.startsWith('¿')), 'la predicción muestra la instrucción completa');
+    assert.ok(predicTextos.some(t => t.includes(WORK_TEXT)), 'la predicción muestra el aviso de trabajo');
     assert.equal(await page.getByRole('button', { name: 'No pude hacerla', exact: true }).count(), 0, 'en la predicción el botón dice «Ahora no»');
     assert.ok(await btn(page, 'Ahora no').isVisible(), '«Ahora no» está en la predicción');
     // Lote 3c, punto 4: dos campos. El primero dice qué se va a mirar (según el modo); el segundo, qué se predice.
