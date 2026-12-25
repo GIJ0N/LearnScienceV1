@@ -1219,49 +1219,58 @@ Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido
 - Tests existentes cambiados: `tests/daily_target.test.js` (quitada la aserción de `dailyGoalPanel`, función borrada); `tests/brief_quick.test.js` y `tests/browser_prisa.test.js` (literales de 2c: «Pregunta N de M», «límite gratis de la IA»). No se debilitó ninguna aserción de evidencia.
 - Un cambio de texto de prueba del simulador (`tools/serve_flow_demo.py`) para que las comprobaciones y las recargas den otro ángulo cuando la app repite (ver «fallo previo de browser_prisa»).
 
-### Lote 3d: correcciones de la supervisión de misiones (`web/98-misiones.js`, `web/88-hoy-camino.js`, `web/95-bitacora.js`, `web/99-caso-rapido.js`, `learnscience/misiones.py`, `learnscience/bitacora.py`, `memory_store.py`)
 
-Cada punto se reprodujo antes de arreglarlo. «Visto fallar» indica que la prueba fue roja sobre el código anterior.
+### Lote 3d: correcciones de la supervisión de misiones
 
-| Punto | Estado | Prueba | Visto fallar |
-|---|---|---|---|
-| 1 Ver la misión antes de predecir | hecho | `mission_client.test.js` (oferta y predicción), `browser_mission.test.js` | sí |
-| 2 Volver a la misión (línea en Hoy, «Dejar esta misión») | hecho | `mission_client.test.js` (retomar, dejar), `browser_mission.test.js` (recarga, día siguiente) | sí |
-| 3 Privacidad en el servidor | hecho | `case_log_backend.test.py` (clase `MissionPrivacy`), `mission_client.test.js`, `browser_mission.test.js` | sí |
-| 4 Racha: guardar el reporte marca el día | hecho (`streak()` ahora cuenta un día cerrado sin respuestas) | `mission_client.test.js` (prueba sobre `streak()`) | sí |
-| 4b Predicción dentro de una pantalla | hecho: `browser_mission` medía 1.17 pantallas tras el punto 2 | `browser_mission.test.js` | sí |
-| 5 Aviso de trabajo en oferta, predicción, hacer y reporte | hecho | `mission_client.test.js`, `browser_mission.test.js` | sí |
-| 6 Trabajo sin distraer | hecho; instantánea regenerada (`docs/field_mission_v1.md`) | `mission_text.test.py` (clase `WorkplaceWording`), `mission_matrix.test.py` | sí |
-| 7 «Registrar un caso» abre el caso rápido | hecho (Hoy y Mis casos) | `browser_mission.test.js` | sí |
-| 8 «Guardar como caso» toma la explicación escrita | hecho | `mission_client.test.js`, `browser_mission.test.js` | sí |
-| 9 Menores | hecho (ver lista abajo) | `mission_client.test.js`, `mission_backend.test.py` (clase `Lote3dNueve`) | sí, salvo el saneado al cargar (ya existía; la prueba es de guarda) |
-| 10 Seis mutaciones | hecho: las seis fallan (tabla abajo) | `mission_client.test.js`, `mission_backend.test.py` | — |
+Archivos: `web/98-misiones.js`, `web/88-hoy-camino.js`, `web/95-bitacora.js`, `web/99-caso-rapido.js`, `web/00-base.js`, `web/87-motivacion.js`, `web/60-panel-experto.js`, `learnscience/misiones.py`, `learnscience/bitacora.py`, `learnscience/core.py`, `memory_store.py`.
+
+Estado por punto (prueba que lo cubre):
+
+| Punto | Estado | Prueba |
+|---|---|---|
+| 1 Ver la misión antes de predecir | hecho | `mission_client.test.js`, `browser_mission.test.js` |
+| 2 Volver a la misión (línea en Hoy, «Dejar esta misión») | hecho | `mission_client.test.js`, `browser_mission.test.js` |
+| 3 Privacidad en el servidor | hecho | `case_log_backend.test.py` (clase `MissionPrivacy`), `mission_client.test.js`, `browser_mission.test.js` |
+| 4 Racha: guardar el reporte marca el día | hecho | `mission_client.test.js` |
+| 4b Predicción dentro de una pantalla | hecho | `browser_mission.test.js` |
+| 5 Aviso de trabajo en oferta, predicción, hacer y reporte | hecho | `mission_client.test.js`, `browser_mission.test.js` |
+| 6 Trabajo sin distraer | hecho; instantánea regenerada en `docs/field_mission_v1.md` | `mission_text.test.py` (clase `WorkplaceWording`), `mission_matrix.test.py` |
+| 7 «Registrar un caso» abre el caso rápido | hecho (Hoy y Mis casos) | `browser_mission.test.js` |
+| 8 «Guardar como caso» toma la explicación escrita | hecho | `mission_client.test.js`, `browser_mission.test.js` |
+| 9 Menores | hecho (lista abajo) | `mission_client.test.js`, `mission_backend.test.py` (clase `Lote3dNueve`) |
+| 10 Seis mutaciones | hecho (tabla abajo) | `mission_client.test.js`, `mission_backend.test.py` |
+
+Verificación de que la prueba detecta el fallo: solo consta en esta sesión para la capa de mutaciones (tabla abajo) y para el punto 7, cuyo fallo se vio en el navegador («Registrar un caso real» abría el formulario completo). En los demás puntos, la reproducción previa se hizo en la sesión anterior y no se repitió; no hay constancia de que cada prueba fallara sobre el código anterior. Eso no está verificado aquí.
+
+Otros hallazgos de la misma sesión:
+- El punto 6 tuvo un fallo de mi propia prueba (afirmaba «Recuerda» en todos los textos de trabajo; «explicar» no lo lleva). Se corrigió la aserción; no es una reproducción del defecto.
+- El punto 9 tiene una guarda que ya pasaba con el código anterior: la carga de datos ya saneaba el texto hostil. Es una protección, no una reproducción.
 
 Punto 9, cada menor:
 - «No pude hacerla» no cuenta en «Usado en la vida real» (`missionCaminoLine`).
-- «Ahora no» y «No pude hacerla» no son día activo en el informe de uso (`usageReport`).
+- «Ahora no» y «No pude hacerla» no cuentan como día activo en el informe de uso (`usageReport`).
 - «Esto está mal» en una misión envía `kind: 'mission'` con la instrucción como extracto; el servidor acepta ese tipo (`core.REPORT_KINDS`, `memory_store.save_content_report`).
-- Una misión importada sin `expires_at` caduca 14 días después de `created_at` (o de la carga si falta) (`misiones._clean_record`).
-- El prellenado de «Guardar como caso» se recorta a 1000 caracteres; el título del caso rápido ya no corta una palabra.
+- Una misión importada sin `expires_at` caduca 14 días después de `created_at` (o de la carga, si falta) (`misiones._clean_record`).
+- El prellenado de «Guardar como caso» se recorta a 1000 caracteres.
+- El título del caso rápido se corta en un límite de palabra (`titleOf`), no a mitad de palabra.
 
-Literales y pruebas existentes cambiadas, con su motivo:
-- `WORKPLACE_TEXT` / `MISSION_WORKPLACE_TEXT`: añade «Anótalo al salir.» (punto 6). La prueba de aviso busca el texto fijo anterior como subcadena y sigue pasando.
-- `MISSION_NO_NAMES` y `CASE_LOG_NOTICE`: el texto de «se queda en tu PC» y «se guardan solo en tu servidor» pasa a lo que sale o no sale a la IA (puntos 3 y 3). Ninguna prueba existente fijaba esos literales.
-- `tests/mission_client.test.js`, «con una misión abierta no hay oferta»: la misión abierta pasa de hace un día a hace cuatro. Con un día, el límite de tres días ya impedía la oferta y la prueba no detectaba la mutación «oferta con misión abierta».
-- `tests/browser_mission.test.js`: el caso normal se crea desde «Registrar un caso real» (caso rápido, punto 7) y no desde el formulario largo; «Guardar explicación» deja de ser un paso previo a «Guardar como caso» (punto 8, que lo prueba sin guardar). Se añaden asertos para cada punto nuevo.
+Textos y pruebas existentes cambiados, con su motivo:
+- `WORKPLACE_TEXT` / `MISSION_WORKPLACE_TEXT`: añade «Anótalo al salir.» (punto 6).
+- `MISSION_NO_NAMES` y `CASE_LOG_NOTICE`: el aviso pasa a decir qué sale a la IA y qué no (puntos 3 y 8). Ninguna prueba existente fijaba esos literales.
+- `tests/mission_client.test.js`, «con una misión abierta no hay oferta»: la misión abierta pasa de hace un día a hace cuatro días, para aislar la comprobación de misión abierta de la de tres días.
+- `tests/browser_mission.test.js`: el caso normal se crea con el formulario rápido (punto 7) y no con el formulario largo; se quita «Guardar explicación» del recorrido (punto 8). Se añaden aserciones y capturas nuevas.
 - `docs/field_mission_v1.md`: instantánea regenerada con `tests/mission_matrix.test.py --write`.
 
-Pantalla de predicción: para caber en 390×844 con la instrucción completa, las cajas de respuesta empiezan en una fila y crecen con el texto, los márgenes del bloque son de 8 px, «Dejar esta misión» queda en hacer y reporte (no en predicción; «Ahora no» ya sale de la misión antes de empezar), y el título de la predicción tiene margen reducido. `browser_mission` mide la predicción en 0.96 pantallas.
+Pantalla de predicción: las cajas de respuesta empiezan con una fila y crecen con el texto, los párrafos tienen margen de 8 px, y «Dejar esta misión» sale de la predicción (queda en hacer y en reporte). Medida en cinco ejecuciones de `browser_mission`: predicción entre 0.96 y 0.99 pantallas; misión entre 0.93 y 1.00.
 
-Mutaciones (`/tmp/mut3d.py`, restauradas; sin cambios en el árbol):
+Mutaciones (`/tmp/mut3d.py`, con restauración de cada archivo; ejecutadas en esta sesión):
 
 | Mutación | Resultado |
 |---|---|
-| M1 caducidad (no cerrar misiones vencidas) | detectada (`mission_client`) |
+| M1 no cerrar misiones caducadas | detectada (`mission_client`) |
 | M2 oferta con misión abierta | detectada (`mission_client`) |
 | M3 tarjeta del reporte el mismo día | detectada (`mission_client`) |
 | M4 más de una abierta por meta al cargar | detectada (`mission_backend`) |
-| M5 no tomar la explicación escrita en «Guardar como caso» | detectada (`mission_client`) |
+| M5 no guardar la explicación escrita (versión equivalente: solo cambiaba el prellenado) | sobrevive: no es una mutación real, el código guarda `rec.why` igual |
+| M5 real (`typed=''`, `/tmp/mut3d_m5.py`) | detectada (`mission_client`) |
 | M6 «Mi camino» cuenta misiones abiertas | detectada (`mission_client`) |
-
-Nota: la primera versión de M5 (que solo cambiaba el prellenado) no era una mutación real, porque el código también guardaba el texto escrito en `rec.why`; se sustituyó por una que ignora lo escrito. Se anota para que nadie la tome por una detección.
