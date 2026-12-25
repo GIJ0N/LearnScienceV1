@@ -168,7 +168,7 @@ function workedSend(goal,item,body){return api('/api/lesson/worked/answer',{prof
 function renderWorkedNumeric(b,goal,item,apply){
  const attemptId=newId('attempt'),slot=E('div'),feedback=E('div'),value=E('input'),unit=E('input');slot.className='wex-slot';
  value.inputMode='decimal';value.placeholder='Valor';value.setAttribute?.('aria-label','Valor del resultado');unit.placeholder='Unidad';unit.setAttribute?.('aria-label','Unidad');feedback.setAttribute?.('aria-live','polite');
- const send=answered=>task('Corrigiendo…',async()=>{let result;try{result=await workedSend(goal,item,{attempt_id:attemptId,value:answered?value.value:'',unit:answered?unit.value:''})}catch(e){throw e}
+ const send=answerGate(()=>[submit,unknown,value,unit],'Corrigiendo…',async answered=>{let result;try{result=await workedSend(goal,item,{attempt_id:attemptId,value:answered?value.value:'',unit:answered?unit.value:''})}catch(e){throw e}
   for(const x of [submit,unknown,value,unit])x.disabled=true;apply(goal,item,result,attemptId,answered&&value.value!==''?value.value:null,null);
   feedback.replaceChildren(E('p',({CORRECT:'Correcto.',MISCONCEPTION:'No coincidió.',UNKNOWN:'Sin respuesta.'})[result.status]||''),X('p','Resultado: '+result.correct_value+' '+result.correct_unit),X('p',String(result.step_text||'')),B('Siguiente',()=>render()))});
  const submit=B('Responder',()=>send(true)),unknown=B('No sé',()=>send(false),true);
@@ -177,7 +177,7 @@ function renderWorkedNumeric(b,goal,item,apply){
 function renderWorkedOrdering(b,goal,item,apply){
  const attemptId=newId('attempt'),picked=[],feedback=E('div'),slot=E('div'),shown=X('p','Orden: 0 de '+item.steps.length);slot.className='wex-slot';feedback.setAttribute?.('aria-live','polite');
  const cards=item.steps.map(st=>{const x=B(st.text,()=>{if(picked.includes(st.id))return;picked.push(st.id);x.disabled=true;shown.textContent='Orden: '+picked.length+' de '+item.steps.length});x.className='option-card';return x});
- const send=order=>task('Corrigiendo…',async()=>{let result;try{result=await workedSend(goal,item,{attempt_id:attemptId,order})}catch(e){throw e}
+ const send=answerGate(()=>[...cards,submit,unknown],'Corrigiendo…',async order=>{let result;try{result=await workedSend(goal,item,{attempt_id:attemptId,order})}catch(e){throw e}
   for(const x of [...cards,submit,unknown])x.disabled=true;apply(goal,item,result,attemptId,order,null);
   feedback.replaceChildren(E('p',({CORRECT:'Orden correcto.',MISCONCEPTION:'El orden no coincide.',UNKNOWN:'Sin respuesta.'})[result.status]||''),X('p',(result.correct_order||[]).map(x=>x.text).join(' → ')),B('Siguiente',()=>render()))});
  const submit=B('Responder',()=>send(picked.length===item.steps.length?picked.slice():null)),unknown=B('No sé',()=>send(null),true);
@@ -191,7 +191,7 @@ function whyBlock(goal,nodeId,step,setId,index){
   return box;
  }
  const ta=E('textarea'),feedback=E('div'),attemptId=newId('attempt');ta.placeholder='Escribe con tus palabras por qué se hace este paso (1 a 600 caracteres).';ta.maxLength=600;feedback.setAttribute?.('aria-live','polite');
- const submit=B('Comparar con la explicación',()=>task('Guardando…',async()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo antes de comparar.',true);return}
+ const submit=B('Comparar con la explicación',answerTap('Guardando…',async()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo antes de comparar.',true);return}
   const res=await api('/api/lesson/worked/why/open',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:why.item_id,attempt_id:attemptId,text});ta.disabled=true;submit.disabled=true;
   const self=(label,match)=>B(label,()=>{applyWorkedWhy(goal,nodeId,{set_id:setId,step_index:index,item_id:why.item_id,attempt_id:attemptId,mode:'open',self_match:match,text});render()},match==='no');
   feedback.replaceChildren(X('p',String(res.explanation||'')),E('p','¿Qué dijiste frente a esta explicación?'),self('Dije lo mismo','si'),self('En parte','parcial'),self('Dije otra cosa','no'))}));

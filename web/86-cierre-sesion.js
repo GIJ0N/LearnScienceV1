@@ -72,13 +72,15 @@ function sessionCloseCard(box,goal,at=now()){
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
  if(extra>0)sec.append(E('p',`Quedan ${extra} ${extra===1?'repaso':'repasos'} para otro día.`));
  const when=E('div');sec.append(when);closeWhenBlock(when,goal,at);
- const acciones=E('div');acciones.className='close-actions';acciones.append(B('Terminar',()=>{page='dashboard';render()}),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));sec.append(acciones);
+ const acciones=E('div');acciones.className='close-actions';acciones.append(B('Terminar',()=>{page='dashboard';render()}),seguirOtroMas(goal));sec.append(acciones);
  box.append(sec);return sec
 }
+// Lote 2b7 3: «Seguir otros 5 minutos» espera a la acción en curso y no se duplica con dos toques.
+function seguirOtroMas(goal){const b=B('Seguir otros 5 minutos',null,true),go=answerGate(()=>[b],'',()=>{dailyMore(goal);dailyNext(goal)});b.onclick=()=>go();return b}
 // Hoy cuando la sesión ya está cerrada: «Listo por hoy ✓», lo de mañana y «Seguir otros 5 minutos».
 function hoyDayDone(box,goal,at=now()){
  if(closeToday(goal,at).length)markSessionClosed(at);
- box.append(E('p',closeAnsweredToday(goal,at)?'Listo por hoy ✓':'Sesión terminada'),E('p',closeTomorrowText(closeTomorrow(goal,at))),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));
+ box.append(E('p',closeAnsweredToday(goal,at)?'Listo por hoy ✓':'Sesión terminada'),E('p',closeTomorrowText(closeTomorrow(goal,at))),seguirOtroMas(goal));
  return box
 }
 // Página propia de cierre (render): pantalla de estudio, sin barra de pestañas; «Hasta mañana» vuelve a Hoy.

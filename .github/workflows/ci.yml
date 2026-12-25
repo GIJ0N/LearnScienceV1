@@ -95,6 +95,7 @@ jobs:
           node tests/visit_closure.test.js
           node tests/session_close.test.js
           node tests/hoy_manana.test.js
+          node tests/answer_wait.test.js
           node tests/placement_review_text.test.js
           node tests/daily_turn_callers.test.js
           node tests/day_closed.test.js

@@ -119,6 +119,11 @@ function repaintDiscarded(){let v=viewPending;viewPending=null;if(!v||statusEl.c
 let taskEnd=null;
 async function task(label,fn){if(busy)return false;busy=true;let end;taskEnd=new Promise(r=>end=r);note(label);try{await fn();if(statusEl.textContent===label&&!persistenceDirty)note(pendingWrites===0?'':'Guardando en segundo plano…')}catch(e){note(e?.message||String(e),true);console.error(e)}finally{busy=false;end();repaintDiscarded()}return true}
 async function taskWhenFree(label,fn){while(busy&&taskEnd)await taskEnd;return task(label,fn)}
+// Lote 2b7 3: un toque de respuesta (Responder, No sé, Seguir otros 5 minutos…) no se pierde mientras otra acción sigue en curso
+// y no se envía dos veces: los botones se desactivan al tocar, la llamada espera a la acción en curso y, si falla, vuelven a activarse.
+function answerGate(buttons,label,fn){let sending=false;return arg=>{if(sending)return false;sending=true;const list=buttons().filter(Boolean);list.forEach(b=>{b.disabled=true});return taskWhenFree(label,async()=>{try{await fn(arg)}catch(e){list.forEach(b=>{b.disabled=false});throw e}finally{sending=false}})}}
+// Lote 2b7 3: botón de respuesta sin función de lista: se usa como onclick (this = el botón). Mismas reglas que answerGate.
+function answerTap(label,fn){let sending=false;return function(){if(sending)return false;sending=true;const b=this&&typeof this==='object'&&'disabled' in this?this:null;if(b)b.disabled=true;return taskWhenFree(label,async()=>{try{await fn()}catch(e){if(b)b.disabled=false;throw e}finally{sending=false}})}}
 let navOpen=false,navPage=null;
 // Menú de tres entradas (lote 1b): Hoy · Mi camino · Más. Las páginas antiguas siguen alcanzables desde Mi camino o Más.
 const NAV_TAB_OF_PAGE={dashboard:'hoy',camino:'camino',plan:'camino',expert:'camino',report:'camino',home:'metas'};
