@@ -7,6 +7,6 @@ const bloque = src.slice(src.indexOf('async function directTeachingView'), src.i
 const m = /const (\w+)=B\('Saltar la comprobación'/.exec(bloque) || /let (\w+)=B\('Saltar la comprobación'/.exec(bloque);
 if (!m) assert.fail('a: el botón «Saltar la comprobación» debe guardarse en una variable para quitarlo al responder');
 const nombre = m[1];
-const afterTras = new RegExp('after:\\(\\{result\\}\\)=>\\{[^}]*' + nombre + '\\.remove\\(\\)').test(bloque);
+const afterTras = new RegExp('after:\\(\\{result\\}\\)=>\\{[^}]*' + nombre + '\\.remove(\\?\\.)?\\(\\)').test(bloque);
 if (!afterTras) assert.fail('a: tras responder, el «after» debe quitar «Saltar la comprobación»');
 console.log('lote2f_saltar_comprobacion: OK');
