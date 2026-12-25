@@ -1070,3 +1070,25 @@ Resultados de esta sección: `tests/browser_days.test.js` pasa en la ejecución 
 - **9. Pendientes del lote 1 (`web/78-registro-reparacion.js`, `web/07-explorar-expresiones.js`, `web/87-motivacion.js`, `web/65-casos-mentor.js`, `web/95-bitacora.js`, `tests/draft_reasoning_confidence.test.js`, `tests/case_study_screen.test.js`).** Gramática: «La reparación importada», «La pregunta que falló», «de la reparación» (antes «dla», «dentro dla», «activa dla»). El borrador de respuesta guarda también razonamiento y confianza en un JSON `{v:2,text,reasoning,confidence}` por perfil y actividad, con tope de 4000 caracteres; un borrador en texto plano anterior se lee como `text`. El repaso de caso y el caso práctico usan `studyBlock`: sin pestañas y con «⋯». Prueba que cambia: `tests/mobile_polish.test.js` comparaba el borrador con el texto plano; ahora lee el campo `text` del JSON (el formato v2 es el cambio de especificación). Pendiente: no hay captura ni recorrido de navegador para el caso práctico en el «⋯».
 - **Ajuste tras revisar la captura 24 (`web/86-cierre-sesion.js`).** «Solo funciona si tu teléfono puede ver el servidor.» pasa a párrafo propio: antes salía pegado a «O pon una alarma en tu teléfono a las 20:00.».
 - **10. «Empezar» no repite ni ejecuta el plan de ayer (`web/85-sesion-diaria.js`, `tests/daily_start_guard.test.js`).** `dailyRun` devuelve false si el plan no es de hoy (`dailyToday`). El botón «Empezar» pasa por `task`, así que un segundo toque mientras la primera acción sigue en curso no hace nada. Mutación comprobada con HEAD: la aserción del plan de ayer y la del segundo toque fallan (la segunda, aislada).
+
+## Lote 2e: cola de 2d
+
+### Punto 11: pruebas que faltaban (`tests/lote2e_guards.test.js`)
+
+Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido, prueba ejecutada y original restaurado byte a byte). Resultado con el código de este commit: la prueba pasa; con cada mutación, falla.
+
+| Mutación | Resultado |
+|---|---|
+| M1 `reportButton` ignora `studyPut.report` (web/85) | falla |
+| M2 cierre y Hoy marcan el día sin respuestas (web/86, 2 sitios) | falla |
+| M3 se oculta «Quedan N repasos» (web/86) | falla |
+| M4 el hito se oculta con la meta de respuestas apagada (web/90) | falla |
+| M5a `endMixed` sin `dailyTurn` (web/50) | falla |
+| M5b `endProduction` sin `dailyTurn` (web/55) | falla |
+| M5c `visitCloseView` sin `dailyTurn` (web/80) | falla |
+| M5d `shortOffer` sin `dailyTurn` (web/40) | falla |
+
+- Código muerto borrado: `dailyGoalPanel` (web/87) y su export. Prueba que cambia: `tests/daily_target.test.js` ya no comprueba que el panel no se dibuje; sigue comprobando `dailyTargetOn`, que es lo que decide si la meta se ve.
+- Export nuevo para pruebas: `setMilestoneForTests` (web/90), con el mismo patrón que `setClosureForTests`.
+- Las aserciones de M1 y M5 son de texto sobre `web/`, como `tests/daily_turn_callers.test.js`: estas funciones no se exportan y el DOM simulado no recorre esos caminos. Los recorridos de navegador son la red de seguridad.
+- El script de mutación vive fuera del repo (`/home/claude/lotes/mut_2e.py`).

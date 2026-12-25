@@ -110,6 +110,7 @@ jobs:
           node tests/brief_quick.test.js
           node tests/placement_review_text.test.js
           node tests/daily_turn_callers.test.js
+          node tests/lote2e_guards.test.js
           node tests/day_closed.test.js
           node tests/stuck_exits.test.js
           python tests/teaching_ladder_backend.test.py

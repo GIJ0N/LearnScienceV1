@@ -11,7 +11,4 @@ assert.equal(p.dailyTargetOn({ motivation: { version: 'x', target: 10 } }), fals
 assert.equal(p.dailyTargetOn({ motivation: { target: 20 } }), true, 'quien ya cambió la meta la conserva');
 assert.equal(p.dailyTargetOn({ motivation: { target: 20, target_on: false } }), false, 'una marca explícita manda');
 assert.equal(p.dailyTargetOn({ motivation: { target: 5, target_on: true } }), true);
-// Sin meta encendida no se dibuja el panel de la meta.
-const box = element(); p.dailyGoalPanel(box);
-assert.equal(box.children.length, 0, 'sin meta encendida no hay panel «Meta de hoy cumplida»');
 console.log('daily_target: OK');
