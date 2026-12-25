@@ -999,6 +999,18 @@ class DurableMemory:
               created_at INTEGER NOT NULL,
               PRIMARY KEY(profile_id, attempt_id)
             );
+            CREATE TABLE IF NOT EXISTS brief_items(
+              profile_id TEXT NOT NULL REFERENCES profiles(profile_id) ON DELETE CASCADE,
+              goal_id TEXT NOT NULL,
+              item_id TEXT NOT NULL,
+              node_id TEXT NOT NULL,
+              public_json TEXT NOT NULL,
+              private_json TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              seen_at INTEGER,
+              result_json TEXT,
+              PRIMARY KEY(profile_id, item_id)
+            );
             CREATE TABLE IF NOT EXISTS cases(
               profile_id TEXT NOT NULL REFERENCES profiles(profile_id) ON DELETE CASCADE,
               goal_id TEXT NOT NULL,
@@ -1396,6 +1408,47 @@ class DurableMemory:
             props = {k: v for k, v in props.items() if k in used}
         return {"propositions": [{"prop_id": k, "statement": v["statement"], "sources": json.loads(v["sources_json"])} for k, v in props.items()],
                 "chains": out_chains}
+
+    # lote 2c «Tengo prisa»: reserva de preguntas de opción múltiple. La clave vive aquí; la sesión rápida no escribe evidencia.
+    def save_brief_items(self, profile_id, goal_id, items):
+        profile_id = _profile_id(profile_id)
+        goal_id = str(goal_id or "").strip()
+        if not goal_id or not isinstance(items, list):
+            raise ValueError("La reserva de preguntas está incompleta.")
+        now = time.time_ns()
+        with self._lock, self._connect() as db:
+            if not db.execute("SELECT 1 FROM profiles WHERE profile_id=?", (profile_id,)).fetchone():
+                raise ValueError("El perfil local no existe.")
+            for public, private in items:
+                db.execute("INSERT INTO brief_items(profile_id,goal_id,item_id,node_id,public_json,private_json,created_at,seen_at,result_json) VALUES(?,?,?,?,?,?,?,NULL,NULL)",
+                           (profile_id, goal_id, public["item_id"], public["node_id"], _json(public), _json(private), now))
+
+    def load_brief_items(self, profile_id, goal_id):
+        profile_id = _profile_id(profile_id)
+        with self._lock, self._connect() as db:
+            rows = db.execute("SELECT * FROM brief_items WHERE profile_id=? AND goal_id=? ORDER BY created_at, item_id", (profile_id, str(goal_id or ""))).fetchall()
+        return [self._brief_row(r) for r in rows]
+
+    def load_brief_item(self, profile_id, item_id):
+        profile_id = _profile_id(profile_id)
+        with self._lock, self._connect() as db:
+            row = db.execute("SELECT * FROM brief_items WHERE profile_id=? AND item_id=?", (profile_id, str(item_id or ""))).fetchone()
+        return self._brief_row(row) if row else None
+
+    def _brief_row(self, row):
+        return {"item_id": row["item_id"], "goal_id": row["goal_id"], "node_id": row["node_id"], "public": json.loads(row["public_json"]),
+                "private": json.loads(row["private_json"]), "seen_at": row["seen_at"], "result": json.loads(row["result_json"]) if row["result_json"] else None}
+
+    def mark_brief_seen(self, profile_id, item_ids, at):
+        profile_id = _profile_id(profile_id)
+        with self._lock, self._connect() as db:
+            for item_id in item_ids:
+                db.execute("UPDATE brief_items SET seen_at=? WHERE profile_id=? AND item_id=?", (int(at), profile_id, str(item_id)))
+
+    def save_brief_result(self, profile_id, item_id, result):
+        profile_id = _profile_id(profile_id)
+        with self._lock, self._connect() as db:
+            db.execute("UPDATE brief_items SET result_json=? WHERE profile_id=? AND item_id=? AND result_json IS NULL", (_json(result), profile_id, str(item_id)))
 
     def load_choice_answer(self, profile_id, goal_id, item_id, attempt_id):
         """Return the stored grading result of an answered private-key question, or None."""

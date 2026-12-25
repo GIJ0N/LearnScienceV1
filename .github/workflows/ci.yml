@@ -146,6 +146,8 @@ jobs:
         run: python tests/llm_provider.test.py
       - name: Run LaTeX escape tests
         run: python tests/latex_escapes.test.py
+      - name: Run quick session tests («Tengo prisa»)
+        run: python tests/brief_quick_backend.test.py
       - name: Run learner signal tests
         run: |
           node tests/learner_signals.test.js
