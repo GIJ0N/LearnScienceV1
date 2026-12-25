@@ -1092,3 +1092,9 @@ Límites: solo respuestas controladas; no hay prueba con Gemini real. El validad
 - `node tests/case_quick.test.js` (cliente, sin red): la función pura trata «No sé todavía» como sin causa; un caso con causa se guarda y programa repaso; «No sé todavía» guarda sin repaso; sin «¿Qué pasó?» o sin causa no se guarda; «Completar» abre el formulario completo con lo escrito y no guarda; «Guardar como caso» desde una misión marca `saved_case`, registra `MISSION_CASE_SAVED` sin evidencia y deja la cobertura igual.
 - El navegador (`tests/browser_mission.test.js`) guarda el caso desde la comparación del día siguiente y mide la pantalla: 0,95 pantallas.
 - Pruebas existentes de la bitácora (`tests/case_log.test.js`, `tests/case_log_backend.test.py`, `tests/case_study_screen.test.js`) pasan sin cambios.
+
+### field_mission_v1: Mi camino y Más (lote 3 D)
+
+- «Usado en la vida real: N veces, según tú» aparece en Mi camino como caja propia, encima de «Tu camino», y cuenta solo misiones con «¿Qué viste?» guardado. Prueba: `tests/mission_client.test.js` (texto en singular y plural) y `tests/browser_mission.test.js` (texto y captura `9_mi_camino`).
+- «Dónde usarás esto?» se edita en Más (`tests/browser_mission.test.js`, captura `10_mas_lugar`).
+- Puntos de enganche en web/88: uno en `dashboard` (tarjeta del reporte) y uno en `caminoView` (contador), más el de Más (`masView`). Cada uno es una línea. Son tres en el mismo archivo, por encima del criterio de «un punto por archivo»: `entryCards` y `caseLogCard` no son sitios correctos para estas tarjetas.

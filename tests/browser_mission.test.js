@@ -229,6 +229,12 @@ async function main() {
     await next.waitForTimeout(800);
     const camino = await visibleTexts(next);
     assert.ok(camino.some(t => t.startsWith('Usado en la vida real: ')), 'Mi camino cuenta lo contado, separado del dominio');
+    await shot(next, '9_mi_camino');
+    assert.ok(camino.some(t => t === 'Usado en la vida real: 1 vez, según tú'), 'con una vez, el texto va en singular');
+    await next.locator('nav.app-tabs').getByRole('button', { name: 'Más', exact: true }).click();
+    await next.waitForTimeout(800);
+    assert.ok((await visibleTexts(next)).some(t => t.startsWith('Dónde usarás esto? ') || t.startsWith('¿Dónde usarás esto? ')), 'el lugar de práctica se edita en Más');
+    await shot(next, '10_mas_lugar');
   } finally {
     await browser2.close();
     await stopAndWait();
