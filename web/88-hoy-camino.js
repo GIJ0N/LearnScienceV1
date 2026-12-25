@@ -41,6 +41,11 @@ function dashboard(){
  else if(offered)primary=B('Hacer el diagnóstico (recomendado) · unos 5 minutos',()=>{startPlacement(goal);page='session';render()});
  else if(!hoyInProgress(goal))primary=B('Empezar · unos 5 minutos',()=>hoyStart(goal));
  else primary=B(dailyToday(goal)&&!dailyCurrent(goal)?'Seguir aprendiendo':'Continuar',()=>hoyStart(goal));
+ // Lote 2c: sin llamadas de hoy, Hoy ofrece las preguntas rápidas o dice que vuelva mañana (nunca un error).
+ const quota=(!dayDone&&!blockedByOther&&!activeRepair&&!offered)?briefQuotaView(goal):{};
+ if(quota.hidePrimary)primary=null;
+ if(quota.primary)primary=quota.primary;
+ if(quota.line)card.append(E('p',quota.line));
  if(primary)card.append(primary);
  if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;
@@ -48,7 +53,7 @@ function dashboard(){
  way.append(E('small',`Camino · ${done} de ${flat.length} temas`),E('p',cur?`Ahora: ${cur.name}`:'Ruta completa por ahora'),E('p',nxt?`Después: ${nxt.name}`:'Sin temas siguientes'),B('Ver mi camino',()=>{page='camino';render()},true));
  card.append(way);
  const links=E('div');links.className='hoy-links';
- if(!activeRepair&&!blockedByOther&&!offered)links.append(B('Tengo prisa',()=>startBrief(goal),true));
+ if(!activeRepair&&!blockedByOther&&!offered)links.append(B('Tengo prisa',()=>briefStart(goal),true));
  if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))links.append(B('Registrar un caso',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null}),true));
  if(links.children.length)card.append(links);
  app.append(card);

@@ -63,6 +63,7 @@ function closeAchievementLines(sec,goal,at){
 function placedProvenToday(goal,at=now()){const since=localDayStart(at),shown=new Set(closeCorrect(goal,at).map(e=>e.node_id));return new Set((goal.events||[]).filter(e=>e&&e.type==='PLACEMENT_SKIP'&&e.basis==='probed'&&Number(e.at)>=since&&!shown.has(e.node_id)).map(e=>e.node_id)).size}
 // Pantalla de cierre (página session_close): ordenada de arriba abajo; cabe en 390×844 con tres logros.
 function sessionCloseCard(box,goal,at=now()){
+ briefRefillSoon(goal);
  if(closeToday(goal,at).length)markSessionClosed(at);
  const sec=E('section'),rec=closeRecall(goal,at),extra=Number(goal.daily?.extra_due)||0;
  const answered=closeAnsweredToday(goal,at);sec.className='session-close';sec.append(E('h3',answered?'Listo por hoy ✓':'Sesión terminada'));
