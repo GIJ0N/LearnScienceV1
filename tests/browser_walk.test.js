@@ -108,7 +108,8 @@ function estadoVisible() {
   const todos = [...document.querySelectorAll('button')];
   // aria-current="page" marca la sección en la que ya estás (la pestaña activa): pulsarla no cambia nada por diseño,
   // así que no es una acción que la persona pueda elegir ni un botón que deba cambiar algo.
-  const buttons = todos.filter(b => enab(b) && b.getAttribute('aria-current') !== 'page').map(b => b.textContent.trim());
+  // La opción ya elegida (is-selected) tampoco: volver a elegirla no cambia nada, igual que la pestaña activa.
+  const buttons = todos.filter(b => enab(b) && b.getAttribute('aria-current') !== 'page' && !b.classList.contains('is-selected')).map(b => b.textContent.trim());
   const menuSum = document.querySelector('.study-menu > summary');
   const menuVisible = Boolean(menuSum && vis(menuSum));
   const menu = [...document.querySelectorAll('.study-menu button')].map(b => b.textContent.trim());
@@ -203,7 +204,8 @@ async function ejecutar(page, accion, r, ctl, snap) {
       for (const n of ['Responder', 'Enviar mi respuesta', 'Comprobar']) { if (await clicarVisible(n)) return true; }
       return false;
     }
-    const ops = page.locator('button.option-card:not([disabled])');
+    // Una opción distinta de la ya elegida (volver a elegir la misma no cambia nada).
+    const ops = page.locator('button.option-card:not([disabled]):not(.is-selected)');
     const n = await ops.count();
     if (n) {
       const el = ops.nth(Math.floor(r() * n));
