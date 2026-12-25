@@ -1103,5 +1103,5 @@ Límites: solo respuestas controladas; no hay prueba con Gemini real. El validad
 
 - `tests/judge_model.test.py`: `make_mission` se añade al conjunto GENERATE. Es un sitio de generación de la misión, no un juez; el test exige clasificar cada sitio de llamada al modelo, y esta es la única línea cambiada en un test existente.
 - `web/98-misiones.js`: la fila de «Usado en la vida real» usa `class 'box'` (sin CSS nuevo), y el margen de la línea de oferta del cierre es `0 0 2px` para que «Terminar» quepa en una pantalla de 390×844 con tres logros (queda en 844 px; `tests/browser_flow.test.js` sin cambios).
-- `tests/browser_mission.test.js`: el selector de «Ver el paso» de la clase de tarjeta se ajusta al nuevo `class 'box'`; no se relaja ninguna comprobación de medida.
+- `tests/browser_mission.test.js`: la tarjeta «¿Qué viste en tu misión?» se localiza por su texto dentro de `section.box` (ya no por la clase `.mission-report`, que se quitó); la comprobación de medida no cambia.
 - `tests/browser_prisa.test.js` falla igual en la base 3478a9c y en esta rama: el bucle de práctica llega a su límite con «Continuar la ruta con pendientes visible» en pantalla, y el selector anclado de «Continuar la ruta con pendientes» no lo coincide. Fallo previo a lote 3; no se ha modificado el test.
