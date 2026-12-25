@@ -2606,7 +2606,7 @@ function closeWhenBlock(box,goal,at=now()){
    const cuando=closeHM(st.hour,st.minute),fresco=closeCalendar&&closeCalendar.profile===activeProfile?.profile_id&&closeCalendar.date===dailyDate(at)?closeCalendar:null;
    if(fresco){
     const u=reminderUrls(fresco.path);
-    box.append(E('p','Falta un paso: añade el calendario para que tu iPhone te avise.'),B('Añadir a mi calendario',()=>{globalThis.location.href=u.webcal||u.url}),E('small','Solo funciona si tu teléfono puede ver el servidor.'));
+    box.append(E('p','Falta un paso: añade el calendario para que tu iPhone te avise.'),B('Añadir a mi calendario',()=>{globalThis.location.href=u.webcal||u.url}),E('p','Solo funciona si tu teléfono puede ver el servidor.'));
    }else{
     box.append(E('p',`Recordatorio puesto a las ${cuando} en tu calendario, si ya lo añadiste.`));
     const no=B('No me llega',()=>{page='preferences';render()},true);no.className='quiet link-quiet';box.append(no);
