@@ -1,9 +1,10 @@
-// browser_days_v1 (lote 2b6, punto 4): recorridos de varios días en un Chromium real (390×844) contra
-// tools/serve_flow_demo.py. Un mismo perfil atraviesa el día 0 y luego los días +1, +3 y +8 con el reloj del
+// browser_days_v1 (lotes 2b6 y 2b7): recorridos de varios días en un Chromium real (390×844) contra
+// tools/serve_flow_demo.py. Un mismo perfil atraviesa el día 0 y luego los días +1, +3, +8 y +9 con el reloj del
 // servidor y del cliente adelantados (--resume --clock-days N). Sin Gemini: el proveedor es simulado.
 // Cubre: cierre del primer día con «Ahora no» y «Seguir otros 5 minutos»; día siguiente con un repaso vencido;
-// «Ahora no» que no se repite antes de siete días; la pregunta de la hora vuelve al octavo día. Los demás recorridos del punto 4 se
-// registran como pendientes en docs/validation.md.
+// «Ahora no» que no se repite antes de siete días; la pregunta de la hora vuelve al octavo día; cierre sin aciertos
+// (sin culpa); cierre tras una reparación; cuatro repasos vencidos (Hoy sin culpa, en +9) y «Lo recordaste 9 días después»
+// sin ayuda. Quedan sin cubrir por ahora: un tema saltado («Repaso hecho»). Capturas en SHOTS_DIR (oscuro/ con COLOR_SCHEME=dark).
 const assert = require('node:assert/strict');
 const { spawn, execSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -77,7 +78,9 @@ function clientClockScript(days) {
 const SHOTS = process.env.SHOTS_DIR || null;
 async function shot(page, name) {
   if (!SHOTS) return;
-  await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: false });
+  const dir = process.env.COLOR_SCHEME === 'dark' ? path.join(SHOTS, 'oscuro') : SHOTS;
+  fs.mkdirSync(dir, { recursive: true });
+  await page.screenshot({ path: path.join(dir, name + '.png'), fullPage: false });
 }
 
 const escapeRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -85,7 +88,30 @@ const btn = (page, name, exact = true) => page.getByRole('button', { name, exact
 const optionWith = (page, text) => page.locator('button:not([disabled])', { hasText: text }).first();
 
 // Toque del usuario: pasa por aquí para que el registro sea legible; no espera nada por su cuenta.
-async function tap(locator) { await locator.click(); }
+// Medidas (lote 2b7 4): toques del usuario y llamadas a la API por día, y toques de cada paso de la lección.
+const medidas = {};
+let medida = null, paso = null;
+function medir(nombre) { medida = nombre; medidas[nombre] = { toques: 0, llamadas: {}, pasos: {} }; paso = null; }
+function marcarPaso(nombre) { paso = nombre; if (medida) medidas[medida].pasos[nombre] = 0; }
+// Cuenta los clics del usuario (confiables, isTrusted) de toda la página; los toques de tap() son solo una parte.
+async function observar_toques(page) {
+  await page.addInitScript(() => { window.__toques = 0; document.addEventListener('click', e => { if (e.isTrusted) window.__toques++; }, true); });
+}
+async function cerrarMedida(page) {
+  if (medida) medidas[medida].toques_totales = await page.evaluate(() => window.__toques || 0).catch(() => null);
+  medida = null;
+}
+function observar(page) {
+  observar_toques(page);
+  page.on('request', r => {
+    const u = new URL(r.url());
+    if (medida && u.pathname.startsWith('/api/') && r.method() === 'POST') medidas[medida].llamadas[u.pathname] = (medidas[medida].llamadas[u.pathname] || 0) + 1;
+  });
+}
+async function tap(locator) {
+  if (medida) { medidas[medida].toques++; if (paso) medidas[medida].pasos[paso]++; }
+  await locator.click();
+}
 
 async function waitVisible(locator, what, timeout = 20000) {
   try { await locator.first().waitFor({ state: 'visible', timeout }); }
@@ -137,6 +163,7 @@ async function lecciónDePasos(page) {
   ];
   for (let i = 0; i < pasos.length; i++) {
     await waitVisible(page.getByText(new RegExp('paso ' + (i + 1) + ' de ')), 'Paso ' + (i + 1));
+    marcarPaso('paso ' + (i + 1));
     await tap(page.locator('textarea').first());
     await page.locator('textarea').first().fill(pasos[i].predict);
     await tap(btn(page, 'Ver el paso'));
@@ -147,14 +174,16 @@ async function lecciónDePasos(page) {
     await tap(btn(page, 'Siguiente'));
     await page.waitForTimeout(250);
   }
+  marcarPaso('cierre de los pasos');
   await waitVisible(btn(page, 'Ahora lo intento'), '«Ahora lo intento» al terminar los pasos', 20000);
   await shot(page, '28_ahora_lo_intento');
 }
 
 // Sesión de hoy hasta el cierre: respuestas «bien» y «Siguiente»/«Continuar» hasta que aparece la pantalla de cierre.
-async function terminarSesion(page) {
+async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
   const cierre = page.locator('.session-close');
-  for (let k = 0; k < 40 && !(await cierre.count()); k++) {
+  let falloDado = false; // modo «reparacion»: la primera respuesta escrita es un fallo (provoca la reparación), después todo es «bien».
+  for (let k = 0; k < (modo === 'sin_aciertos' ? 120 : 40) && !(await cierre.count()); k++) {
     await page.waitForTimeout(300);
     const sig = page.getByRole('button', { name: /^(Siguiente|Continuar|Seguir)$/ });
     if (await sig.count() && await sig.first().isVisible()) { await sig.first().click(); continue; }
@@ -163,12 +192,67 @@ async function terminarSesion(page) {
     // Límite de comprobaciones por visita: «Seguir con otro tema» sigue el plan de hoy hasta el cierre.
     if (await btn(page, 'Seguir con otro tema').count()) { await btn(page, 'Seguir con otro tema').click(); await page.waitForTimeout(600); continue; }
     if (await btn(page, 'Ahora lo intento').count()) { await btn(page, 'Ahora lo intento').click(); continue; }
+    if (modo === 'sin_aciertos') {
+      // Paso de la lección: predicción escrita, comprobación y, en la opción, la última (no es la correcta de la demostración).
+      if (await btn(page, 'Ver el paso').count() && await btn(page, 'Ver el paso').first().isVisible()) {
+        await page.locator('textarea:visible:not([disabled])').first().fill(respuesta);
+        await btn(page, 'Ver el paso').first().click(); await page.waitForTimeout(300); continue;
+      }
+      if (await btn(page, 'Comprobar que quedó claro').count() && await btn(page, 'Comprobar que quedó claro').first().isVisible()) {
+        await btn(page, 'Comprobar que quedó claro').first().click(); await page.waitForTimeout(300); continue;
+      }
+      // Tras fallos el tutor ofrece seguir: se toma la salida que continúa la sesión.
+      const seguir = page.getByRole('button', { name: /^(Continuar la ruta con pendientes|Volver a aprender esta habilidad|Reintentar comprobación|Seguir con otro tema)$/ });
+      if (await seguir.count() && await seguir.first().isVisible()) { await seguir.first().click(); await page.waitForTimeout(600); continue; }
+      const tarjeta = page.locator('button.option-card:not([disabled])').last();
+      if (await tarjeta.count() && await btn(page, 'Responder').count()) { await tarjeta.click(); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue; }
+    }
     const caja = page.locator('textarea:visible:not([disabled])').first();
-    if (await caja.count() && await btn(page, 'Responder').count()) { await caja.fill(RESPUESTA_BIEN); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue; }
-    const opcion = page.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).first();
+    if (await caja.count() && await btn(page, 'Responder').count()) {
+      const texto = modo === 'reparacion' && !falloDado ? 'mal: no lo veo así' : respuesta;
+      if (modo === 'reparacion' && !falloDado) falloDado = true;
+      await caja.fill(texto); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue;
+    }
+    // «sin aciertos»: en las opciones se elige la última; con «bien» se elige la primera (la correcta de la demostración).
+    const opcion = modo === 'sin_aciertos' ? page.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).last() : page.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).first();
     if (await opcion.count() && await btn(page, 'Responder').count()) { await opcion.click(); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue; }
   }
   await waitVisible(cierre, 'pantalla de cierre de la sesión de hoy', 25000);
+}
+
+
+// Perfil nuevo con la meta de demostración hasta la pregunta del diagnóstico (lote 2b7 2).
+async function crearPerfilConMeta(page, nombre) {
+  await page.getByRole('textbox').first().fill(nombre);
+  await tap(btn(page, 'Crear perfil'));
+  await waitVisible(btn(page, 'Empezar ruta'), 'Empezar ruta');
+  await page.locator('select').first().selectOption({ index: 1 });
+  await page.getByPlaceholder('Ej. Entender el tratamiento superficial').fill(GOAL);
+  await tap(btn(page, 'Empezar ruta'));
+  await waitVisible(btn(page, DIAG_BUTTON), DIAG_BUTTON, 60000);
+  await tap(btn(page, DIAG_BUTTON));
+  await diagnosticar(page, page.url());
+  await tap(page.locator('button', { hasText: /^Empezar por/ }).first());
+}
+
+// Lee el perfil y lo guarda con cambios (solo en pruebas: fija repasos vencidos en un perfil sintético). Devuelve la nueva revisión.
+async function editarPerfil(url, nombre, cambiar) {
+  const lista = await (await fetch(url + 'api/profiles/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+  const perfil = (lista.profiles || []).find(x => x.name === nombre);
+  assert.ok(perfil, 'no existe el perfil ' + nombre);
+  const cargado = await (await fetch(url + 'api/profile/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile_id: perfil.profile_id }) })).json();
+  const store = cargado.store;
+  cambiar(store);
+  const r = await (await fetch(url + 'api/profile/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile_id: perfil.profile_id, store, expected_revision: cargado.revision }) })).json();
+  assert.ok(r.revision, 'no se pudo guardar el perfil de prueba: ' + JSON.stringify(r).slice(0, 200));
+  return r.revision;
+}
+
+async function abrirPerfilNombre(page, nombre) {
+  // Si el servidor ya abre el perfil activo (Hoy), se usa tal cual; si no, se elige en la lista.
+  const perfil = page.getByRole('button', { name: nombre, exact: true });
+  await perfil.or(page.getByRole('button', { name: 'Ver mi camino' })).first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  if (await perfil.count()) { await perfil.click(); await page.getByRole('button', { name: GOAL, exact: true }).click(); }
 }
 
 async function abrirPerfil(page) {
@@ -189,6 +273,8 @@ async function main() {
     {
       const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
       const page = await ctx.newPage();
+      observar(page);
+      medir('día 0 normal (perfil nuevo, diagnóstico, lección por pasos, cierre)');
       await page.goto(url);
       await page.getByRole('textbox').first().fill(PROFILE);
       await tap(btn(page, 'Crear perfil'));
@@ -216,11 +302,76 @@ async function main() {
       await waitVisible(page.getByText('Sin recordatorio por ahora.'), 'día 0: tras la ronda 2 el aviso sigue apagado', 15000);
       await tap(btn(page, 'Terminar'));
       await waitVisible(page.getByText('Listo por hoy ✓', { exact: true }), 'día 0: Hoy con el día cumplido', 15000);
+      await cerrarMedida(page);
       await shot(page, '25_hoy_cumplido');
       registro.push('día 0: «Seguir otros 5 minutos» vuelve al cierre');
       await ctx.close();
     }
 
+
+    // --- Día 0, perfiles de escenarios (lote 2b7 2): sin aciertos, cuatro repasos vencidos y recuerdo a los 9 días. ---
+    {
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      const page = await ctx.newPage();
+      await page.goto(url);
+      // Sin aciertos: todas las respuestas de la sesión son parciales o «no sé»; el cierre no promete nada.
+      await crearPerfilConMeta(page, 'Sin aciertos');
+      await terminarSesion(page, 'no lo tengo claro', 'sin_aciertos');
+      await waitVisible(page.getByText(/^Hoy trabajaste en /), 'sin aciertos: el cierre dice qué se trabajó', 15000);
+      const cierreTexto = await page.locator('.session-close').innerText();
+      assert.ok(!/mal|error|fallaste|incorrect/i.test(cierreTexto), 'sin aciertos: el cierre no usa palabras de culpa: ' + cierreTexto);
+      await shot(page, '22_cierre_sin_aciertos');
+      await tap(btn(page, 'Terminar'));
+      await waitVisible(page.getByText('Hoy', { exact: true }).first(), 'sin aciertos: vuelve a Hoy', 15000);
+      assert.equal(await page.getByText(/repasos? y seguimos/).count(), 0, 'día 0 sin repasos: Hoy no habla de repasos');
+      registro.push('día 0: cierre sin aciertos ni culpa; Hoy sin repasos');
+      await ctx.close();
+    }
+
+
+    {
+      // Cierre tras reparación: la primera respuesta falla, la reparación la resuelve y la sesión cierra.
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      const page = await ctx.newPage();
+      observar(page);
+      await page.goto(url);
+      medir('día con fallo (una respuesta falla, reparación, cierre)');
+      await crearPerfilConMeta(page, 'Tras reparación');
+      await lecciónDePasos(page);
+            await terminarSesion(page, RESPUESTA_BIEN, 'reparacion');
+      await waitVisible(page.getByText(/^(Hoy trabajaste en |Lo que ya puedes hacer|Vas avanzando en)/), 'tras reparación: el cierre dice qué se trabajó', 15000);
+      const cierreTexto = await page.locator('.session-close').innerText();
+      assert.ok(!/mal|error|fallaste|incorrect|atrasad/i.test(cierreTexto), 'tras reparación: el cierre no usa palabras de culpa: ' + cierreTexto);
+      registro.push('día 0: cierre tras reparación sin culpa');
+      await cerrarMedida(page);
+      await ctx.close();
+    }
+    {
+      // Recuerdo a los 9 días: el repaso de este perfil se programa hoy y se responde sin ayuda con el reloj +9.
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      const page = await ctx.newPage();
+      await page.goto(url);
+      await crearPerfilConMeta(page, 'Recuerdo 9 días');
+      await lecciónDePasos(page);
+            await terminarSesion(page);
+      await waitVisible(page.locator('.session-close'), 'recuerdo: cierre del primer día', 25000);
+      await tap(btn(page, 'Seguir otros 5 minutos'));
+      await terminarSesion(page);
+      await waitVisible(page.locator('.session-close'), 'recuerdo: cierre de la ronda 2', 25000);
+      await ctx.close();
+    }
+
+    // Perfil para el escenario de cuatro repasos vencidos: un día cerrado; los repasos se fijan en +9 (lote 2b7 2).
+    {
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      const page = await ctx.newPage();
+      await page.goto(url);
+      await crearPerfilConMeta(page, 'Cuatro repasos');
+      await lecciónDePasos(page);
+      await terminarSesion(page);
+      await waitVisible(page.locator('.session-close'), 'cuatro repasos: cierre del primer día', 25000);
+      await ctx.close();
+    }
     // --- Día +1: un repaso vencido, cierre con «Sin recordatorio» (no insiste). ---
     await stopAndWait();
     url = await startServer(['--resume', '--clock-days', '1']);
@@ -276,7 +427,50 @@ async function main() {
       await ctx.close();
     }
 
+    // --- Día +9: cuatro repasos vencidos (sin entrar a la sesión) y recuerdo sin ayuda a los nueve días (lote 2b7 2). ---
+    await stopAndWait();
+    url = await startServer(['--resume', '--clock-days', '9']);
+    {
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      await ctx.addInitScript(clientClockScript(9));
+      const page = await ctx.newPage();
+      // Perfil sintético: tres repasos vencidos además del que ya hay; Hoy los cuenta y no se entra a la sesión.
+      await editarPerfil(url, 'Cuatro repasos', store => {
+        const g = store.goals[0];
+        g.reviews = Array.isArray(g.reviews) ? g.reviews : [];
+        for (const n of g.nodes.slice(0, 4)) {
+          if (g.reviews.some(r => r && r.id === n.id)) continue;
+          g.reviews.push({ id: n.id, due: Date.now() - 3600000, step: 1, deferrals: [], history: [],
+            question: { prompt: 'Repaso de «' + n.name + '»: explica con tus palabras qué controla este paso.', reference: n.outcome, kind: 'explanation', dimensions: [] } });
+        }
+      });
+      await page.goto(url);
+      await abrirPerfilNombre(page, 'Cuatro repasos');
+      await waitVisible(page.getByText(/^4 repasos y seguimos con /), 'cuatro repasos vencidos: Hoy lo dice sin culpa', 20000);
+      const hoyTexto = await page.locator('.hoy').innerText();
+      assert.ok(!/atrasad|retras|debes|culpa/i.test(hoyTexto), 'cuatro repasos: Hoy no usa palabras de culpa: ' + hoyTexto);
+      await shot(page, '24_cuatro_repasos');
+      registro.push('día +9: cuatro repasos vencidos; Hoy lo dice sin culpa');
+      await ctx.close();
+    }
+    {
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      await ctx.addInitScript(clientClockScript(9));
+      const page = await ctx.newPage();
+      await page.goto(url);
+      await abrirPerfilNombre(page, 'Recuerdo 9 días');
+      await waitVisible(page.getByRole('button', { name: /^(Empezar · unos 5 minutos|Continuar|Seguir donde ibas)$/ }), 'día +9: Hoy ofrece empezar', 20000);
+      await tap(page.getByRole('button', { name: /^(Empezar · unos 5 minutos|Continuar|Seguir donde ibas)$/ }).first());
+      await terminarSesion(page);
+      await waitVisible(page.getByText('Lo recordaste 9 días después'), 'día +9: el cierre dice que lo recordó a los 9 días', 15000);
+      await waitVisible(page.getByText(/sin ayuda\.$/), 'día +9: el recuerdo se dice sin ayuda', 15000);
+      await shot(page, '27_recuerdo_9_dias');
+      registro.push('día +9: «Lo recordaste 9 días después» sin ayuda');
+      await ctx.close();
+    }
+
     console.log('recorridos de días:\n  - ' + registro.join('\n  - ') + '\n  tiempo ' + (Date.now() - started) + ' ms');
+    for (const [nombre, m] of Object.entries(medidas)) console.log('medida ' + nombre + ': ' + m.toques_totales + ' clics del usuario (' + m.toques + ' con tap()); llamadas ' + JSON.stringify(m.llamadas) + '; toques por paso ' + JSON.stringify(m.pasos));
     console.log('browser_days_v1: OK');
   } finally {
     if (browser) await browser.close();
