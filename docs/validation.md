@@ -1014,3 +1014,7 @@ Pruebas que cambian y por qué:
 - `tests/session_close.test.js`: sin aciertos, la frase es solo «Hoy trabajaste en X.» y «Mañana: …» va en su propio párrafo (2b5 2).
 
 Resultados de esta sección: `tests/browser_days.test.js` pasa en la ejecución de control; ver el resumen final del lote para `browser_flow` y `browser_days` cinco veces y `run_ci`.
+
+## Lote 2b7 (cola de 2b6)
+
+- **1. Mañana coherente (`web/88-hoy-camino.js`, `tests/hoy_manana.test.js`).** Una sola función (`closeTomorrowText(closeTomorrow(goal))`) decide la línea «Mañana» del cierre y de Hoy cumplido. La divergencia de las capturas 23 y 25 vino de estado distinto: la «ronda 2» de «Seguir otros 5 minutos» programó el repaso, así que las dos capturas se tomaron en estados diferentes. Hoy cumplido ya no pinta «Seguimos con X» encima de «Listo por hoy ✓». Prueba vista fallar antes (`Hoy cumplido no dice «Seguimos con»`) y pasar después. Sin llamadas al modelo (`modelCalls` = 0).

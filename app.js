@@ -2769,9 +2769,10 @@ function dashboard(){
  else if(activeRepair)line='Hay una reparación a medias. La siguiente acción la continúa';
  else if(offered)line='Antes de enseñarte, veamos qué ya sabes en unas pocas preguntas';
  else line=(reviewsToday?`${reviewsToday} ${reviewsToday===1?'repaso':'repasos'} y seguimos con `:'Seguimos con ')+(topic?topic.name:'tu ruta');
- card.append(E('p',line));
  // Lote 2b2 C: con el plan de hoy terminado, Hoy dice «Listo por hoy ✓», lo de mañana y «Seguir otros 5 minutos».
+ // Lote 2b7 1: en ese estado no se dice «Seguimos con X» encima de «Listo por hoy ✓».
  const dayDone=!blockedByOther&&!activeRepair&&Boolean(dailyToday(goal))&&!dailyCurrent(goal);
+ if(!dayDone)card.append(E('p',line));
  if(dayDone)hoyDayDone(card,goal);
  let primary;
  if(dayDone)primary=null;
