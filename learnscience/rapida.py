@@ -49,7 +49,9 @@ def calls_left():
 
 
 def _ready(item, now):
-    return item['seen_at'] is None or now - int(item['seen_at']) >= BRIEF_REPEAT_NS
+    # Lote 2f 5: una pregunta está lista mientras no tenga respuesta. Se marca vista al responder, no al servirla;
+    # una respondida se retira de la reserva (su fila se conserva para que un reintento devuelva el mismo resultado).
+    return item.get('result') is None
 
 
 def brief_status(data):
@@ -57,7 +59,7 @@ def brief_status(data):
     now = time.time_ns()
     items = core.memory().load_brief_items(profile_id, goal_id)
     left = calls_left()
-    return {'schema_version': BRIEF_VERSION, 'reserve': sum(1 for i in items if _ready(i, now)), 'stored': len(items),
+    return {'schema_version': BRIEF_VERSION, 'reserve': sum(1 for i in items if _ready(i, now)), 'stored': sum(1 for i in items if _ready(i, now)),
             'calls_left': left, 'can_refill': left > BRIEF_FREE_CALLS}
 
 
@@ -66,8 +68,6 @@ def brief_next(data):
     profile_id, goal_id = _ids(data)
     now = time.time_ns()
     items = [i for i in core.memory().load_brief_items(profile_id, goal_id) if _ready(i, now)][:BRIEF_PICK]
-    if items:
-        core.memory().mark_brief_seen(profile_id, [i['item_id'] for i in items], now)
     return {'schema_version': BRIEF_VERSION, 'items': [i['public'] for i in items]}
 
 
@@ -102,7 +102,7 @@ def brief_refill(data):
     ready = sum(1 for i in items if _ready(i, now))
     if ready >= BRIEF_MIN_RESERVE:
         return {'schema_version': BRIEF_VERSION, 'added': 0, 'skipped': 'reserva'}
-    if len(items) >= BRIEF_MAX:
+    if ready >= BRIEF_MAX:
         return {'schema_version': BRIEF_VERSION, 'added': 0, 'skipped': 'llena'}
     if calls_left() <= BRIEF_FREE_CALLS:
         return {'schema_version': BRIEF_VERSION, 'added': 0, 'skipped': 'cuota'}
@@ -119,7 +119,7 @@ def brief_refill(data):
     raw_items = raw.get('items') if isinstance(raw, dict) else None
     if not isinstance(raw_items, list):
         return {'schema_version': BRIEF_VERSION, 'added': 0, 'skipped': 'sin_preguntas'}
-    room = BRIEF_MAX - len(items)
+    room = BRIEF_MAX - ready  # lote 2f 5: solo cuentan las preguntas sin responder
     validated, seen = [], set()
     for raw_item in raw_items:
         if len(validated) >= min(room, BRIEF_REFILL):
