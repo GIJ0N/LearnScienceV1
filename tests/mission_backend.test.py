@@ -192,6 +192,16 @@ class Lote3dNueve(Base):
         self.assertIn(rec['mission']['mode'], misiones.MODES)
         self.assertNotIn('Ajusta el horno', rec['mission']['observe'])
 
+    def test_only_the_newest_open_mission_survives_a_load(self):
+        self.goal['missions'] = [
+            {'id': 'old', 'node_id': 'n1', 'place': 'casa', 'status': 'open', 'created_at': 1000, 'expires_at': 10**13, 'mission': dict(CORE)},
+            {'id': 'new', 'node_id': 'n1', 'place': 'casa', 'status': 'open', 'created_at': 2000, 'expires_at': 10**13, 'mission': dict(CORE)},
+        ]
+        self.mem.save(self.pid, {'goals': [self.goal]})
+        recs = {r['id']: r for r in self.mem.load(self.pid)['store']['goals'][0]['missions']}
+        self.assertEqual(recs['new']['status'], 'open')
+        self.assertEqual(recs['old']['status'], 'closed', 'una sola abierta por meta')
+
     def test_a_mission_can_report_itself_as_content(self):
         from learnscience import lecciones
         out = lecciones.report_content({'profile_id': self.pid, 'goal_id': 'g1', 'node_id': 'n1', 'kind': 'mission',

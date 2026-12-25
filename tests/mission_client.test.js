@@ -64,7 +64,7 @@ async function main() {
     assert.equal(s.children.length, 0);
   });
   await check('con una misión abierta no hay oferta', () => {
-    const s = sec(); policy.missionOfferLine(s, goal({ missions: [{ id: 'mo', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW - DAY, expires_at: NOW + DAY, mission: MISSION, predicted: null, observed: null }] }), NOW);
+    const s = sec(); policy.missionOfferLine(s, goal({ missions: [{ id: 'mo', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW - 4 * DAY, expires_at: NOW + DAY, mission: MISSION, predicted: null, observed: null }] }), NOW);
     assert.equal(s.children.length, 0);
   });
 
@@ -201,6 +201,20 @@ async function main() {
     assert.ok(allText(box).includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso en el reporte');
   });
 
+  await check('una misión caducada se cierra y deja de contar como abierta', () => {
+    const rec = { id: 'cad', node_id: 'n1', place: 'casa', status: 'open', created_at: NOW - 15 * DAY, expires_at: NOW - DAY, mission: MISSION, predicted: null, observed: null };
+    const g = goal({ missions: [rec] });
+    assert.equal(policy.missionOpen(g, NOW), null, 'no hay misión abierta');
+    assert.equal(rec.status, 'closed', 'queda cerrada');
+  });
+  await check('la tarjeta del reporte no aparece el mismo día en que se hizo la misión', () => {
+    const g = goal({ missions: [{ id: 'hoy', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW - 600000, expires_at: NOW + DAY, mission: MISSION, predicted: 'Subirá', observed: null, verdict: null, shown_day: null }] });
+    assert.equal(policy.missionReportCard(sec(), g, NOW), null, 'hoy no se pide el reporte');
+  });
+  await check('Mi camino no cuenta una misión abierta que aún no se reportó', () => {
+    const g = goal({ missions: [{ id: 'ab', node_id: 'n1', place: 'casa', status: 'open', created_at: NOW - 5 * DAY, expires_at: NOW + DAY, mission: MISSION, predicted: 'a', observed: null, verdict: null }] });
+    assert.equal(policy.missionCaminoLine(g), null);
+  });
   await check('aceptar la misión crea un registro abierto y solo eventos MISSION_* sin evidencia', () => {
     const g = goal();
     const before = footprint(g);
