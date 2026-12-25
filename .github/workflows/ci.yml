@@ -357,6 +357,7 @@ jobs:
       - name: Run field mission tests (field_mission_v1)
         run: |
           python tests/mission_backend.test.py
+          python tests/mission_text.test.py
           node tests/mission_client.test.js
           node tests/case_quick.test.js
 

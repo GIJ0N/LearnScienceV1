@@ -8,37 +8,36 @@ cobertura, ni como repaso, ni como calendario de temas.
 
 - El dueño trabaja junto a una cabina de pintura electrostática con horno y alto voltaje. Una misión solo puede
   **mirar, preguntar, leer datos ya existentes o explicar**. Nunca intervenir.
-- Validador propio (`learnscience/misiones.py`, `validated_mission`), distinto del de retos. Rechaza cualquier
-  verbo de intervención (tocar, ajustar, subir, bajar, abrir, encender, apagar, medir con contacto, limpiar,
-  desmontar, probar, cambiar, entrar, acercar, mover, operar, pulsar, presionar, tomar, cargar…) en cualquier forma:
-  infinitivo, imperativo, tú o usted, y con enclíticos («ajústala», «súbele»). La normalización quita acentos y
-  compara por raíz de palabra.
-- Se permiten dos cosas: una intervención **negada** («no toques nada», «sin tocar nada», «nada de ajustar») y un
-  **participio de estado** tras «está» o «están» («el horno está encendido»).
-- Si el texto no tiene un verbo permitido (mirar, observar, ver, preguntar, pedir, leer, consultar, anotar, comparar,
-  escuchar, explicar, contar) o el verbo no corresponde al modo, se rechaza.
-- Ante la duda se rechaza. Hay un reintento con el motivo; si vuelve a fallar, se usa una **plantilla segura** del
-  perfil de dominio, sin modelo y sin mostrar error.
+- Desde el lote 3c **el servidor no llama al modelo para una misión**. Una misión es la identidad
+  `{mode, detail_id, variant, node_id}`: el modo, el detalle y la variante salen de listas cerradas escritas en
+  `learnscience/misiones.py`. Ningún texto de la misión sale del modelo ni de un archivo importado.
+- Lo único variable es el nombre del tema, como etiqueta entre « » dentro de una frase fija
+  («…algo que tenga que ver con «Fosfatado y enjuague»…»). Nunca es objeto de un verbo.
+  `misiones.etiqueta_tema` quita caracteres de control e invisibles, quita « » y < >, colapsa espacios y recorta a 60
+  caracteres con «…». El texto se pinta con `textContent`, nunca como HTML.
+- Los textos fijos se revisan a mano. `tests/mission_text.test.py` comprueba que el tema va siempre entre « » y que,
+  con nombres hostiles, el resto del texto no cambia.
 
-## Quién escribe el texto (lote 3b, punto 1)
+## Quién escribe el texto (lote 3c)
 
-El modelo **no escribe instrucciones**. Devuelve solo `{mode, thing, detail}`: `thing` es qué cosa (sustantivo con
-artículo, ≤50 caracteres, ≤7 palabras) y `detail` en qué fijarse o de qué preguntar (mismo formato). El servidor compone
-`title`, `predict`, `observe`, `report` y `minutes` con textos fijos por modo (2 o 3 variantes por campo, elegidas de
-forma determinista por los huecos: `misiones.compose_mission`). Los campos de texto libre que el modelo añada se ignoran.
-La plantilla segura usa huecos fijos (`misiones._template_for`).
-
-Validador de huecos (`misiones.validated_hole`, lista de lo permitido): empieza por artículo (el, la, los, las, un, una);
-solo letras, dígitos, espacio, guion, % y °; ≤50 caracteres y ≤7 palabras; sin conectores (y, o, que, si, para, sin, desde…);
-sin «dentro», «interior», «debajo», «puerta», «guarda», «barrera» ni «contacto»; sin enclíticos ni infinitivos ni gerundios
-(salvo una lista corta de sustantivos); y la lista de intervención como segunda capa. Un rechazo se reintenta una vez; después
-sale la plantilla segura.
+- **Modo** (`observar`, `preguntar`, `leer_dato`, `explicar`). En trabajo y casa, los cuatro. En «Todavía en ningún
+  lado», solo `leer_dato` (en un libro, manual o video) y `explicar`.
+- **Detalle** (`misiones.DETAILS`): 6 entradas por modo, válidas para cualquier meta. Su identificador es
+  `modo.número`, p. ej. `observar.2`.
+- **Variante**: 0 o 1, con dos redacciones fijas por modo y lugar.
+- **Selección**: determinista por meta, tema y número de misiones de la meta (`misiones._choose`). No repite modo+detalle
+  de la meta hasta agotar la lista. «Otra» cambia de modo y no vuelve a ofrecer el anterior.
+- En trabajo, `observar` y `leer_dato` llevan siempre «Desde donde se permite estar y sin tocar nada». El aviso fijo
+  «Solo mira, pregunta o lee…» sigue visible en el lugar de trabajo.
+- **Predicción en dos campos**: «¿Qué vas a mirar? / ¿A quién le preguntas? / ¿Qué vas a leer? / ¿A quién se lo
+  explicas?» según el modo (≤120, obligatorio) y «¿Qué crees que encontrarás?» (≤400, obligatorio).
+- El reporte se guarda con «¿Qué viste?» (≤600) y se compara con la predicción.
 
 ## Qué sale al modelo
 
-Solo: nombre de la meta, nombre del tema, su resultado esperado, lugar (`trabajo`, `casa`, `ninguno`) y perfil de
-dominio, más las reglas de salida. **No salen** casos, predicciones, observaciones, reportes, respuestas ni causas.
-Lo prueba `tests/mission_backend.test.py` leyendo el cuerpo HTTP que llegaría al proveedor (urllib parchado).
+Nada. Una misión no llama al modelo. `tests/mission_backend.test.py` lo comprueba con el proveedor y `urllib` prohibidos:
+si una misión intenta llegar a un proveedor, la prueba falla. Lo que escribe la persona (plan, predicción, reporte, causa)
+tampoco sale del PC.
 
 ## Datos
 
