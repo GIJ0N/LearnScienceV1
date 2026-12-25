@@ -112,8 +112,9 @@ function elegirAccion(r, snap) {
 async function ejecutar(page, accion, r, ctl) {
   const snap = await snapshot(page);
   const clicarVisible = async (nombre) => {
-    const b = btn(page, nombre);
-    if (await b.count() && await b.first().isVisible() && await b.first().isEnabled()) { await b.first().click(); return true; }
+    // Lote 2f 13: el primer botón con ese nombre puede estar oculto (otra pantalla); se usa el primero visible y habilitado.
+    const b = btn(page, nombre), n = await b.count();
+    for (let i = 0; i < n; i++) { const el = b.nth(i); if (await el.isVisible() && await el.isEnabled()) { await el.click(); return true; } }
     return false;
   };
   const responder = async texto => {
@@ -161,7 +162,7 @@ async function ejecutar(page, accion, r, ctl) {
       const candidatos = snap.buttons.filter(t => !/^(Responder|Comprobar|Enviar mi respuesta)$/.test(t));
       if (!candidatos.length) return null;
       // Lote 2f 13: la persona que avanza pulsa con más frecuencia la salida hacia delante (Siguiente, Continuar, Seguir, Empezar, Terminar).
-      const adelante = candidatos.filter(t => /^(Siguiente|Continuar|Seguir|Empezar|Terminar)$/.test(t));
+      const adelante = candidatos.filter(t => /^(Siguiente|Continuar|Seguir|Empezar|Terminar|Volver a la pregunta|Saltar la comprobación)$/.test(t));
       const lista = adelante.length && r() < 0.6 ? adelante : candidatos;
       const nombre = lista[Math.floor(r() * lista.length)];
       if (await clicarVisible(nombre)) return 'botón «' + nombre + '»';
@@ -243,7 +244,11 @@ async function recorrer(browser, seed) {
       if (snap0.error) { motivo = 'error visible de la app: «' + snap0.error + '»'; break; }
       // Estudio sin cierre: 45 toques de estudio seguidos (cuando la persona solo avanza) sin llegar a un cierre.
       if (snap0.study && !snap0.closing) estudioSeguido += 1; else estudioSeguido = 0;
-      if (estudioSeguido > STUDY_LIMIT) { const est = await page.evaluate(() => { try { const x = g(); const c = dailyCurrent(x); return JSON.stringify({ modo: x.session.mode, nodo: x.session.node, direct: Boolean(x.session.direct), bloque: c && c.kind, bloque_estado: c && c.status, aprendizaje: c && c.learn_end ? c.learn_end : null, pagina: page }); } catch (e) { return 'sin estado'; } }).catch(() => ''); motivo = STUDY_LIMIT + ' toques de estudio seguidos sin llegar a un cierre · estado ' + est + ' · pantalla: «' + snap0.heading + '» · ' + snap0.texts.slice(0, 5).join(' | ').slice(0, 300) + ' · botones: ' + snap0.buttons.slice(0, 10).join(' | ') + ' · pregunta: ' + String(snap0.question || '').slice(0, 120) + ' · contestable: ' + snap0.answerable; break; }
+      if (estudioSeguido > STUDY_LIMIT) {
+        const est = await page.evaluate(() => { try { const x = g(); const c = dailyCurrent(x); return JSON.stringify({ modo: x.session.mode, nodo: x.session.node, direct: Boolean(x.session.direct), rung: x.session.direct ? x.session.direct.rung : null, bloque: c && c.kind, bloque_estado: c && c.status }); } catch (e) { return 'sin estado'; } }).catch(() => '');
+        motivo = STUDY_LIMIT + ' toques de estudio seguidos sin llegar a un cierre · estado ' + est + ' · pantalla: «' + snap0.heading + '» · ' + snap0.texts.slice(0, 5).join(' | ').slice(0, 300) + ' · botones: ' + snap0.buttons.slice(0, 10).join(' | ') + ' · pregunta: ' + String(snap0.question || '').slice(0, 120) + ' · contestable: ' + snap0.answerable;
+        break;
+      }
       // Mismo encabezado y pregunta varias veces seguidas después de responder, sin explicación nueva.
       const firma = snap0.heading + ' | ' + snap0.question;
       if (snap0.question && firma === ultimoMismo && ultimaRespuesta) { mismoSeguido += 1; } else if (firma !== ultimoMismo) { mismoSeguido = 0; }
