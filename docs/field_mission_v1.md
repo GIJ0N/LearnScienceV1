@@ -159,3 +159,13 @@ Instantánea generada por `tests/mission_templates.test.py` con los huecos «las
 | report | 2 | Qué parte del espesor del polvo te costó más explicar. |
 
 <!-- plantillas:fin -->
+
+## Límites conocidos (lote 3b)
+
+- Un verbo sin enclítico, sin conector ni lugar de riesgo, y fuera de la lista de intervención, sí pasa el validador de
+  huecos: «la pieza desbloquea», «el horno brinca», «el panel detén», «el polvo sacude» se aceptan como `thing` o `detail`.
+  La defensa es estructural (artículo inicial, sin conectores, enclíticos ni gerundios), y los textos fijos siempre van
+  con sus propios verbos. No se amplía la lista de verbos, por decisión del lote. Queda abierto: un filtro de categoría
+  gramatical sería el siguiente paso si el dueño lo pide.
+- Falsos rechazos documentados en `tests/mission_holes.test.py` y `tests/mission_adversarial.test.py`: «la hoja de cálculo»,
+  «el bajo eléctrico», «la tasa de cierre», «la pronunciación de las vocales» y «el bucle del programa».
