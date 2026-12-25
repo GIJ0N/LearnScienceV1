@@ -54,7 +54,7 @@ function answer(g, phase, text) {
   // 1. Primer fallo: enseñanza directa, no reparación completa; el fallo se registra como fallo de aprendizaje.
   const g = attach(goal('COMPREHENSION'));
   answer(g, 'COMPREHENSION', 'falta la carga del polvo');
-  assert.equal(g.session.short_fails['a|COMPREHENSION'], 1, 'el primer fallo debe contarse');
+  assert.equal(g.session.short_fails['a'], 1, 'el primer fallo debe contarse');
   assert.equal(g.session.short_offer.offer, false, 'el primer fallo no ofrece dos opciones');
   assert.ok(g.session.direct && g.session.direct.trigger === 'first_error', 'el primer fallo debe abrir la enseñanza directa');
   assert.equal(calls.filter(c => c.route === '/api/context/create').length, 0, 'el primer fallo no abre la reparación completa');
@@ -72,10 +72,10 @@ function answer(g, phase, text) {
   assert.equal(acierto.is_independent, false, 'tras la explicación el acierto no es independiente');
 
   // 3. Segundo fallo de la misma idea en la visita: dos opciones y ninguna explicación nueva.
-  g.session.short_fails = { 'a|COMPREHENSION': 1 };
+  g.session.short_fails = { 'a': 1 };
   const antesEventos = g.events.length;
   answer(g, 'COMPREHENSION', 'falta otra parte');
-  assert.equal(g.session.short_fails['a|COMPREHENSION'], 2, 'el segundo fallo debe contarse');
+  assert.equal(g.session.short_fails['a'], 2, 'el segundo fallo debe contarse');
   assert.equal(g.session.short_offer.offer, true, 'el segundo fallo ofrece dos opciones');
   assert.equal(g.session.direct, null, 'el segundo fallo no abre otra enseñanza directa');
   assert.equal(calls.filter(c => c.route === '/api/context/create').length, 0, 'la oferta no abre la reparación por sí sola');
@@ -85,7 +85,7 @@ function answer(g, phase, text) {
   // 4. Un acierto de la misma idea limpia el contador y la oferta.
   answer(g, 'COMPREHENSION', 'Bien: el curado depende del espesor');
   assert.equal(g.session.short_offer, null, 'un acierto limpia la oferta');
-  assert.equal(g.session.short_fails['a|COMPREHENSION'], undefined, 'un acierto reinicia el contador de la idea');
+  assert.equal(g.session.short_fails['a'], undefined, 'un acierto reinicia el contador de la idea');
 
   // 5. Fallo de prerrequisito: sigue el flujo existente y no entra en la reparación corta.
   const h = attach(goal('COMPREHENSION'));
@@ -123,5 +123,12 @@ function answer(g, phase, text) {
   assert.equal(nn.session.mode, 'DIAGNOSTIC', 'sin etapa siguiente la sesión vuelve al tablero');
   assert.ok(nn.reviews.some(r => r && r.id === 'a'), 'lo no demostrado queda programado para otra pregunta');
   assert.equal(evidence(nn).at(-1).is_independent, false, 'el fallo no crea independencia');
+  // 4. Lote 2b2 D: el segundo fallo de la misma idea en la visita ofrece «Trabajarlo a fondo» aunque sea en otra etapa.
+  const otra = attach(goal('COMPREHENSION'));
+  answer(otra, 'COMPREHENSION', 'falta la carga del polvo');
+  assert.equal(otra.session.short_offer.offer, false, 'el primer fallo no ofrece dos opciones');
+  answer(otra, 'GUIDED', 'falta otra parte');
+  assert.equal(otra.session.short_fails['a'], 2, 'un fallo en otra etapa cuenta para la misma idea');
+  assert.equal(otra.session.short_offer.offer, true, 'el segundo fallo en otra etapa ofrece dos opciones');
   console.log('short_repair: OK');
 })().catch(e => { console.error('short_repair FALLO: ' + e.message); process.exit(1); });

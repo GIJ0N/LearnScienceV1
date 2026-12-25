@@ -673,15 +673,24 @@ async function main() {
     });
 
     await stage('fallo en la etapa guiada y siguiente etapa', url, page, async () => {
-      // Lote 2b (1): el primer fallo de la etapa guiada abre su explicación corta y luego sigue con la independiente.
+      // Lote 2b2 D: el segundo fallo de la misma idea en la visita (aquí en la etapa guiada) ofrece trabajarla a fondo
+      // o seguir y volver otro día; no abre otra explicación corta.
       await waitVisible(page.getByText('Si la pieza no está conectada a tierra'), 'pregunta guiada', 25000);
       await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
-      await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo guiado', 25000);
+      await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del segundo fallo', 25000);
       await tap(btn(page, 'Continuar'));
-      await waitVisible(page.getByText('Vamos a construirlo'), 'explicación corta de la etapa guiada', 25000);
-      await recorrerEnseñanzaDirecta(page);
-      await waitVisible(page.getByText('Explica por qué la humedad en la pieza'), 'etapa independiente tras la explicación guiada', 25000);
-      assert.equal(await btn(page, 'Trabajarlo a fondo (unos 5 minutos)').count(), 0, 'un primer fallo de la fase no ofrece dos opciones');
+      await waitVisible(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'), 'oferta de trabajarlo a fondo tras el segundo fallo', 25000);
+      assert.equal(await page.getByText('Vamos a construirlo').count(), 0, 'el segundo fallo abrió otra explicación corta');
+      assert.equal(await btn(page, 'Seguir y volver otro día').count(), 1, 'la oferta no ofrece seguir y volver otro día');
+      await shot(page, '16_segundo_fallo_oferta');
+      // Se elige trabajarlo a fondo: abre la reparación completa del tema y la sesión sigue desde ahí.
+      await tap(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'));
+      await page.waitForTimeout(800);
+      // Reparación completa: se atiende mientras haya «Evaluar esta etapa» o una respuesta pendiente (acotado).
+      for (let k = 0; k < 8; k++) {
+        if (await btn(page, 'Evaluar esta etapa').count()) { await answerRepairStep(page, 'Evaluar esta etapa', 'Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.'); await page.waitForTimeout(800); continue; }
+        break;
+      }
     });
 
     await stage('acierto y fin del tema', url, page, async () => {

@@ -82,7 +82,7 @@ function validateTransition(goal,id,phase,result,prepared){
 // Lote 2 (límite de la visita): solo cuentan los intentos de práctica; reparación, enseñanza directa y confirmación no gastan el límite.
 function countsTowardBudget(validated){return !(validated&&(validated.episode||validated.confirmation))}
 function commitTransition(goal,id,phase,answer,result,event,validated){
- milestone=null;closure=null;let s=goal.session,st=state(goal,id);s.hints=0;s.hint_level_max=null;if(event.result==='CORRECT'){s.short_offer=null;if(s.short_fails)delete s.short_fails[id+'|'+phase]}if(s.stuck&&s.stuck.node_id===id)s.stuck=null;if(s.adaptive){if(phase!=='REVIEW'){s.adaptive.reviews=0;if(countsTowardBudget(validated))s.adaptive.attempts=(s.adaptive.attempts||0)+1}}st.confidence=verified(goal,id)?'verified':'unverified';
+ milestone=null;closure=null;let s=goal.session,st=state(goal,id);s.hints=0;s.hint_level_max=null;if(event.result==='CORRECT'){s.short_offer=null;if(s.short_fails)delete s.short_fails[id]}if(s.stuck&&s.stuck.node_id===id)s.stuck=null;if(s.adaptive){if(phase!=='REVIEW'){s.adaptive.reviews=0;if(countsTowardBudget(validated))s.adaptive.attempts=(s.adaptive.attempts||0)+1}}st.confidence=verified(goal,id)?'verified':'unverified';
  if(validated.episode){let episode=transitionRepairEpisode(goal,validated.episode,event);st.confidence=verified(goal,id)?'verified':'unverified';save();render();return Boolean(episode)}
  if(s.adaptive?.attempts>=MAX_NODE_ATTEMPTS&&phase!=='REVIEW'){if(ladderCapOffer(goal,id,phase,event,result))return true;if(visitCapClosure(goal,id,event))return true;dailyTurn(goal,()=>chooseNext(goal,{focus:id,reselect:true}));return true}
  if(validated.confirmation){

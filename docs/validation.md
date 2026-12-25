@@ -959,3 +959,9 @@ Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obli
 - `docs/session_close_v1.md` describe el contenido del cierre. `sessionCloseCard` (web/86) muestra lo que ya puedes hacer con su prueba (sin ayuda / con apoyo), el recuerdo de N días, «Mañana» sin la pregunta del repaso, la hora y «Seguir otros 5 minutos».
 - `tests/session_close.test.js` fija las reglas puras. `tests/discrimination_daily.test.js`: el literal «Aciertos: 0.» de Hoy se cambió por «Listo por hoy» porque la especificación quita el recuento de Hoy; la aserción negativa (no mostrar un acierto de discriminación como dominio) se mantiene.
 - `tests/browser_flow.test.js` (día siguiente): cierre, hora elegida y «Listo por hoy ✓» en Hoy.
+
+## Lote 2b2 D: segundo fallo de la misma idea
+
+- `startShortRepair` (web/40) cuenta los fallos por tema durante la visita (clave `short_fails[tema]`), en cualquier etapa COMPREHENSION/GUIDED/INDEPENDENT/INTEGRATE. Un acierto de la misma idea reinicia el contador. El primer fallo sigue abriendo la enseñanza directa; el segundo ofrece «Trabajarlo a fondo (unos 5 minutos)» o «Seguir y volver otro día».
+- `tests/short_repair.test.js`: las claves pasan de «tema|fase» a «tema»; caso nuevo con un segundo fallo en otra etapa.
+- `tests/browser_flow.test.js`: la etapa guiada ahora es el segundo fallo y comprueba la oferta (y que no abre otra explicación). Se elige «Trabajarlo a fondo» y se atiende la reparación completa con «Evaluar esta etapa». La aserción anterior («un primer fallo de la fase no ofrece dos opciones») se sustituye por esta; el primer fallo sigue comprobándose en su propia etapa. Con la clave antigua por fase, la oferta no aparece y la prueba falla.
