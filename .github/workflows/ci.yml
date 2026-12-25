@@ -289,6 +289,9 @@ jobs:
       - name: Test the dead ends of the walkthrough in a real browser (simulated provider)
         run: node tests/browser_callejones.test.js
 
+      - name: Walk through the app with a seeded unpredictable persona in a real browser (simulated provider)
+        run: node tests/browser_walk.test.js
+
       - name: Check that app.js is built from web parts
         run: |
           python tools/build_app_js.py --check

@@ -880,7 +880,20 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
         return _beto_start()
     if schema is reparacion.BETO_TURN_SCHEMA:
         return _beto_turn()
-    raise ValueError('DEMO: esta operación no está en el simulador del recorrido; no se llamó a ningún proveedor.')
+    # Lote 2f 13: actividad por criterios («Practicar opción + explicación»): paquete válido, sin clave fuera del servidor.
+    if schema is core.CRITERION_ACTIVITY_PROVIDER_SCHEMA:
+        return {'schema_version': 'criterion_assessment_v1', 'type': 'multiple_choice_explanation', 'phase': 'INDEPENDENT',
+                'prompt': '¿Qué hace el desengrase alcalino antes del fosfatado?',
+                'options': [{'id': 'a', 'text': 'Quita el aceite y el polvo de la pieza'}, {'id': 'b', 'text': 'Da color a la capa final'}, {'id': 'c', 'text': 'Endurece el polvo en el horno'}],
+                'correct_option_id': 'a',
+                'criteria': [{'criterion_id': 'option_choice', 'observable_dimension': 'recognition', 'required': True, 'description': 'Elegir la opción correcta'},
+                             {'criterion_id': 'explanation', 'observable_dimension': 'conceptual', 'required': True, 'description': 'Explicar por qué el aceite impide que la capa se fije'}],
+                'help': {'enabled': True, 'critical': False}, 'variant': 'desengrase-opcion-1', 'explanation_reference': 'El aceite y el polvo impiden que el fosfatado y la pintura se adhieran.'}
+    if schema is core.CRITERION_EXPLANATION_SCHEMA:
+        return {'status': 'SATISFIED', 'observation': 'La explicación recoge la idea principal.'}
+    # Lote 2f 13: el mensaje dice qué esquema falta (nombre del esquema en su módulo), para cubrirlo sin adivinar.
+    nombre = next((f'{m.__name__}.{k}' for m in (practica, reparacion, diagnostico, autentico, core) for k, v in vars(m).items() if v is schema and k.endswith('SCHEMA')), 'desconocido')
+    raise ValueError('DEMO: esta operación no está en el simulador del recorrido (esquema ' + nombre + '); no se llamó a ningún proveedor.')
 
 
 class FlowHandler(app.Handler):

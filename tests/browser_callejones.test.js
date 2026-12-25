@@ -192,12 +192,55 @@ async function callejonExplicacionPendiente(browser, registro) {
   }
 }
 
+// Punto 13 (hallazgo del recorrido impredecible, semilla 2): salir de la práctica por criterios y volver a la
+// ruta no debe dejar la sesión en el modo CRITERIA. Antes, «Continuar» pintaba una pregunta de integración con la
+// fase CRITERIA y «Corregir evaluación» lanzaba «La fase no corresponde al contrato de la actividad».
+async function callejonModoCriterios(browser, registro) {
+  const srv = await startServer('criterios');
+  const ctx = await browser.newContext({ viewport: VIEW });
+  const page = await ctx.newPage();
+  const problemas = [];
+  page.on('pageerror', e => problemas.push('pageerror: ' + e.message));
+  page.on('dialog', d => d.accept());
+  try {
+    await page.goto(srv.url);
+    await primerDiaConDiagnostico(page, srv.url);
+    await page.getByRole('button', { name: /^Empezar por/ }).first().click();
+    await page.waitForTimeout(1200);
+    assert.ok(await pulsar(page, 'Salir a Hoy'), 'no se puede salir de la lección a Hoy');
+    await page.waitForTimeout(900);
+    await page.getByRole('button', { name: 'Más', exact: true }).first().click();
+    await page.waitForTimeout(800);
+    assert.ok(await btn(page, 'Practicar opción + explicación').count(), 'Más no ofrece «Practicar opción + explicación»');
+    await btn(page, 'Practicar opción + explicación').first().click();
+    await page.waitForTimeout(1500);
+    assert.ok(await btn(page, 'Volver a la ruta').count(), 'la práctica por criterios no ofrece «Volver a la ruta»');
+    await btn(page, 'Volver a la ruta').first().click();
+    await page.waitForTimeout(1200);
+    await page.getByRole('button', { name: 'Hoy', exact: true }).first().click();
+    await page.waitForTimeout(900);
+    assert.ok(await pulsar(page, 'Continuar'), 'Hoy no ofrece «Continuar» tras volver de la práctica');
+    await page.waitForTimeout(1500);
+    const botones = await visibleButtons(page);
+    assert.ok(!botones.includes('Responder') || botones.includes('Ver el paso') || botones.includes('Ahora lo intento'), 'tras volver de la práctica la sesión pinta una pregunta sin pasar por la lección: ' + botones.join(' | '));
+    assert.deepEqual(problemas, [], 'errores de la página tras volver de la práctica por criterios');
+    registro.push('modo criterios: volver a la ruta no deja una pregunta con fase CRITERIA');
+  } catch (e) {
+    e.message += '\n  visible: ' + (await visibleText(page).catch(() => [])).slice(0, 8).join(' | ');
+    throw e;
+  } finally {
+    await ctx.close();
+    if (srv.proc.exitCode === null) srv.proc.kill('SIGINT');
+  }
+}
+
 async function main() {
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const registro = [];
   try {
     await callejonExplicacionPendiente(browser, registro);
+    await callejonModoCriterios(browser, registro);
   } finally {
     await browser.close();
   }
