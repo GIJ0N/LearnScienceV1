@@ -166,5 +166,34 @@ class WorkplacePhrase(unittest.TestCase):
         self.assertEqual(misiones.intervention_hits(self.PHRASE + ' mira algo.'), [])
 
 
+class WorkplaceWording(unittest.TestCase):
+    """Lote 3d, punto 6: en trabajo, preguntar y explicar empiezan con la pausa; «Anota» pasa a «Recuerda»; el aviso añade «Anótalo al salir.»."""
+    PAUSE = 'En una pausa y fuera de la zona de riesgo,'
+
+    def test_preguntar_and_explicar_at_work_start_with_the_pause(self):
+        for mode in ('preguntar', 'explicar'):
+            for did in misiones.DETAIL_IDS[mode]:
+                for variant in misiones.VARIANTS:
+                    core = {'mode': mode, 'detail_id': did, 'variant': variant, 'node_id': 'n'}
+                    out = misiones.compose(core, 'trabajo', NEUTRAL)
+                    self.assertTrue(out['observe'].startswith(self.PAUSE + ' '), out['observe'])
+
+    def test_at_work_nothing_says_anota(self):
+        for mode in misiones.MODES:
+            for did in misiones.DETAIL_IDS[mode]:
+                for variant in misiones.VARIANTS:
+                    core = {'mode': mode, 'detail_id': did, 'variant': variant, 'node_id': 'n'}
+                    out = misiones.compose(core, 'trabajo', NEUTRAL)
+                    self.assertNotIn('Anota', out['observe'], out['observe'])
+
+    def test_the_pause_is_not_used_outside_work(self):
+        out = misiones.compose({'mode': 'preguntar', 'detail_id': 'preguntar.1', 'variant': 0, 'node_id': 'n'}, 'casa', NEUTRAL)
+        self.assertNotIn(self.PAUSE, out['observe'])
+        self.assertIn('Anota', out['observe'])
+
+    def test_the_workplace_notice_adds_anotalo_al_salir(self):
+        self.assertIn('Anótalo al salir.', misiones.WORKPLACE_TEXT)
+        self.assertIn('Solo mira, pregunta o lee. No toques ni ajustes nada.', misiones.WORKPLACE_TEXT)
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

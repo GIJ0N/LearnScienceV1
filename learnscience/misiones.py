@@ -27,7 +27,7 @@ REPORT_MAX = 600        # «¿Qué viste?» del aprendiz
 WHY_MAX = 300
 MISSION_LOG_MAX = 200
 MISSION_STATUSES = ('open', 'done', 'closed')
-WORKPLACE_TEXT = 'Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono.'
+WORKPLACE_TEXT = 'Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.'
 PREDICT_Q = '¿Qué crees que encontrarás?'
 MISSION_VERDICTS = ('as_expected', 'partly', 'different', 'not_done')
 EMPTY_THING = 'este tema'
@@ -57,17 +57,19 @@ _TITLES = {
 _OBSERVE = {
     'observar': {
         'trabajo': ('Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «{thing}». Fíjate en {detail}.',
-                    'Desde donde se permite estar y sin tocar nada, observa algo que tenga que ver con «{thing}». Anota {detail}.'),
+                    'Desde donde se permite estar y sin tocar nada, observa algo que tenga que ver con «{thing}». Recuerda {detail}.'),
         'casa': ('Mira algo que tenga que ver con «{thing}». Fíjate en {detail}.',
                  'Observa algo que tenga que ver con «{thing}». Anota {detail}.'),
     },
     'preguntar': {
         '*': ('Pregunta a alguien con experiencia por algo que tenga que ver con «{thing}». Anota {detail}.',
               'Haz una pregunta a tu equipo sobre algo que tenga que ver con «{thing}». Anota {detail}.'),
+        'trabajo': ('En una pausa y fuera de la zona de riesgo, pregunta a alguien con experiencia por algo que tenga que ver con «{thing}». Recuerda {detail}.',
+                    'En una pausa y fuera de la zona de riesgo, haz una pregunta a tu equipo sobre algo que tenga que ver con «{thing}». Recuerda {detail}.'),
     },
     'leer_dato': {
-        'trabajo': ('Desde donde se permite estar y sin tocar nada, lee un registro ya existente que tenga que ver con «{thing}». Anota {detail}.',
-                    'Desde donde se permite estar y sin tocar nada, consulta un registro ya existente que tenga que ver con «{thing}». Anota {detail}.'),
+        'trabajo': ('Desde donde se permite estar y sin tocar nada, lee un registro ya existente que tenga que ver con «{thing}». Recuerda {detail}.',
+                    'Desde donde se permite estar y sin tocar nada, consulta un registro ya existente que tenga que ver con «{thing}». Recuerda {detail}.'),
         'casa': ('Lee un registro ya existente que tenga que ver con «{thing}». Anota {detail}.',
                  'Consulta un registro ya existente que tenga que ver con «{thing}». Anota {detail}.'),
         'ninguno': ('Lee en un libro, manual o video algo que tenga que ver con «{thing}». Anota {detail}.',
@@ -76,6 +78,8 @@ _OBSERVE = {
     'explicar': {
         '*': ('Explícale a alguien algo que tenga que ver con «{thing}», en un minuto. Cuéntale {detail}.',
               'Explica a un compañero algo que tenga que ver con «{thing}», con tus palabras. Cuéntale {detail}.'),
+        'trabajo': ('En una pausa y fuera de la zona de riesgo, explícale a alguien algo que tenga que ver con «{thing}», en un minuto. Cuéntale {detail}.',
+                    'En una pausa y fuera de la zona de riesgo, explica a un compañero algo que tenga que ver con «{thing}», con tus palabras. Cuéntale {detail}.'),
     },
 }
 _PLAN_Q = {'observar': '¿Qué vas a mirar?', 'preguntar': '¿A quién le preguntas?', 'leer_dato': '¿Qué vas a leer?', 'explicar': '¿A quién se lo explicas?'}

@@ -4549,7 +4549,7 @@ if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{MO
 const MISSION_VERSION='field_mission_v1',MISSION_PLACES=['trabajo','casa','ninguno'];
 const MISSION_PLACE_LABELS={trabajo:'En mi trabajo',casa:'En casa o en la calle',ninguno:'Todavía en ningún lado'};
 const MISSION_PLACE_QUESTION='¿Dónde usarás esto?';
-const MISSION_WORKPLACE_TEXT='Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono.';
+const MISSION_WORKPLACE_TEXT='Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.';
 const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes no se envía a la IA.';
 const MISSION_VERDICT_LABELS={as_expected:'Pasó lo que esperaba',partly:'En parte',different:'Fue distinto',not_done:'No pude hacerla'};
 const MISSION_DAY_MS=86400000,MISSION_EXPIRE_MS=14*MISSION_DAY_MS,MISSION_OFFER_GAP_MS=3*MISSION_DAY_MS,MISSION_MAX={plan:120,predict:400,report:600,why:300};
@@ -4627,7 +4627,12 @@ function missionPlaceScreen(box,goal){
 function missionCopy(goal,place,mission){
   const trabajo=place==='trabajo'||missionPlace(goal)==='trabajo';
   let text=String(mission.observe||'');
-  if(trabajo&&(mission.mode==='observar'||mission.mode==='leer_dato')&&!text.includes('sin tocar nada'))text='Desde donde se permite estar y sin tocar nada, '+text.charAt(0).toLowerCase()+text.slice(1);
+  if(!trabajo)return {text,trabajo};
+  // Misma regla que misiones.py: en trabajo, «Anota» pasa a «Recuerda»; observar y leer_dato llevan la frase de seguridad; preguntar y explicar empiezan con la pausa.
+  text=text.replace(/\bAnota /g,'Recuerda ');
+  const lower=text.charAt(0).toLowerCase()+text.slice(1);
+  if((mission.mode==='observar'||mission.mode==='leer_dato')&&!text.includes('sin tocar nada'))text='Desde donde se permite estar y sin tocar nada, '+lower;
+  else if((mission.mode==='preguntar'||mission.mode==='explicar')&&!text.startsWith('En una pausa'))text='En una pausa y fuera de la zona de riesgo, '+lower;
   return {text,trabajo};
 }
 function missionOfferScreen(box,goal){

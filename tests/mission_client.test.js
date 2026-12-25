@@ -184,6 +184,14 @@ async function main() {
     assert.ok(t.includes('Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Curado del polvo».'), 'la instrucción se recompone');
     assert.ok(t.includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso');
   });
+  await check('en trabajo, preguntar de una misión de casa empieza con la pausa y no dice «Anota»', () => {
+    const g = goal({ mission_place: 'trabajo' });
+    const m = { ...MISSION, mode: 'preguntar', observe: 'Pregunta a alguien con experiencia por algo que tenga que ver con «Curado del polvo». Anota cómo sabe que quedó bien.' };
+    const c = policy.missionCopy(g, 'casa', m);
+    assert.equal(c.trabajo, true);
+    assert.ok(c.text.startsWith('En una pausa y fuera de la zona de riesgo, pregunta a alguien'), c.text);
+    assert.equal(c.text.includes('Anota'), false, c.text);
+  });
   await check('el reporte lleva el aviso de trabajo', () => {
     const g = goal({ mission_place: 'trabajo' });
     const rec = { id: 'rr5', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW, expires_at: NOW + DAY, mission: MISSION, plan: 'a', predicted: 'b', observed: null };

@@ -208,6 +208,8 @@ async function main() {
     assert.ok(hecha.some(t => t.includes('Puedes contarlo al salir.')), 'se dice que el teléfono no hace falta en el lugar');
     // Lote 3d, punto 3: el texto de la misión dice que lo escrito no sale a la IA.
     assert.ok(hecha.some(t => t.includes('Lo que escribes no se envía a la IA.')), 'la misión dice que lo escrito no se envía a la IA');
+    assert.ok(hecha.some(t => t.includes('Anótalo al salir.')), 'el aviso de trabajo añade «Anótalo al salir.»');
+    assert.ok(!hecha.some(t => /\bAnota\b/.test(t)), 'en trabajo ya no se dice «Anota»');
     report.push(['misión', await shot(page, '5_mision')]);
 
     // 7. El día 1 no se reporta: la misión queda abierta y vuelve el día siguiente
