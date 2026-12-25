@@ -202,7 +202,7 @@ async function main() {
     await btn(page, 'Guardar mi predicción').click();
 
     // 6. La misión a la vista, con el texto fijo del lugar de trabajo
-    await waitVisible(btn(page, 'Ya la hice · ¿Qué viste?'), 'Ya la hice');
+    await waitVisible(page.getByRole('button', { name: /^Ya la hice · / }), 'Ya la hice');
     const hecha = await visibleTexts(page);
     assert.ok(hecha.some(t => t.includes(WORK_TEXT)), 'en el lugar de trabajo siempre se ve el texto fijo de seguridad');
     assert.ok(!hecha.some(t => t.includes('Puedes contarlo al salir.')), 'en trabajo no sobra «Puedes contarlo al salir.» junto a «Anótalo al salir.»');
@@ -224,7 +224,7 @@ async function main() {
     await waitVisible(page.getByRole('button', { name: /^Misión en curso: / }), 'Misión en curso en Hoy tras recargar', 20000);
     await shot(page, '11_hoy_mision_en_curso');
     await page.getByRole('button', { name: /^Misión en curso: / }).click();
-    await waitVisible(btn(page, 'Ya la hice · ¿Qué viste?'), 'retomar la misión en el paso hacer');
+    await waitVisible(page.getByRole('button', { name: /^Ya la hice · / }), 'retomar la misión en el paso hacer');
     assert.ok(await btn(page, 'Dejar esta misión').isVisible(), '«Dejar esta misión» está en la misión');
     await btn(page, 'Volver a Hoy').click();
     await waitVisible(page.getByRole('button', { name: /^Misión en curso: / }), 'la línea sigue en Hoy tras volver');
@@ -248,7 +248,8 @@ async function main() {
     await next.locator('nav.app-tabs').getByRole('button', { name: 'Hoy', exact: true }).click();
     await next.waitForTimeout(3000);
     await waitVisible(next.getByText('¿Cómo te fue en tu misión?'), '¿Cómo te fue en tu misión?', 30000);
-    await waitVisible(next.getByRole('button', { name: /^Misión en curso: / }), 'la misión abierta sigue en Hoy al día siguiente');
+    // Lote 3d/4 punto 4: la tarjeta del reporte ya dice la misión abierta; no se repite debajo «Misión en curso».
+    assert.equal(await next.getByRole('button', { name: /^Misión en curso: / }).count(), 0, 'no se repite «Misión en curso» debajo de la tarjeta del reporte');
     const tarjeta = await next.evaluate(() => { const card = [...document.querySelectorAll('section.box')].find(e => e.textContent.includes('¿Cómo te fue en tu misión?')); const r = card.getBoundingClientRect(); return { h: r.bottom, w: document.documentElement.scrollWidth }; });
     report.push(['reporte del día siguiente (tarjeta a la vista)', tarjeta]);
     await shot(next, '7_reporte_dia_siguiente');
