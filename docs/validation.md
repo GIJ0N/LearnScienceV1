@@ -999,3 +999,18 @@ Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obli
   - `tests/browser_flow.test.js`: la ronda 2 empieza en la pregunta guiada porque la comprensión ya se acertó en el primer día; «primer fallo» y «segundo fallo» se reordenan en consecuencia (guiada y después «Explica por qué la humedad»).
   - `tests/daily_session.test.js`: el caso «lección por pasos terminada cierra el bloque» se sustituye por el contrato nuevo (pasos sin cierre; UNKNOWN no cuenta; la primera respuesta calificada cierra).
 - `tools/serve_flow_demo.py`: el peldaño 2 de la enseñanza directa devuelve otro ángulo cuando el prompt pide «PELDAÑO 2». Antes devolvía los mismos pasos y el validador (con razón) rechazaba la repetición con un 400.
+
+## Lote 2b6 (cierre, toque perdido, simulador por tema y recorridos de días)
+
+Base: `feat/lote2` tras 2b5 1. Decisión del director (2b6): cierre con dos logros y «y N más»; «Terminar» visible sin desplazarse en 390×844 sin contar la franja del simulador.
+
+- **Cierre (2b5 2).** Como máximo dos logros (sin ayuda primero) y una línea «y N más». Letra normal del cuerpo, grupos separados 14 px, elementos de lista 4 px, «Otra hora» en una línea, «Terminar» y «Seguir otros 5 minutos» en dos filas a todo lo ancho. La medida de `tests/browser_flow.test.js` cuenta el borde inferior de «Terminar» con dos logros largos (con y sin ayuda) restando la franja del simulador, que solo existe en el simulador.
+- **Toque perdido (2b5 5).** Causa: `task()` descarta en silencio cualquier llamada mientras otra acción sigue en curso (guarda `busy`), y el toque de hora llamaba a `task()`. No se reprodujo de forma natural en cinco ejecuciones con el reloj instrumentado; sí de forma determinista con una acción en curso (antes de la corrección, «20:00» no guardaba la hora). Corrección: `taskWhenFree()` espera a la acción en curso (promesa de fin, sin temporizador) y luego la ejecuta. La prueba ya no repite el toque: simula la acción en curso y exige la hora guardada tras un único toque.
+- **Simulador por tema (2b5 3).** `tools/serve_flow_demo.py` lleva una tabla con lección, comprobación, actividades y tres pasos (pregunta, opciones y respuesta correcta propias) por cada uno de los 16 temas de la meta demo; el tema se toma del prompt («aprender ahora» o «tema»), no del id del nodo. El tema de carga electrostática conserva su texto original. Quedan con texto del polvo la práctica de composición, el caso de error, Beto y la práctica de cálculo (fuera de este lote).
+- **Recorridos de días (2b5 4, parcial).** `tests/browser_days.test.js`: día 0 con «Ahora no» y «Seguir otros 5 minutos»; día +1 con un repaso vencido, sin insistir con la hora; día +3 con el aviso todavía apagado; día +8 vuelve la pregunta de la hora y se guarda 20:00. Pendientes: 0 y 4 repasos vencidos a la vez, cierre tras reparación, cierre sin aciertos, recuerdo a los 9 días y tema saltado.
+
+Pruebas que cambian y por qué:
+- `tests/browser_flow.test.js`: la medida de tres logros pasa a medir dos logros con su línea «y N más» (el tope es de producto, decisión 2b6); los textos del primer tema pasan a ser los de Desengrase alcalino (el simulador ya no habla de la carga del polvo); las predicciones y opciones de los pasos y la respuesta de la comprobación cambian con el tema; el bucle que repetía el toque de «20:00» se sustituye por un toque con acción en curso.
+- `tests/session_close.test.js`: sin aciertos, la frase es solo «Hoy trabajaste en X.» y «Mañana: …» va en su propio párrafo (2b5 2).
+
+Resultados de esta sección: `tests/browser_days.test.js` pasa en la ejecución de control; ver el resumen final del lote para `browser_flow` y `browser_days` cinco veces y `run_ci`.
