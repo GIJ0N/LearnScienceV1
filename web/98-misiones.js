@@ -83,8 +83,7 @@ function missionDoScreen(box,goal,rec){
   box.append(E('p','Qué contar: '+rec.mission.report));
   if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
-  box.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}));
-  box.append(B('Volver a Hoy',()=>{page='dashboard';render()},true));
+  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}),B('Volver a Hoy',()=>{page='dashboard';render()},true));box.append(fila);
 }
 function missionReportScreen(box,goal,rec){
   box.append(E('h3','¿Qué viste?'));
@@ -101,6 +100,7 @@ function missionCompareScreen(box,goal,rec){
   if(rec.verdict==='partly'||rec.verdict==='different'){
     const why=E('textarea');why.placeholder='Opcional: ¿qué crees que lo explica?';why.maxLength=MISSION_MAX.why;why.value=rec.why||'';box.append(why);
     box.append(B('Guardar explicación',()=>{rec.why=String(why.value||'').trim().slice(0,MISSION_MAX.why)||null;save();render()},true));
+    box.append(B('Guardar como caso',()=>{caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what:'Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,''),why:rec.why||''}})}));
   }
   if(rec.verdict){box.append(E('p','Guardado: '+MISSION_VERDICT_LABELS[rec.verdict]+'.'))}
   box.append(B('Listo',()=>{page='dashboard';render()}));

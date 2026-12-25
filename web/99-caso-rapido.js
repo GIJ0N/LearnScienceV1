@@ -1,0 +1,45 @@
+// Caso rápido (lote 3 C): dos campos, «¿Qué pasó?» y «¿Qué crees que lo causó?» (o «No sé todavía»).
+// Guarda con caseLogAdd (case_log_v1): un caso con causa entra al repaso existente. «Completar» abre el formulario
+// completo con lo escrito. No llama al modelo y no sale del PC; no crea evidencia ni cobertura.
+const CASE_QUICK_NOT_SURE='No sé todavía';
+let caseQuickUI=null;// {goalId, prefill: {what, why}, missionId}
+function caseQuickGoto(goalId,opts={}){caseQuickUI={goalId,prefill:opts.prefill||{},missionId:opts.missionId||null};page='caso_rapido';render()}
+function caseQuickFields(what,why){
+  const unknown=why.trim()===CASE_QUICK_NOT_SURE;
+  return {title:what.trim().slice(0,80),symptom:what.trim(),root_cause:unknown?'':why.trim(),root_cause_unknown:unknown,node_ids:[]};
+}
+function caseQuickView(){
+  const goal=store.goals.find(x=>x&&x.id===caseQuickUI?.goalId);
+  if(!goal){page='home';render();return}
+  const box=studyBlock(goal,'Caso rápido');
+  box.append(E('small','No escribas nombres ni datos confidenciales. Se guarda solo en tu servidor.'));
+  const what=E('textarea'),why=E('textarea');
+  what.maxLength=CASE_LOG_LIMITS.symptom;why.maxLength=CASE_LOG_LIMITS.root_cause;
+  for(const ta of [what,why])if(ta.style)ta.style.minHeight='52px';
+  what.placeholder='Qué pasó, en una o dos frases.';why.placeholder='Qué crees que lo causó.';
+  what.value=caseQuickUI.prefill?.what||'';why.value=caseQuickUI.prefill?.why||'';
+  box.append(E('p','¿Qué pasó?'),what);
+  const causa=E('div');causa.className='close-actions';causa.append(E('p','¿Qué crees que lo causó?'),B(CASE_QUICK_NOT_SURE,()=>{why.value=CASE_QUICK_NOT_SURE},true));
+  box.append(causa,why);
+  const save_=()=>{
+    const w=what.value.trim(),c=why.value.trim();
+    if(!w){note('Escribe qué pasó para guardar el caso.',true);return null}
+    if(!c){note('Escribe qué crees que lo causó, o «No sé todavía».',true);return null}
+    const fields=caseQuickFields(w,c);
+    const rec=caseLogAdd(goal,fields);
+    if(caseQuickUI.missionId){
+      const mission=missionList(goal).find(r=>r.id===caseQuickUI.missionId);
+      if(mission){mission.saved_case=true;missionEvent(goal,'MISSION_CASE_SAVED',mission.node_id,now(),{mission_id:mission.id,case_id:rec.id})}
+    }
+    return rec;
+  };
+  box.append(B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}}));
+  const row=E('div');row.className='close-actions';
+  row.append(B('Completar',()=>{
+    const w=what.value.trim(),c=why.value.trim();
+    bitacoraUI={goalId:goal.id,caseId:null,prefill:{title:w.slice(0,80),symptom:w,root_cause:c===CASE_QUICK_NOT_SURE?'':c,root_cause_unknown:c===CASE_QUICK_NOT_SURE}};
+    page='bitacora_form';render();
+  },true),B('Cancelar',()=>{page='dashboard';render()},true));
+  box.append(row);
+}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{caseQuickGoto,caseQuickFields,CASE_QUICK_NOT_SURE});}

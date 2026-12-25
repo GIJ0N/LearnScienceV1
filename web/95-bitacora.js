@@ -150,7 +150,7 @@ function caseLogCard(goal){
   let box=E('section');box.className='box';
   box.append(E('p',`Mis casos reales: ${caseLogActive(goal).length}`));
   if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))box.append(E('small','Recomendado para tu tipo de tema: registra los incidentes reales que vivas.'));
-  box.append(B('Mis casos',()=>caseLogGoto('bitacora',{goalId:goal.id,node:null,query:''}),true),B('Registrar un caso real',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null}),true));
+  box.append(B('Mis casos',()=>caseLogGoto('bitacora',{goalId:goal.id,node:null,query:''}),true),B('Registrar un caso real',()=>caseQuickGoto(goal.id),true));
   return box;
 }
 function caseRelatedLine(goal,nodeId){
@@ -199,10 +199,10 @@ function bitacoraFormView(){
   box.append(E('small',CASE_LOG_NOTICE));
   let fields={};
   for(let [key,text] of CASE_FIELD_LABELS){
-    let el=E(key==='title'?'input':'textarea');el.value=existing?.[key]||'';el.maxLength=CASE_LOG_LIMITS[key];fields[key]=el;
+    let el=E(key==='title'?'input':'textarea');el.value=existing?.[key]||ui.prefill?.[key]||'';el.maxLength=CASE_LOG_LIMITS[key];fields[key]=el;
     box.append(E('p',text),el);
   }
-  let unknown=E('input');unknown.type='checkbox';unknown.checked=Boolean(existing?.root_cause_unknown);
+  let unknown=E('input');unknown.type='checkbox';unknown.checked=Boolean(existing?.root_cause_unknown||ui.prefill?.root_cause_unknown);
   box.append(E('p','La causa raíz no se encontró'),unknown);
   let picks=[];
   box.append(E('p','Temas relacionados (máximo '+CASE_LOG_NODES_MAX+')'));

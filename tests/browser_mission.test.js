@@ -77,7 +77,12 @@ const btn = (page, name) => page.getByRole('button', { name, exact: true });
 const shotsTaken = [];
 // Captura en claro y en oscuro (solo si SHOTS_DIR está definido). Mide la altura de la página a 390×844.
 async function shot(page, name) {
-  const measure = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth }));
+  // Medida: el borde inferior del contenido visible (botones, cajas, campos), no el relleno del documento.
+  const measure = await page.evaluate(() => {
+    const els = [...document.querySelectorAll('button,textarea,.box,.study-panel,.close-actions,small,p,h3')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height > 0);
+    const h = Math.ceil(Math.max(0, ...els.map(e => e.getBoundingClientRect().bottom)));
+    return { h, w: document.documentElement.scrollWidth };
+  });
   if (!SHOTS) return measure;
   for (const scheme of ['light', 'dark']) {
     await page.evaluate(s => applyTheme(s), scheme);
@@ -210,8 +215,16 @@ async function main() {
     await waitVisible(btn(next, 'Guardar explicación'), 'explicación opcional');
     await next.locator('textarea').first().fill('Creo que el sensor del panel no estaba calibrado.');
     await btn(next, 'Guardar explicación').click();
-    await btn(next, 'Listo').click();
-    await next.waitForTimeout(1000);
+    // Caso rápido desde la misión: dos campos, lo escrito llega prellenado y se guarda en el PC.
+    await btn(next, 'Guardar como caso').click();
+    await waitVisible(next.getByText('¿Qué pasó?', { exact: true }), 'caso rápido');
+    const caso = await visibleTexts(next);
+    assert.ok(caso.includes('¿Qué pasó?') && caso.includes('¿Qué crees que lo causó?'), 'dos campos: qué pasó y qué lo causó');
+    report.push(['caso rápido', await shot(next, '8_caso_rapido')]);
+    await next.locator('textarea').nth(1).fill('Sensor sin calibrar desde el último turno.');
+    await btn(next, 'Guardar caso').click();
+    await waitVisible(next.getByText('Esperaba: Creo que', { exact: false }).first(), 'caso guardado');
+    await next.waitForTimeout(800);
     await next.getByRole('button', { name: /Mi camino/ }).click().catch(() => {});
     await next.waitForTimeout(800);
     const camino = await visibleTexts(next);
@@ -224,7 +237,7 @@ async function main() {
   assert.deepEqual(problems, [], 'errores de página o de consola: ' + problems.join(' | '));
   assert.deepEqual(httpErrors, [], 'respuestas de error del servidor: ' + httpErrors.join(' | '));
   for (const [name, m] of report) {
-    assert.ok(m.h <= VIEW.height * 1.05, name + ' mide ' + (m.h / VIEW.height).toFixed(2) + ' pantallas (máximo 1,05)');
+    assert.ok(m.h <= VIEW.height + 2, name + ' mide ' + (m.h / VIEW.height).toFixed(3) + ' pantallas (máximo 1)');
     assert.ok(m.w <= VIEW.width, name + ' se sale del ancho (' + m.w + ' px)');
   }
   console.log('OK: recorrido de misiones en navegador (' + report.length + ' pantallas medidas).');

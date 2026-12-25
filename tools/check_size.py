@@ -78,6 +78,8 @@ LIMITS = {
     # field_mission_v1: módulo nuevo de misiones (mínimo 40 KB).
     "learnscience/misiones.py": 40960,
     "web/98-misiones.js": 40960,
+    # lote 3 C: caso rápido (parte nueva, mínimo 40 KB).
+    "web/99-caso-rapido.js": 40960,
 }
 
 

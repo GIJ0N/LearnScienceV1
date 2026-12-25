@@ -3169,7 +3169,7 @@ function topicClosurePage(){
 // topic_closure_v1 END
 const RESTORABLE_PAGES=new Set(['session','dashboard','camino','mas','plan','expert','learning','criteria','report','sources','case','mentor']);
 let renderedPage=null;
-function render(){studyPut=null;setStudyMode(false);try{document?.body?.classList?.toggle('intro-on',page==='profiles')}catch{};if(renderedPage!==page){renderedPage=page;try{globalThis.scrollTo?.(0,0)}catch{}}if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='camino')caminoView();else if(page==='mas')masView();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='session_close')sessionClosePage();else if(page==='mision')missionPage();else if(page==='rapida')briefPage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(page==='idiomas')langView();else if(page==='motor')motorPracticeView();else if(page==='codigo')codeView();else if(g()?.session?.mode==='CONTEXT'){let box=studyBlock(g()),why=E('details');why.className='why';why.append(E('summary','Por qué esta actividad'));tutorExplanation(why,g());box.studyMenu.put(why);contextScreen(box,g(),why)}else session()}
+function render(){studyPut=null;setStudyMode(false);try{document?.body?.classList?.toggle('intro-on',page==='profiles')}catch{};if(renderedPage!==page){renderedPage=page;try{globalThis.scrollTo?.(0,0)}catch{}}if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='camino')caminoView();else if(page==='mas')masView();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='session_close')sessionClosePage();else if(page==='mision')missionPage();else if(page==='caso_rapido')caseQuickView();else if(page==='rapida')briefPage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(page==='idiomas')langView();else if(page==='motor')motorPracticeView();else if(page==='codigo')codeView();else if(g()?.session?.mode==='CONTEXT'){let box=studyBlock(g()),why=E('details');why.className='why';why.append(E('summary','Por qué esta actividad'));tutorExplanation(why,g());box.studyMenu.put(why);contextScreen(box,g(),why)}else session()}
 function setClockForTests(fn){clock=typeof fn==='function'?fn:()=>Date.now();return clock}
 function setStoreForTests(value){store=value;page='session';return store}
 function setProfileForTests(value,currentRevision=1){activeProfile=value;revision=currentRevision;return activeProfile}
@@ -3376,7 +3376,7 @@ function caseLogCard(goal){
   let box=E('section');box.className='box';
   box.append(E('p',`Mis casos reales: ${caseLogActive(goal).length}`));
   if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))box.append(E('small','Recomendado para tu tipo de tema: registra los incidentes reales que vivas.'));
-  box.append(B('Mis casos',()=>caseLogGoto('bitacora',{goalId:goal.id,node:null,query:''}),true),B('Registrar un caso real',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null}),true));
+  box.append(B('Mis casos',()=>caseLogGoto('bitacora',{goalId:goal.id,node:null,query:''}),true),B('Registrar un caso real',()=>caseQuickGoto(goal.id),true));
   return box;
 }
 function caseRelatedLine(goal,nodeId){
@@ -3425,10 +3425,10 @@ function bitacoraFormView(){
   box.append(E('small',CASE_LOG_NOTICE));
   let fields={};
   for(let [key,text] of CASE_FIELD_LABELS){
-    let el=E(key==='title'?'input':'textarea');el.value=existing?.[key]||'';el.maxLength=CASE_LOG_LIMITS[key];fields[key]=el;
+    let el=E(key==='title'?'input':'textarea');el.value=existing?.[key]||ui.prefill?.[key]||'';el.maxLength=CASE_LOG_LIMITS[key];fields[key]=el;
     box.append(E('p',text),el);
   }
-  let unknown=E('input');unknown.type='checkbox';unknown.checked=Boolean(existing?.root_cause_unknown);
+  let unknown=E('input');unknown.type='checkbox';unknown.checked=Boolean(existing?.root_cause_unknown||ui.prefill?.root_cause_unknown);
   box.append(E('p','La causa raíz no se encontró'),unknown);
   let picks=[];
   box.append(E('p','Temas relacionados (máximo '+CASE_LOG_NODES_MAX+')'));
@@ -4605,8 +4605,7 @@ function missionDoScreen(box,goal,rec){
   box.append(E('p','Qué contar: '+rec.mission.report));
   if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
-  box.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}));
-  box.append(B('Volver a Hoy',()=>{page='dashboard';render()},true));
+  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}),B('Volver a Hoy',()=>{page='dashboard';render()},true));box.append(fila);
 }
 function missionReportScreen(box,goal,rec){
   box.append(E('h3','¿Qué viste?'));
@@ -4623,6 +4622,7 @@ function missionCompareScreen(box,goal,rec){
   if(rec.verdict==='partly'||rec.verdict==='different'){
     const why=E('textarea');why.placeholder='Opcional: ¿qué crees que lo explica?';why.maxLength=MISSION_MAX.why;why.value=rec.why||'';box.append(why);
     box.append(B('Guardar explicación',()=>{rec.why=String(why.value||'').trim().slice(0,MISSION_MAX.why)||null;save();render()},true));
+    box.append(B('Guardar como caso',()=>{caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what:'Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,''),why:rec.why||''}})}));
   }
   if(rec.verdict){box.append(E('p','Guardado: '+MISSION_VERDICT_LABELS[rec.verdict]+'.'))}
   box.append(B('Listo',()=>{page='dashboard';render()}));
@@ -4646,3 +4646,48 @@ function missionPage(){
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
 if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoCard,missionPlaceCard,missionPage,missionLoadOffer});}
+// Caso rápido (lote 3 C): dos campos, «¿Qué pasó?» y «¿Qué crees que lo causó?» (o «No sé todavía»).
+// Guarda con caseLogAdd (case_log_v1): un caso con causa entra al repaso existente. «Completar» abre el formulario
+// completo con lo escrito. No llama al modelo y no sale del PC; no crea evidencia ni cobertura.
+const CASE_QUICK_NOT_SURE='No sé todavía';
+let caseQuickUI=null;// {goalId, prefill: {what, why}, missionId}
+function caseQuickGoto(goalId,opts={}){caseQuickUI={goalId,prefill:opts.prefill||{},missionId:opts.missionId||null};page='caso_rapido';render()}
+function caseQuickFields(what,why){
+  const unknown=why.trim()===CASE_QUICK_NOT_SURE;
+  return {title:what.trim().slice(0,80),symptom:what.trim(),root_cause:unknown?'':why.trim(),root_cause_unknown:unknown,node_ids:[]};
+}
+function caseQuickView(){
+  const goal=store.goals.find(x=>x&&x.id===caseQuickUI?.goalId);
+  if(!goal){page='home';render();return}
+  const box=studyBlock(goal,'Caso rápido');
+  box.append(E('small','No escribas nombres ni datos confidenciales. Se guarda solo en tu servidor.'));
+  const what=E('textarea'),why=E('textarea');
+  what.maxLength=CASE_LOG_LIMITS.symptom;why.maxLength=CASE_LOG_LIMITS.root_cause;
+  for(const ta of [what,why])if(ta.style)ta.style.minHeight='52px';
+  what.placeholder='Qué pasó, en una o dos frases.';why.placeholder='Qué crees que lo causó.';
+  what.value=caseQuickUI.prefill?.what||'';why.value=caseQuickUI.prefill?.why||'';
+  box.append(E('p','¿Qué pasó?'),what);
+  const causa=E('div');causa.className='close-actions';causa.append(E('p','¿Qué crees que lo causó?'),B(CASE_QUICK_NOT_SURE,()=>{why.value=CASE_QUICK_NOT_SURE},true));
+  box.append(causa,why);
+  const save_=()=>{
+    const w=what.value.trim(),c=why.value.trim();
+    if(!w){note('Escribe qué pasó para guardar el caso.',true);return null}
+    if(!c){note('Escribe qué crees que lo causó, o «No sé todavía».',true);return null}
+    const fields=caseQuickFields(w,c);
+    const rec=caseLogAdd(goal,fields);
+    if(caseQuickUI.missionId){
+      const mission=missionList(goal).find(r=>r.id===caseQuickUI.missionId);
+      if(mission){mission.saved_case=true;missionEvent(goal,'MISSION_CASE_SAVED',mission.node_id,now(),{mission_id:mission.id,case_id:rec.id})}
+    }
+    return rec;
+  };
+  box.append(B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}}));
+  const row=E('div');row.className='close-actions';
+  row.append(B('Completar',()=>{
+    const w=what.value.trim(),c=why.value.trim();
+    bitacoraUI={goalId:goal.id,caseId:null,prefill:{title:w.slice(0,80),symptom:w,root_cause:c===CASE_QUICK_NOT_SURE?'':c,root_cause_unknown:c===CASE_QUICK_NOT_SURE}};
+    page='bitacora_form';render();
+  },true),B('Cancelar',()=>{page='dashboard';render()},true));
+  box.append(row);
+}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{caseQuickGoto,caseQuickFields,CASE_QUICK_NOT_SURE});}

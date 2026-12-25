@@ -68,3 +68,13 @@ Código: `web/98-misiones.js` (parte nueva); enganches: `web/86-cierre-sesion.js
 - Mi camino: «Usado en la vida real: N veces, según tú», aparte del dominio.
 - Racha: «¿Qué viste?» guardado cuenta como actividad del día (`closeAnsweredToday`), sin evidencia.
 - El simulador (`tools/serve_flow_demo.py`) responde a `MISSION_SCHEMA` con misiones válidas alternadas para «Otra».
+
+## Caso rápido (lote 3 C)
+
+Código: `web/99-caso-rapido.js` (parte nueva). «Registrar un caso real» (Más, bitácora) abre el caso rápido: «¿Qué pasó?» y
+«¿Qué crees que lo causó?» (o «No sé todavía», que guarda `root_cause_unknown`). Guarda con `caseLogAdd` de `case_log_v1`:
+con causa entra al repaso existente; sin causa no hay repaso. «Completar» abre el formulario completo con lo escrito
+(`bitacoraUI.prefill`, solo cliente). «Guardar como caso» desde una misión (en «En parte» o «Fue distinto») prellena lo
+escrito, guarda el caso, marca la misión con `saved_case` y registra `MISSION_CASE_SAVED` (`creates_evidence: false`).
+Pantalla de estudio sin barra de pestañas; mide ≤ 1 pantalla a 390×844 (`tests/browser_mission.test.js`).
+Sin modelo: el caso no sale del PC.
