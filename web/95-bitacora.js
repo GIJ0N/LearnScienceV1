@@ -257,8 +257,7 @@ function bitacoraDetailView(){
 function caseReviewView(){
   let ui=bitacoraUI||{},goal=caseLogGoal(),rec=goal&&caseLogList(goal).find(r=>r.id===ui.caseId);
   if(!goal||!rec){page='session';render();return}
-  app.replaceChildren();nav();
-  let box=block('Repasa tu caso');
+  let box=studyBlock(goal,'Repasa tu caso');
   if(ui.phase!=='compare'){
     box.append(E('p','Síntoma: '+rec.symptom));
     if(rec.context)box.append(E('p','Contexto: '+rec.context));

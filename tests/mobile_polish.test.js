@@ -53,7 +53,7 @@ const KEYA = 'ls-draft:profile-A:act-1', KEYB = 'ls-draft:profile-B:act-1';
   assert.equal(ui.answer.value, '', 'sin borrador previo el campo está vacío');
   const before = calls.length;
   ui.answer.value = 'El espesor controla el curado'; ui.answer.oninput();
-  assert.equal(mem.get(KEYA), 'El espesor controla el curado');
+  assert.equal(JSON.parse(mem.get(KEYA)).text, 'El espesor controla el curado', 'el borrador v2 guarda el texto en su campo');
   assert.deepEqual([...mem.keys()], [KEYA], 'solo existe la clave por perfil y actividad');
   assert.equal(calls.length, before, 'escribir un borrador no llama al servidor');
   assert.equal(g.events.length, 0, 'el borrador no genera eventos');
@@ -69,8 +69,8 @@ const KEYA = 'ls-draft:profile-A:act-1', KEYB = 'ls-draft:profile-B:act-1';
   ui = render();
   assert.equal(ui.answer.value, '', 'el perfil B no ve el borrador del perfil A');
   ui.answer.value = 'Texto de B'; ui.answer.oninput();
-  assert.equal(mem.get(KEYA), 'El espesor controla el curado', 'el borrador de A no cambia');
-  assert.equal(mem.get(KEYB), 'Texto de B');
+  assert.equal(JSON.parse(mem.get(KEYA)).text, 'El espesor controla el curado', 'el borrador de A no cambia');
+  assert.equal(JSON.parse(mem.get(KEYB)).text, 'Texto de B');
   mem.delete(KEYB);
 
   // 4. Si el envío falla, el borrador se conserva.
@@ -80,7 +80,7 @@ const KEYA = 'ls-draft:profile-A:act-1', KEYB = 'ls-draft:profile-B:act-1';
   const realError = console.error; console.error = () => {};
   await ui.submit.onclick(); await settle();
   console.error = realError;
-  assert.equal(mem.get(KEYA), 'El espesor controla el curado', 'un envío fallido conserva el borrador');
+  assert.equal(JSON.parse(mem.get(KEYA)).text, 'El espesor controla el curado', 'un envío fallido conserva el borrador');
   failEvaluate = false;
 
   // 5. Al enviar con éxito se borra; el borrador no viaja en la petición ni crea eventos por sí mismo.
