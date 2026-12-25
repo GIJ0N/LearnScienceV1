@@ -358,6 +358,7 @@ jobs:
         run: |
           python tests/mission_validator.test.py
           python tests/mission_holes.test.py
+          python tests/mission_templates.test.py
           python tests/mission_backend.test.py
           node tests/mission_client.test.js
           node tests/case_quick.test.js

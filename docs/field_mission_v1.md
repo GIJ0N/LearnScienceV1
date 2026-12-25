@@ -92,3 +92,64 @@ con causa entra al repaso existente; sin causa no hay repaso. «Completar» abre
 escrito, guarda el caso, marca la misión con `saved_case` y registra `MISSION_CASE_SAVED` (`creates_evidence: false`).
 Pantalla de estudio sin barra de pestañas; mide ≤ 1 pantalla a 390×844 (`tests/browser_mission.test.js`).
 Sin modelo: el caso no sale del PC.
+
+## Instantánea de textos fijos (lote 3b, punto 3)
+
+<!-- plantillas:inicio -->
+
+Instantánea generada por `tests/mission_templates.test.py` con los huecos «las esquinas de la pieza» y «el espesor del polvo».
+
+### Modo `observar` (7 min)
+
+| Campo | Variante | Texto |
+|---|---|---|
+| title | 1 | Mira desde fuera |
+| title | 2 | Observa desde fuera |
+| title | 3 | Mira y anota |
+| predict | 1 | ¿Qué crees que verás en las esquinas de la pieza? |
+| predict | 2 | ¿Qué crees que pasará con el espesor del polvo? |
+| observe | 1 | Desde donde se permite estar, mira las esquinas de la pieza. Fíjate en el espesor del polvo. No toques nada. |
+| observe | 2 | Mira las esquinas de la pieza desde fuera. Anota el espesor del polvo. No toques nada. |
+| report | 1 | Qué viste en las esquinas de la pieza y si coincidió con tu predicción. |
+| report | 2 | Qué viste sobre el espesor del polvo y qué te sorprendió. |
+
+### Modo `preguntar` (5 min)
+
+| Campo | Variante | Texto |
+|---|---|---|
+| title | 1 | Pregunta a alguien con experiencia |
+| title | 2 | Haz una pregunta a tu equipo |
+| predict | 1 | ¿Qué crees que te dirá alguien sobre las esquinas de la pieza? |
+| predict | 2 | ¿Qué respuesta esperas sobre el espesor del polvo? |
+| observe | 1 | Pregunta a alguien con experiencia sobre las esquinas de la pieza: ¿qué revisa del espesor del polvo? |
+| observe | 2 | Pregunta a tu equipo por las esquinas de la pieza. ¿Qué mira primero en el espesor del polvo? |
+| report | 1 | Qué te respondió alguien sobre las esquinas de la pieza y qué te sorprendió. |
+| report | 2 | Qué te dijo sobre el espesor del polvo y si coincidió con tu predicción. |
+
+### Modo `leer_dato` (5 min)
+
+| Campo | Variante | Texto |
+|---|---|---|
+| title | 1 | Lee un dato ya registrado |
+| title | 2 | Consulta un registro existente |
+| predict | 1 | ¿Qué crees que dirá el registro sobre el espesor del polvo? |
+| predict | 2 | ¿Qué dato esperas encontrar sobre las esquinas de la pieza? |
+| observe | 1 | Lee, sin tocar los controles, las esquinas de la pieza. Anota el espesor del polvo. |
+| observe | 2 | Consulta en un registro ya existente las esquinas de la pieza. Anota el espesor del polvo. |
+| report | 1 | Qué dato encontraste sobre el espesor del polvo y si coincidió con tu predicción. |
+| report | 2 | Qué encontraste en el registro sobre las esquinas de la pieza. |
+
+### Modo `explicar` (5 min)
+
+| Campo | Variante | Texto |
+|---|---|---|
+| title | 1 | Explícalo a un compañero |
+| title | 2 | Cuéntaselo a alguien de tu equipo |
+| predict | 1 | ¿Qué parte de las esquinas de la pieza te costará más explicar? |
+| predict | 2 | ¿Qué parte del espesor del polvo te costará más explicar? |
+| observe | 1 | Explícale a alguien las esquinas de la pieza en un minuto. Cuéntale por qué importa el espesor del polvo. |
+| observe | 2 | Explica a un compañero las esquinas de la pieza con tus palabras. Cuéntale qué pasa con el espesor del polvo. |
+| report | 1 | Qué pregunta te hizo alguien sobre las esquinas de la pieza y qué no supiste contestar. |
+| report | 2 | Qué parte del espesor del polvo te costó más explicar. |
+
+<!-- plantillas:fin -->
