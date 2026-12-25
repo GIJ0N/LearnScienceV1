@@ -83,6 +83,7 @@ jobs:
           node tests/daily_next.test.js
           node tests/teaching_before_plan.test.js
           node tests/closing_reminder_truth.test.js
+          node tests/study_menu_activity.test.js
           node tests/daily_target.test.js
           node tests/discrimination_daily.test.js
           python tests/expert_profile_backend.test.py

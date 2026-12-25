@@ -107,7 +107,11 @@ function masView(){
  app.append(migrationBox());app.append(safetyFoot());
 }
 // Pantalla de estudio (lote 1b): durante una lección no hay menú ni tarjeta de meta; «⋯» reúne las salidas y los porqués.
-function studyMenu(goal){
+// Lote 2d 3: el «⋯» describe la actividad que se ve, no la sesión: act = {node_id, kind, excerpt}. En práctica variada,
+// cálculo, reto, Beto y diagnóstico no hay «Dejar este tema»; hay «Salir de la práctica» (guarda y va a Hoy).
+const PRACTICE_ACTIVITY_KINDS=new Set(['mixed','produce','challenge','beto','diagnostic']);
+const REPORT_KIND_OF={learn:'lesson',mixed:'question',produce:'question',challenge:'question',beto:'question',diagnostic:'placement'};
+function studyMenu(goal,act=null){
  const menu=E('details'),summary=E('summary','⋯'),salir=B('Salir a Hoy',()=>{page='dashboard';render()},true);
  const extras=E('div'),report=E('div');
  extras.className='study-menu-extras';report.className='study-report-slot';
@@ -115,17 +119,18 @@ function studyMenu(goal){
  menu.put=(...xs)=>{extras.append(...xs)};
  // «Esto está mal» toma el tipo de la actividad abierta (pregunta, lección…): reportButton lo sustituye.
  menu.report=(...xs)=>{report.replaceChildren(...xs)};
- if(goal.session?.node&&!topContext(goal)&&goal.session.mode!=='CONFIRMATION')menu.put(B('Dejar este tema por ahora',()=>continuePending(goal),true));
- menu.report(...studyReportButton(goal));
+ if(act&&PRACTICE_ACTIVITY_KINDS.has(act.kind))menu.put(B('Salir de la práctica',()=>{save();page='dashboard';render()},true));
+ else if(goal.session?.node&&!topContext(goal)&&goal.session.mode!=='CONFIRMATION')menu.put(B('Dejar este tema por ahora',()=>continuePending(goal),true));
+ menu.report(...studyReportButton(goal,act));
  return menu
 }
 // Pantalla de estudio para cualquier actividad (R2): sin barra de pestañas, con «⋯» (salidas y «Esto está mal»).
 // Lote 2 (pulido 4): el texto explicativo de una práctica queda en una línea; el resto va en «⋯».
 function studyIntro(box,short,full){box.append(E('small',short));if(box.studyMenu)box.studyMenu.put(E('small',full))}
-function studyBlock(goal,label=''){app.replaceChildren();studyPut=null;setStudyMode(false);const box=E('section'),menu=studyMenu(goal);box.className='box activity-panel study-panel';box.studyMenu=menu;box.append(menu);if(label){const k=E('p',label);k.className='activity-kicker';box.append(k)}app.append(box);studyPut=menu;setStudyMode(true);return box}
+function studyBlock(goal,label='',act=null){app.replaceChildren();studyPut=null;setStudyMode(false);const box=E('section'),menu=studyMenu(goal,act);box.className='box activity-panel study-panel';box.studyMenu=menu;box.append(menu);if(label){const k=E('p',label);k.className='activity-kicker';box.append(k)}app.append(box);studyPut=menu;setStudyMode(true);return box}
 // «Esto está mal» de la actividad abierta: reporta el tema y su lección, sea cual sea la forma de la actividad.
-function studyReportButton(goal){
- const holder=E('div'),nodeId=goal.session?.node||null,lesson=nodeId?goal.lessons?.[nodeId]:null,excerpt=String(lesson?.explanation||'').slice(0,600);
- const open=B('Esto está mal',()=>{open.disabled=true;const why=E('textarea');why.placeholder='Opcional: ¿qué está mal?';holder.append(why,B('Enviar reporte',()=>task('Enviando reporte…',async()=>{const text=why.value.trim().slice(0,200);await api('/api/content/report',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,node_id:nodeId,kind:'lesson',item_id:'',excerpt,note:text});goal.flagged_content=[...(goal.flagged_content||[]),{node_id:nodeId,kind:'lesson',excerpt:excerpt.slice(0,200),note:text,at:Date.now()}].slice(-30);save();holder.replaceChildren(E('small','Reporte guardado. Gracias: se usará para revisar este contenido.'))}),true))},true);
+function studyReportButton(goal,act=null){
+ const holder=E('div'),nodeId=act?(act.node_id||null):(goal.session?.node||null),lesson=!act&&nodeId?goal.lessons?.[nodeId]:null,excerpt=act?String(act.excerpt||'').slice(0,600):String(lesson?.explanation||'').slice(0,600),kind=act?(REPORT_KIND_OF[act.kind]||'lesson'):'lesson';
+ const open=B('Esto está mal',()=>{open.disabled=true;const why=E('textarea');why.placeholder='Opcional: ¿qué está mal?';holder.append(why,B('Enviar reporte',()=>task('Enviando reporte…',async()=>{const text=why.value.trim().slice(0,200);await api('/api/content/report',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,node_id:nodeId,kind,item_id:'',excerpt,note:text});goal.flagged_content=[...(goal.flagged_content||[]),{node_id:nodeId,kind,excerpt:excerpt.slice(0,200),note:text,at:Date.now()}].slice(-30);save();holder.replaceChildren(E('small','Reporte guardado. Gracias: se usará para revisar este contenido.'))}),true))},true);
  return [open,holder]
 }

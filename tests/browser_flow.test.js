@@ -194,6 +194,11 @@ async function practicaDe(page, url, nombre, fin, nombreCaptura) {
     return { alto: k ? k.getBoundingClientRect().height : 0, gris };
   });
   assert.ok(cabecera.alto > 0 && cabecera.alto <= 26, nombre + ': la cabecera ocupa más de una línea (' + Math.round(cabecera.alto) + ' px)');
+  // Lote 2d 3: el «⋯» de una práctica describe la práctica: «Salir de la práctica», no «Dejar este tema».
+  await tap(page.locator('.study-menu > summary'));
+  assert.equal(await btn(page, 'Salir de la práctica').count(), 1, nombre + ': el «⋯» de una práctica debe ofrecer «Salir de la práctica»');
+  assert.equal(await btn(page, 'Dejar este tema por ahora').count(), 0, nombre + ': una práctica no debe ofrecer «Dejar este tema por ahora»');
+  await tap(page.locator('.study-menu > summary'));
   assert.deepEqual(cabecera.gris.filter(t => t.length > 60), [], nombre + ': texto gris explicativo de más de una línea fuera de «⋯»');
   let primera = true;
   for (let k = 0; k < 14; k++) {
