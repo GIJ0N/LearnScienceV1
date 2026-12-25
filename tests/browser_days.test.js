@@ -192,6 +192,12 @@ async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
     // Límite de comprobaciones por visita: «Seguir con otro tema» sigue el plan de hoy hasta el cierre.
     if (await btn(page, 'Seguir con otro tema').count()) { await btn(page, 'Seguir con otro tema').click(); await page.waitForTimeout(600); continue; }
     if (await btn(page, 'Ahora lo intento').count()) { await btn(page, 'Ahora lo intento').click(); continue; }
+    // Explicación directa tras un fallo (lote 2d 1: el plan espera a que la explicación y su comprobación terminen).
+    if (await btn(page, 'Seguir con el tema').count() && await btn(page, 'Seguir con el tema').first().isVisible()) { await btn(page, 'Seguir con el tema').first().click(); await page.waitForTimeout(600); continue; }
+    if (await btn(page, 'Empezar').count() && await btn(page, 'Empezar').first().isVisible()) { await btn(page, 'Empezar').first().click(); await page.waitForTimeout(600); continue; }
+    // Confirmación del tema (lote 2d 1: la confirmación en curso espera la elección): cualquier modo toma la salida que continúa.
+    const seguir = page.getByRole('button', { name: /^(Continuar la ruta con pendientes( visibles)?|Volver a aprender esta habilidad|Reintentar comprobación|Seguir con otro tema)$/ });
+    if (await seguir.count() && await seguir.first().isVisible()) { await seguir.first().click(); await page.waitForTimeout(600); continue; }
     if (modo === 'sin_aciertos') {
       // Paso de la lección: predicción escrita, comprobación y, en la opción, la última (no es la correcta de la demostración).
       if (await btn(page, 'Ver el paso').count() && await btn(page, 'Ver el paso').first().isVisible()) {
@@ -201,9 +207,6 @@ async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
       if (await btn(page, 'Comprobar que quedó claro').count() && await btn(page, 'Comprobar que quedó claro').first().isVisible()) {
         await btn(page, 'Comprobar que quedó claro').first().click(); await page.waitForTimeout(300); continue;
       }
-      // Tras fallos el tutor ofrece seguir: se toma la salida que continúa la sesión.
-      const seguir = page.getByRole('button', { name: /^(Continuar la ruta con pendientes|Volver a aprender esta habilidad|Reintentar comprobación|Seguir con otro tema)$/ });
-      if (await seguir.count() && await seguir.first().isVisible()) { await seguir.first().click(); await page.waitForTimeout(600); continue; }
       const tarjeta = page.locator('button.option-card:not([disabled])').last();
       if (await tarjeta.count() && await btn(page, 'Responder').count()) { await tarjeta.click(); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue; }
     }
@@ -220,6 +223,25 @@ async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
   await waitVisible(cierre, 'pantalla de cierre de la sesión de hoy', 25000);
 }
 
+
+// Lote 2d 1: enseñanza directa tras un fallo (copia de browser_flow): «Empezar», pasos y comprobación hasta «Seguir con el tema».
+async function recorrerEnseñanzaDirecta(page) {
+  for (let k = 0; k < 16; k++) {
+    if (await btn(page, 'Seguir con el tema').count()) { await tap(btn(page, 'Seguir con el tema')); return; }
+    if (await btn(page, 'Empezar').count()) { await tap(btn(page, 'Empezar').first()); continue; }
+    if (await btn(page, 'Siguiente').count()) { await tap(btn(page, 'Siguiente').first()); continue; }
+    const opcion = page.locator('button.option-card:not([disabled])').first();
+    if (await opcion.count()) {
+      await tap(opcion);
+      await tap(btn(page, 'Responder'));
+      await waitVisible(btn(page, 'Seguir con el tema').or(btn(page, 'Siguiente')), 'resultado de la comprobación directa', 25000);
+      continue;
+    }
+    await page.waitForTimeout(300);
+  }
+  const visibles = await page.evaluate(() => [...document.querySelectorAll('button,h3,p')].filter(b => b.getClientRects().length).map(b => (b.disabled ? '[off] ' : '') + b.textContent.trim().slice(0, 50)).join(' | '));
+  throw new Error('la enseñanza directa no llegó a «Seguir con el tema». Visible: ' + visibles);
+}
 
 // Perfil nuevo con la meta de demostración hasta la pregunta del diagnóstico (lote 2b7 2).
 async function crearPerfilConMeta(page, nombre) {
@@ -308,6 +330,39 @@ async function main() {
       await ctx.close();
     }
 
+
+    // --- Lote 2d 1: respuesta mal tras los pasos. La explicación se pinta antes que el cierre; el cierre llega después. ---
+    {
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      const page = await ctx.newPage();
+      observar(page);
+      await page.goto(url);
+      await page.getByRole('textbox').first().fill('Fallo tras pasos');
+      await tap(btn(page, 'Crear perfil'));
+      await waitVisible(btn(page, 'Empezar ruta'), 'Empezar ruta');
+      await page.locator('select').first().selectOption({ index: 1 });
+      await page.getByPlaceholder('Ej. Entender el tratamiento superficial').fill(GOAL);
+      await tap(btn(page, 'Empezar ruta'));
+      await waitVisible(btn(page, DIAG_BUTTON), DIAG_BUTTON, 60000);
+      await tap(btn(page, DIAG_BUTTON));
+      await diagnosticar(page, url);
+      await tap(page.locator('button', { hasText: /^Empezar por/ }).first());
+      await lecciónDePasos(page);
+      await tap(btn(page, 'Ahora lo intento'));
+      await responder(page, 'mal: no lo veo así');
+      await waitVisible(page.getByText(/no es correcto|falta una parte/i), 'retroalimentación del fallo tras los pasos', 25000);
+      await tap(btn(page, 'Continuar'));
+      await waitVisible(page.getByText('Vamos a construirlo'), 'lote 2d 1: la explicación aparece tras el fallo, antes del cierre', 25000);
+      assert.equal(await page.locator('.session-close').count(), 0, 'lote 2d 1: el cierre no debe tapar la explicación pendiente');
+      assert.equal(await page.getByText('Listo por hoy ✓').count(), 0, 'lote 2d 1: no hay cierre de hoy mientras se explica');
+      await shot(page, '29_fallo_explicacion');
+      await recorrerEnseñanzaDirecta(page);
+      await terminarSesion(page);
+      await waitVisible(page.getByText('Listo por hoy ✓').or(page.getByText(/Hoy trabajaste en/)), 'lote 2d 1: cierre tras la explicación y la comprobación', 25000);
+      await shot(page, '30_cierre_tras_fallo');
+      registro.push('lote 2d 1: fallo tras los pasos muestra la explicación antes del cierre');
+      await ctx.close();
+    }
 
     // --- Día 0, perfiles de escenarios (lote 2b7 2): sin aciertos, cuatro repasos vencidos y recuerdo a los 9 días. ---
     {

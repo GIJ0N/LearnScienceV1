@@ -36,11 +36,32 @@ function ensureDaily(goal,at=now(),opts={}){
 function startPlacementDay(goal,id){if(!dailyToday(goal))ensureDaily(goal,now(),{placementStart:true});const b=dailyCurrent(goal);if(b&&b.kind==='learn'&&b.status==='pending'){b.node_id=id;b.started_at=now()}save();startTeach(goal,id)}
 function dailyToday(goal,at=now()){return goal.daily&&goal.daily.version===DAILY_VERSION&&goal.daily.date===dailyDate(at)?goal.daily:null}
 function dailyCurrent(goal){let d=goal.daily;return d&&d.plan?d.plan[d.index]||null:null}
+// Lote 2d 1: ¿hay trabajo de enseñanza abierto? Mientras lo haya, el plan de hoy no avanza: primero se pinta la
+// explicación, luego la pregunta nueva, y solo entonces el siguiente bloque o el cierre. Un objeto obsoleto
+// (nodo borrado, oferta sin efecto, explicación de otro bloque) se limpia aquí y no bloquea el plan.
+function teachingOpen(goal){
+ const s=goal&&goal.session;if(!s)return false;
+ const ids=new Set((goal.nodes||[]).map(n=>n.id)),gone=id=>Boolean(id)&&!ids.has(id);let changed=false;
+ const drop=key=>{s[key]=null;changed=true};
+ if(s.direct&&(gone(s.direct.node_id)||s.direct.status==='repeat'||!String(s.direct.question?.prompt||'').trim()))drop('direct');
+ if(s.short_offer&&gone(s.short_offer.node_id))drop('short_offer');
+ if(s.visit_close&&gone(s.visit_close.node_id))drop('visit_close');
+ if(s.stuck&&gone(s.stuck.node_id))drop('stuck');
+ if(s.mode==='CONFIRMATION'&&s.confirmation&&gone(s.confirmation.node_id)){s.confirmation=null;s.mode='DIAGNOSTIC';changed=true}
+ const cur=dailyCurrent(goal);
+ if(s.direct&&cur&&(cur.kind==='learn'||cur.kind==='review')&&cur.node_id&&s.direct.node_id!==cur.node_id)drop('direct');
+ if(changed)save();
+ if((goal.contextStack||[]).at(-1))return true;// sin efectos: topContext crearía la pila
+ if(s.direct||(s.short_offer&&s.short_offer.offer)||s.visit_close||(s.stuck&&s.stuck.phase===s.mode))return true;
+ if(s.mode==='CONFIRMATION'&&s.confirmation)return true;
+ const pending=goal.pending_repair_diagnosis;if(pending&&pending.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,pending))return true;
+ return false
+}
 function dailyAdvance(d){while(d.index<d.plan.length&&d.plan[d.index].status!=='pending')d.index+=1}
 function dailyMark(goal,kind,ok=true){let d=goal.daily,b=dailyCurrent(goal);if(!d||!b||b.kind!==kind||b.status!=='pending'||!ok)return false;b.status='done';dailyAdvance(d);return true}
 function dailySkip(goal){let d=goal.daily,b=dailyCurrent(goal);if(!d||!b||b.status!=='pending')return false;b.status='skipped';dailyAdvance(d);save();return true}
 function dailySync(goal,at=now()){
- const d=dailyToday(goal,at);if(!d)return false;let changed=false;
+ const d=dailyToday(goal,at);if(!d)return false;if(teachingOpen(goal))return false;let changed=false;
  for(let guard=0;guard<d.plan.length;guard++){const b=dailyCurrent(goal);if(!b||b.status!=='pending')break;let done=false;
   if(b.kind==='review'){const r=(goal.reviews||[]).find(x=>x&&x.id===b.node_id);done=!r||r.due>at;if(r&&done&&(r.deferrals||[]).length&&(r.deferrals||[]).at(-1).to_due===r.due&&(r.deferrals||[]).some(x=>x&&x.at>=(d.started_at||0))&&!(r.answered_at>=(d.started_at||0))){b.status='skipped';b.note='deferred';dailyAdvance(d);changed=true;continue}}
   else if(b.kind==='case_review')done=caseReviewAnsweredToday(goal,b.case_id,at)||!caseReviewPending(goal,b.case_id,at)||caseReviewedToday(goal,at);
@@ -57,9 +78,9 @@ function dailyLearnAnswers(goal,b,since=b.started_at){return (goal.events||[]).f
 function dailyStepsDone(goal,at=now()){const b=dailyCurrent(goal);if(b&&b.kind==='learn'&&b.status==='pending'&&!b.steps_done_at)b.steps_done_at=at;return Boolean(b&&b.steps_done_at)}
 function dailyLearnEnd(goal,reason){const b=dailyCurrent(goal);if(b&&b.kind==='learn'&&b.status==='pending'&&!b.learn_end)b.learn_end=reason;return Boolean(b&&b.learn_end)}
 // ¿Terminó el bloque en curso por sus señales? Si sí, devuelve true y el plan avanza (sin ejecutar nada).
-function dailyBlockEnded(goal,at=now()){const before=dailyCurrent(goal);if(!before)return false;dailySync(goal,at);return dailyCurrent(goal)!==before}
+function dailyBlockEnded(goal,at=now()){const before=dailyCurrent(goal);if(!before||teachingOpen(goal))return false;dailySync(goal,at);return dailyCurrent(goal)!==before}
 // Lote 2b2 B: «Seguir otros 5 minutos» arma otra ronda corta el mismo día: hasta 2 repasos vencidos y el avance del tema.
-function dailyMore(goal,at=now()){const d=dailyToday(goal,at),round=(Number(d&&d.round)||1)+1;const plan=[...dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS).map(r=>({kind:'review',node_id:r.id,status:'pending'})),{kind:'learn',status:'pending'}];goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'SESSION_PLAN',date:dailyDate(at),plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION,round});goal.daily={version:DAILY_VERSION,date:dailyDate(at),plan,index:0,low_quota:Boolean(d&&d.low_quota),started_at:at,round,extra_due:Math.max(0,dailyDueReviews(goal,at).length-DAILY_MAX_REVIEWS)};save();return goal.daily}
+function dailyMore(goal,at=now()){if(teachingOpen(goal))return dailyToday(goal,at);const d=dailyToday(goal,at),round=(Number(d&&d.round)||1)+1;const plan=[...dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS).map(r=>({kind:'review',node_id:r.id,status:'pending'})),{kind:'learn',status:'pending'}];goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'SESSION_PLAN',date:dailyDate(at),plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION,round});goal.daily={version:DAILY_VERSION,date:dailyDate(at),plan,index:0,low_quota:Boolean(d&&d.low_quota),started_at:at,round,extra_due:Math.max(0,dailyDueReviews(goal,at).length-DAILY_MAX_REVIEWS)};save();return goal.daily}
 function dailySummary(goal,at=now()){
  const d=dailyToday(goal,at);if(!d)return null;const since=d.started_at||0,evs=goal.events||[];
  const correct=evs.filter(e=>e&&((e.type==='EVIDENCE'&&Number(e.timestamp)>=since)||(['COMPOSITION','CONFIRMATION'].includes(e.type)&&Number(e.at)>=since))&&resultStatus(e.result??e.status)==='CORRECT').length;
@@ -70,7 +91,7 @@ function dailyRun(goal){
  const b=dailyCurrent(goal);if(!b||b.status!=='pending')return false;
  const go=()=>{page='session';render();return true};
  if(b.kind==='resume_repair')return go();
- if(topContext(goal)){note('Primero termina o abandona la reparación activa.',true);return false}
+ if(teachingOpen(goal))return go();
  if(b.kind==='case_review'){if(!caseReviewPending(goal,b.case_id,now())){dailySync(goal);save();render();return false}bitacoraUI={goalId:goal.id,caseId:b.case_id,phase:'ask',answer:''};page='bitacora_review';render();return true}
  if(b.kind==='review'){if(!(goal.reviews||[]).some(r=>r&&r.id===b.node_id)){dailySync(goal);save();render();return false}goal.session.mode='REVIEW';goal.session.node=b.node_id;b.started_at=now();save();return go()}
  if(b.kind==='mixed'){const ok=b.variant==='error_hunt'?errorHuntAvailable(goal):b.variant==='composition'?compositionAvailable(goal):mixedAvailable(goal);if(!ok){note('Esta práctica ya no está disponible; la saltamos.',true);return false}startMixed(goal,b.variant==='discrimination'?'discrimination':b.variant);return go()}
@@ -82,6 +103,7 @@ function dailyRun(goal){
 // (`was`) ya quedó hecho, pasa a dailyNext; si sigue pendiente, la actividad continúa como antes (fallback).
 function dailyNext(goal,at=now()){
  for(let guard=0;guard<12;guard++){
+  if(teachingOpen(goal)){page='session';render();return true}
   dailySync(goal,at);const cur=dailyCurrent(goal);if(!cur)break;
   if(dailyRun(goal))return true;
   if(topContext(goal)){page='session';render();return true}
@@ -91,6 +113,7 @@ function dailyNext(goal,at=now()){
 }
 function dailyTurn(goal,fallback,was=dailyCurrent(goal)){
  if(!dailyToday(goal))return fallback();
+ if(teachingOpen(goal))return fallback();
  dailySync(goal);
  if(was&&dailyCurrent(goal)!==was)return dailyNext(goal);
  return fallback()
@@ -101,7 +124,7 @@ function dailyPanel(box,goal,opts={}){
  if(d.low_quota)box.append(E('p','Hoy queda poca cuota: solo repasos guardados y lectura.'));
  d.plan.forEach((b,i)=>{const mark=b.status==='done'?'✓':b.status==='skipped'?'↷':i===d.index?'→':'○';box.append(X('p',`${mark} ${DAILY_LABELS[b.kind]||b.kind}${b.variant?' ('+humanLabel(b.variant)+')':''}`))});
  const b=dailyCurrent(goal);
- if(b&&!opts.blocked){box.append(B('Empezar: '+(DAILY_LABELS[b.kind]||b.kind),()=>dailyRun(goal),true),B('Saltar bloque',()=>{dailySkip(goal);render()},true))}
+ if(b&&!opts.blocked){box.append(B(teachingOpen(goal)?'Continuar la explicación':'Empezar: '+(DAILY_LABELS[b.kind]||b.kind),()=>dailyRun(goal),true),B('Saltar bloque',()=>{dailySkip(goal);render()},true))}
  else if(!b){hoyDayDone(box,goal)}
  return true
 }
