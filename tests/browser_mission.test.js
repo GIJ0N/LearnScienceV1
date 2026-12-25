@@ -200,7 +200,7 @@ async function main() {
     await next.locator('nav.app-tabs').getByRole('button', { name: 'Hoy', exact: true }).click();
     await next.waitForTimeout(3000);
     await waitVisible(next.getByText('¿Qué viste en tu misión?'), '¿Qué viste en tu misión?', 30000);
-    const tarjeta = await next.evaluate(() => { const r = document.querySelector('.mission-report').getBoundingClientRect(); return { h: r.bottom, w: document.documentElement.scrollWidth }; });
+    const tarjeta = await next.evaluate(() => { const card = [...document.querySelectorAll('section.box')].find(e => e.textContent.includes('¿Qué viste en tu misión?')); const r = card.getBoundingClientRect(); return { h: r.bottom, w: document.documentElement.scrollWidth }; });
     report.push(['reporte del día siguiente (tarjeta a la vista)', tarjeta]);
     await shot(next, '7_reporte_dia_siguiente');
     await btn(next, 'Contarlo').click();

@@ -38,21 +38,21 @@ function missionOfferLine(sec,goal,at=now()){
   if(!closeCorrect(goal,at).length)return;// un día con fallo sin acierto no ofrece misión
   const last=missionList(goal).slice(-1)[0];if(last&&at-(Number(last.created_at)||0)<MISSION_OFFER_GAP_MS)return;
   const day=localDayStart(at);if((goal.events||[]).some(e=>e&&e.type==='MISSION_SKIPPED'&&Number(e.at)>=day))return;
-  const p=E('p');p.append(B('Ver misión · 5 min',()=>missionGoto(goal,missionPlace(goal)?'offer':'place'),true));sec.append(p);
+  const oferta=B('Ver misión · 5 min',()=>missionGoto(goal,missionPlace(goal)?'offer':'place'),true);oferta.className='quiet';if(oferta.style)oferta.style.margin='0 0 2px';sec.append(oferta);
 }
 function missionReportCard(box,goal,at=now()){
   const rec=missionList(goal).find(r=>r.status==='open'&&r.observed===null&&r.predicted!==null&&Number(r.created_at)<localDayStart(at)&&r.shown_day!==dailyDate(at));
   if(!rec)return null;
-  const card=E('section');card.className='box mission-report';card.append(E('h3','¿Qué viste en tu misión?'),E('p','Si no te da tiempo, sáltala. Puedes contarlo cuando quieras.'));
+  const card=E('section');card.className='box';card.append(E('h3','¿Qué viste en tu misión?'),E('p','Si no te da tiempo, sáltala. Puedes contarlo cuando quieras.'));
   card.append(B('Contarlo',()=>missionGoto(goal,'report',rec.id)),B('Saltar',()=>{rec.shown_day=dailyDate(at);save();render()},true));
   box.append(card);return card;
 }
 function missionCaminoCard(goal){
   const n=missionList(goal).filter(r=>r.observed).length;if(!n)return null;
-  const box=E('section');box.className='box mission-count';box.append(E('p',`Usado en la vida real: ${n} ${n===1?'vez':'veces'}, según tú`));return box;
+  const box=E('section');box.className='box';box.append(E('p',`Usado en la vida real: ${n} ${n===1?'vez':'veces'}, según tú`));return box;
 }
 function missionPlaceCard(goal){
-  const box=E('section');box.className='box mission-place';const p=missionPlace(goal);
+  const box=E('section');box.className='box';const p=missionPlace(goal);
   box.append(E('p',MISSION_PLACE_QUESTION+' '+(p?MISSION_PLACE_LABELS[p]:'Sin elegir')));
   for(const place of MISSION_PLACES)box.append(B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;save();render()},true));
   return box;

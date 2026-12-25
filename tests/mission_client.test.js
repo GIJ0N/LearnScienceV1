@@ -39,7 +39,7 @@ function goal(extra = {}) {
   return g;
 }
 const footprint = g => JSON.stringify({ coverage: g.coverage, learner: g.learner, evidence: g.events.filter(e => e.type === 'EVIDENCE').length });
-const hasOfferButton = s => s.children.some(line => (line.children || []).some(b => b.textContent === 'Ver misión · 5 min'));
+const hasOfferButton = s => s.children.some(b => b.textContent === 'Ver misión · 5 min');
 const sec = () => element('section');
 let failures = 0;
 async function check(name, fn) {

@@ -1098,3 +1098,10 @@ Límites: solo respuestas controladas; no hay prueba con Gemini real. El validad
 - «Usado en la vida real: N veces, según tú» aparece en Mi camino como caja propia, encima de «Tu camino», y cuenta solo misiones con «¿Qué viste?» guardado. Prueba: `tests/mission_client.test.js` (texto en singular y plural) y `tests/browser_mission.test.js` (texto y captura `9_mi_camino`).
 - «Dónde usarás esto?» se edita en Más (`tests/browser_mission.test.js`, captura `10_mas_lugar`).
 - Puntos de enganche en web/88: uno en `dashboard` (tarjeta del reporte) y uno en `caminoView` (contador), más el de Más (`masView`). Cada uno es una línea. Son tres en el mismo archivo, por encima del criterio de «un punto por archivo»: `entryCards` y `caseLogCard` no son sitios correctos para estas tarjetas.
+
+### field_mission_v1: cierre de la verificación (lote 3 E)
+
+- `tests/judge_model.test.py`: `make_mission` se añade al conjunto GENERATE. Es un sitio de generación de la misión, no un juez; el test exige clasificar cada sitio de llamada al modelo, y esta es la única línea cambiada en un test existente.
+- `web/98-misiones.js`: la fila de «Usado en la vida real» usa `class 'box'` (sin CSS nuevo), y el margen de la línea de oferta del cierre es `0 0 2px` para que «Terminar» quepa en una pantalla de 390×844 con tres logros (queda en 844 px; `tests/browser_flow.test.js` sin cambios).
+- `tests/browser_mission.test.js`: el selector de «Ver el paso» de la clase de tarjeta se ajusta al nuevo `class 'box'`; no se relaja ninguna comprobación de medida.
+- `tests/browser_prisa.test.js` falla igual en la base 3478a9c y en esta rama: el bucle de práctica llega a su límite con «Continuar la ruta con pendientes visible» en pantalla, y el selector anclado de «Continuar la ruta con pendientes» no lo coincide. Fallo previo a lote 3; no se ha modificado el test.
