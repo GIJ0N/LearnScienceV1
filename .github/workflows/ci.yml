@@ -73,6 +73,7 @@ jobs:
           node tests/expert_staleness.test.js
           node tests/selector_confidence.test.js
           python tests/local_production_backend.test.py
+          python tests/delayed_confirm_backend.test.py
           node tests/local_production.test.js
           python tests/faded_examples_backend.test.py
           node tests/faded_examples.test.js
