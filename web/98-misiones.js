@@ -5,8 +5,8 @@
 const MISSION_VERSION='field_mission_v1',MISSION_PLACES=['trabajo','casa','ninguno'];
 const MISSION_PLACE_LABELS={trabajo:'En mi trabajo',casa:'En casa o en la calle',ninguno:'Todavía en ningún lado'};
 const MISSION_PLACE_QUESTION='¿Dónde usarás esto?';
-const MISSION_WORKPLACE_TEXT='Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.';
-const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes no se envía a la IA.';
+const MISSION_WORKPLACE_TEXT='Solo mira, pregunta, lee o explica. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.';
+const MISSION_DONE_QUESTION={observar:'¿Qué viste?',leer_dato:'¿Qué encontraste?',preguntar:'¿Qué te dijo?',explicar:'¿Cómo te fue?'};const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes no se envía a la IA.';
 const MISSION_VERDICT_LABELS={as_expected:'Pasó lo que esperaba',partly:'En parte',different:'Fue distinto',not_done:'No pude hacerla'};
 const MISSION_DAY_MS=86400000,MISSION_EXPIRE_MS=14*MISSION_DAY_MS,MISSION_OFFER_GAP_MS=3*MISSION_DAY_MS,MISSION_MAX={plan:120,predict:400,report:600,why:300};
 let missionUI=null;// {goalId, recId, step: place|offer|predict|do|report|compare, offer: {node_id,place,mission,changes}|null}
@@ -44,7 +44,7 @@ function missionOfferLine(sec,goal,at=now()){
 function missionReportCard(box,goal,at=now()){
   const rec=missionList(goal).find(r=>r.status==='open'&&r.observed===null&&r.predicted!==null&&Number(r.created_at)<localDayStart(at)&&r.shown_day!==dailyDate(at));
   if(!rec)return null;
-  const card=E('section');card.className='box';card.append(E('h3','¿Qué viste en tu misión?'),E('p','Si no te da tiempo, sáltala. Puedes contarlo cuando quieras.'));
+  const card=E('section');card.className='box';card.append(E('h3','¿Cómo te fue en tu misión?'),E('p','Si no te da tiempo, sáltala. Puedes contarlo cuando quieras.'));
   card.append(B('Contarlo',()=>missionGoto(goal,'report',rec.id)),B('Saltar',()=>{rec.shown_day=dailyDate(at);save();render()},true));
   box.append(card);return card;
 }
@@ -130,11 +130,11 @@ function missionDoScreen(box,goal,rec){
   const copy=missionCopy(goal,rec.place,rec.mission);box.append(E('p',copy.text));
   box.append(E('p',rec.mission.report));
   if(copy.trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
-  box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
-  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}));const salida=E('div');salida.className='close-actions pair';salida.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));box.append(fila,salida);
+  box.append(E('small',(copy.trabajo?'':MISSION_PHONE_TEXT+' ')+MISSION_NO_NAMES));
+  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · '+(MISSION_DONE_QUESTION[rec.mission.mode]||'¿Qué viste?'),()=>{missionUI.step='report';render()}));const salida=E('div');salida.className='close-actions pair';salida.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));box.append(fila,salida);
 }
 function missionReportScreen(box,goal,rec){
-  box.append(E('h3','¿Qué viste?'));
+  box.append(E('h3','¿Cómo te fue en tu misión?'));
   if(missionCopy(goal,rec.place,rec.mission).trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
   const ta=E('textarea');ta.placeholder='Lo que viste, con tus palabras.';ta.maxLength=MISSION_MAX.report;ta.value=rec.observed||'';box.append(ta);
   box.append(E('small',MISSION_NO_NAMES));

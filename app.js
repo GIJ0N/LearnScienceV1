@@ -2646,7 +2646,7 @@ function closeWhenBlock(box,goal,at=now(),terminar=null){
   const fila=E('div');fila.className='close-hours';for(const hora of CLOSE_TIMES)fila.append(B(hora,()=>guardar(hora),true));
   fila.append(B('Otra hora',()=>{const hoy=E('input');hoy.type='time';box.append(hoy,B('Guardar hora',()=>{if(hoy.value)guardar(hoy.value)},true))},true));box.append(fila);
   box.append(E('small','O pon una alarma en tu teléfono a la hora que elijas.'));
-  const ahora=B('Ahora no',()=>{closeSnooze(at);render()},true);ahora.className='quiet link-quiet';box.append(ahora);
+  const ahora=B('Ahora no',()=>{closeSnooze(at);render()},true);ahora.className='quiet link-quiet';const lineaAhora=E('p');lineaAhora.append(ahora);box.append(lineaAhora);
  }).catch(()=>{box.replaceChildren(E('small','No se pudo leer el recordatorio. Pon la alarma en tu teléfono.'))});
  return box
 }
@@ -2875,7 +2875,7 @@ function hoyStart(goal){
 function dashboard(){
  let goal=g();if(!goal){page='home';render();return}
  maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];
- app.replaceChildren();nav();missionReportCard(app,goal);
+ app.replaceChildren();nav();const tarjetaMision=missionReportCard(app,goal);
  const blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),plan=studyPlan(goal,now()),offered=goal.placement?.status==='offered';
  const reviewsToday=reviewQueue(goal,now()).ordered.length,topic=plan.next?goal.nodes.find(n=>n.id===plan.next.node_id):null;
  const card=E('section');card.className='box hoy';
@@ -2903,7 +2903,7 @@ function dashboard(){
  if(quota.primary)primary=quota.primary;
  if(quota.line)card.append(E('p',quota.line));
  if(primary)card.append(primary);
- const resume=missionResumeButton(goal,now());if(resume)card.append(resume);
+ const resume=missionResumeButton(goal,now());if(resume&&!tarjetaMision)card.append(resume);
  if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;
  const way=E('div');way.className='hoy-camino';
@@ -3479,7 +3479,8 @@ function bitacoraFormView(){
   let picks=[];
   box.append(E('p','Temas relacionados (máximo '+CASE_LOG_NODES_MAX+')'));
   for(let n of goal.nodes||[]){let c=E('input');c.type='checkbox';c.value=n.id;c.checked=(existing?.node_ids||[]).includes(n.id);picks.push(c);box.append(X('small',n.name),c)}
-  box.append(B('Guardar caso',()=>{
+  // Sin título o sin síntoma el botón queda deshabilitado (son obligatorios): no repite el mismo aviso al tocarlo.
+  const guardarCaso=B('Guardar caso',()=>{
     try{
       let input={node_ids:picks.filter(c=>c.checked).map(c=>c.value),root_cause_unknown:unknown.checked};
       for(let key of Object.keys(CASE_LOG_LIMITS))input[key]=fields[key].value;
@@ -3487,7 +3488,11 @@ function bitacoraFormView(){
       let rec=existing?caseLogEdit(goal,existing.id,input):caseLogAdd(goal,input);
       save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id});
     }catch(e){note(e.message||String(e),true)}
-  }),B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
+  });
+  const sincronizarGuardarCaso=()=>{guardarCaso.disabled=!fields.title.value.trim()||!fields.symptom.value.trim()};
+  for(const key of ['title','symptom'])fields[key].addEventListener('input',sincronizarGuardarCaso);
+  sincronizarGuardarCaso();
+  box.append(guardarCaso,B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
 }
 // Confirmación propia antes de enviar: muestra qué texto del caso sale a Gemini. Nada sale hasta «Enviar al tutor».
 function caseDebriefConfirm(goal,rec){
@@ -3743,6 +3748,7 @@ function sysModelView(){
   if(acc.total)box.append(E('small',`${SYS_PRACTICE_NOTICE} Aciertos: ${acc.correct} de ${acc.total}.`));
   if(!model){
     box.append(B('Generar modelo del sistema',async()=>{
+      note('Generando el modelo del sistema…');
       try{
         let m=await api('/api/system-model',{goal_id:goal.id,profile_id:activeProfile?.profile_id});
         sysSetModel(goal,m);save();note('Modelo guardado.');render();
@@ -4586,8 +4592,8 @@ if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{MO
 const MISSION_VERSION='field_mission_v1',MISSION_PLACES=['trabajo','casa','ninguno'];
 const MISSION_PLACE_LABELS={trabajo:'En mi trabajo',casa:'En casa o en la calle',ninguno:'Todavía en ningún lado'};
 const MISSION_PLACE_QUESTION='¿Dónde usarás esto?';
-const MISSION_WORKPLACE_TEXT='Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.';
-const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes no se envía a la IA.';
+const MISSION_WORKPLACE_TEXT='Solo mira, pregunta, lee o explica. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.';
+const MISSION_DONE_QUESTION={observar:'¿Qué viste?',leer_dato:'¿Qué encontraste?',preguntar:'¿Qué te dijo?',explicar:'¿Cómo te fue?'};const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes no se envía a la IA.';
 const MISSION_VERDICT_LABELS={as_expected:'Pasó lo que esperaba',partly:'En parte',different:'Fue distinto',not_done:'No pude hacerla'};
 const MISSION_DAY_MS=86400000,MISSION_EXPIRE_MS=14*MISSION_DAY_MS,MISSION_OFFER_GAP_MS=3*MISSION_DAY_MS,MISSION_MAX={plan:120,predict:400,report:600,why:300};
 let missionUI=null;// {goalId, recId, step: place|offer|predict|do|report|compare, offer: {node_id,place,mission,changes}|null}
@@ -4625,7 +4631,7 @@ function missionOfferLine(sec,goal,at=now()){
 function missionReportCard(box,goal,at=now()){
   const rec=missionList(goal).find(r=>r.status==='open'&&r.observed===null&&r.predicted!==null&&Number(r.created_at)<localDayStart(at)&&r.shown_day!==dailyDate(at));
   if(!rec)return null;
-  const card=E('section');card.className='box';card.append(E('h3','¿Qué viste en tu misión?'),E('p','Si no te da tiempo, sáltala. Puedes contarlo cuando quieras.'));
+  const card=E('section');card.className='box';card.append(E('h3','¿Cómo te fue en tu misión?'),E('p','Si no te da tiempo, sáltala. Puedes contarlo cuando quieras.'));
   card.append(B('Contarlo',()=>missionGoto(goal,'report',rec.id)),B('Saltar',()=>{rec.shown_day=dailyDate(at);save();render()},true));
   box.append(card);return card;
 }
@@ -4711,11 +4717,11 @@ function missionDoScreen(box,goal,rec){
   const copy=missionCopy(goal,rec.place,rec.mission);box.append(E('p',copy.text));
   box.append(E('p',rec.mission.report));
   if(copy.trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
-  box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
-  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}));const salida=E('div');salida.className='close-actions pair';salida.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));box.append(fila,salida);
+  box.append(E('small',(copy.trabajo?'':MISSION_PHONE_TEXT+' ')+MISSION_NO_NAMES));
+  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · '+(MISSION_DONE_QUESTION[rec.mission.mode]||'¿Qué viste?'),()=>{missionUI.step='report';render()}));const salida=E('div');salida.className='close-actions pair';salida.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));box.append(fila,salida);
 }
 function missionReportScreen(box,goal,rec){
-  box.append(E('h3','¿Qué viste?'));
+  box.append(E('h3','¿Cómo te fue en tu misión?'));
   if(missionCopy(goal,rec.place,rec.mission).trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
   const ta=E('textarea');ta.placeholder='Lo que viste, con tus palabras.';ta.maxLength=MISSION_MAX.report;ta.value=rec.observed||'';box.append(ta);
   box.append(E('small',MISSION_NO_NAMES));
@@ -4798,7 +4804,12 @@ function caseQuickView(){
     }
     return rec;
   };
-  box.append(B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}}));
+  // Sin qué pasó o sin causa (ni «No sé todavía») el botón no puede guardar: queda deshabilitado, no repite el mismo aviso.
+  const guardar=B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}});
+  const sincronizarGuardar=()=>{guardar.disabled=!what.value.trim()||!why.value.trim()};
+  for(const ta of [what,why])ta.addEventListener('input',sincronizarGuardar);
+  sincronizarGuardar();
+  box.append(guardar);
   const row=E('div');row.className='close-actions pair';
   row.append(B('Completar',()=>{
     const w=what.value.trim(),c=why.value.trim();

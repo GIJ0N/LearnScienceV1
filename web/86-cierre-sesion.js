@@ -81,7 +81,7 @@ function closeWhenBlock(box,goal,at=now(),terminar=null){
   const fila=E('div');fila.className='close-hours';for(const hora of CLOSE_TIMES)fila.append(B(hora,()=>guardar(hora),true));
   fila.append(B('Otra hora',()=>{const hoy=E('input');hoy.type='time';box.append(hoy,B('Guardar hora',()=>{if(hoy.value)guardar(hoy.value)},true))},true));box.append(fila);
   box.append(E('small','O pon una alarma en tu teléfono a la hora que elijas.'));
-  const ahora=B('Ahora no',()=>{closeSnooze(at);render()},true);ahora.className='quiet link-quiet';box.append(ahora);
+  const ahora=B('Ahora no',()=>{closeSnooze(at);render()},true);ahora.className='quiet link-quiet';const lineaAhora=E('p');lineaAhora.append(ahora);box.append(lineaAhora);
  }).catch(()=>{box.replaceChildren(E('small','No se pudo leer el recordatorio. Pon la alarma en tu teléfono.'))});
  return box
 }

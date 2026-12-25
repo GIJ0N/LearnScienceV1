@@ -88,7 +88,7 @@ async function main() {
     policy.missionOfferScreen(box, g);
     const t = allText(box);
     assert.ok(t.includes(MISSION.observe), 'la instrucción completa, no solo el título');
-    assert.ok(t.includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso de trabajo');
+    assert.ok(t.includes('Solo mira, pregunta, lee o explica. No toques ni ajustes nada.'), 'el aviso de trabajo');
     assert.ok(t.includes('La hago') && t.includes('Otra') && t.includes('Ahora no'), 'las tres acciones');
   });
   await check('la predicción muestra la instrucción completa y el aviso de trabajo', () => {
@@ -98,7 +98,7 @@ async function main() {
     policy.missionPredictScreen(box, g, rec);
     const t = allText(box);
     assert.ok(t.includes(MISSION.observe), 'la instrucción completa antes de predecir');
-    assert.ok(t.includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso de trabajo');
+    assert.ok(t.includes('Solo mira, pregunta, lee o explica. No toques ni ajustes nada.'), 'el aviso de trabajo');
   });
 
   await check('Hoy ofrece volver a la misión abierta, el mismo día y los siguientes', () => {
@@ -189,7 +189,7 @@ async function main() {
     policy.missionPredictScreen(box, g, rec);
     const t = allText(box);
     assert.ok(t.includes('Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Curado del polvo».'), 'la instrucción se recompone');
-    assert.ok(t.includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso');
+    assert.ok(t.includes('Solo mira, pregunta, lee o explica. No toques ni ajustes nada.'), 'el aviso');
   });
   await check('en trabajo, preguntar de una misión de casa empieza con la pausa y no dice «Anota»', () => {
     const g = goal({ mission_place: 'trabajo' });
@@ -205,7 +205,7 @@ async function main() {
     g.missions = [rec];
     const box = sec();
     policy.missionReportScreen(box, g, rec);
-    assert.ok(allText(box).includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso en el reporte');
+    assert.ok(allText(box).includes('Solo mira, pregunta, lee o explica. No toques ni ajustes nada.'), 'el aviso en el reporte');
   });
 
   await check('una misión caducada se cierra y deja de contar como abierta', () => {

@@ -131,6 +131,7 @@ function estadoVisible() {
   // Foco: cuántas veces el foco ha entrado en un campo (lo cuenta un listener de la página). Tocar un botón enfoca el
   // botón, no un campo, así que solo el foco que se lleva a un campo cuenta como efecto.
   const foco = window.__walkFoco || 0;
+  const portapapeles = window.__walkPortapapeles || 0;
   const study = Boolean(document.querySelector('.study-menu'));
   const closing = texts.some(t => /^Listo por hoy|^Hoy trabajaste|^Hoy no respondiste/.test(t));
   const racha = texts.map(t => /[Rr]acha[^0-9]{0,12}(\d+)/.exec(t)).find(Boolean);
@@ -139,7 +140,7 @@ function estadoVisible() {
   const error = texts.find(t => /inválido|Propósito/.test(t)) || null;
   const answerable = (caja && respEnab) || (opcion && respVis);
   return {
-    texts, buttons, menu, menuVisible, respVis, respEnab, caja, opcion, answerable, aviso, foco, seleccion, valores, marcados, study, closing,
+    texts, buttons, menu, menuVisible, respVis, respEnab, caja, opcion, answerable, aviso, foco, portapapeles, seleccion, valores, marcados, study, closing,
     camino: tabVisible('Mi camino'), caminoActual: tabActual('Mi camino'), hoyVisible: tabVisible('Hoy'), hoyActual: tabActual('Hoy'),
     planItems, racha: racha ? Number(racha[1]) : null, question, heading, error, url: location.pathname + location.search
   };
@@ -149,12 +150,17 @@ async function leerPantalla(page) {
 }
 
 // Lo que cambia tras un toque: textos, botones, aviso, foco en un campo y la ruta. Si no cambia nada, el toque no tuvo efecto.
-function clave(s) { return JSON.stringify([s.texts, s.buttons, s.menuVisible, s.aviso, s.foco, s.seleccion, s.valores, s.marcados, s.url]); }
+function clave(s) { return JSON.stringify([s.texts, s.buttons, s.menuVisible, s.aviso, s.foco, s.portapapeles, s.seleccion, s.valores, s.marcados, s.url]); }
 
 // Acciones con peso. Las que no se pueden hacer en la pantalla actual no se eligen (ver factibles).
+// Botones dentro de una misión (oferta ya abierta, predicción, reporte, salida): la persona los usa al hacer la misión.
+const MISION_DENTRO = /^(Guardar mi predicción|Contarlo|Dejar esta misión|Saltar|Otra|Ahora no|Ya la hice · |Guardar lo que viste|Guardar explicación|Guardar como caso|Listo|Volver a Hoy|La hago)$|^Ya la hice · /;
+// Botones que entregan algo a otra app (el calendario del teléfono). El recorrido no los pulsa: su efecto está fuera de la página
+// y, en el navegador de la prueba, deja la página sin responder a los toques siguientes (ver docs/validation.md).
+const SALIDAS_FUERA = ['Añadir a mi calendario'];
 const PESOS = [
   ['bien', 20], ['mal', 15], ['nosé', 6], ['salir', 5], ['volver', 4], ['recargar', 3], ['dejar', 4], ['camino', 4], ['dia', 3],
-  ['prisa', 4], ['mision', 4], ['fondo', 4], ['otro', 24]
+  ['prisa', 4], ['mision', 4], ['mision2', 4], ['fondo', 4], ['otro', 24]
 ];
 
 // Qué puede hacer la persona en esta pantalla, según lo visible y habilitado.
@@ -169,6 +175,7 @@ function factibles(s) {
   if (s.buttons.includes('Tengo prisa')) f.add('prisa');
   if (s.buttons.some(t => /^(Ver misión · 5 min|La hago|Misión en curso: )/.test(t))) f.add('mision');
   if (s.buttons.includes(FONDO)) f.add('fondo');
+  if (s.buttons.some(t => MISION_DENTRO.test(t))) f.add('mision2');
   if (s.buttons.some(t => !RESPONDER.test(t))) f.add('otro');
   return f;
 }
@@ -247,6 +254,10 @@ async function ejecutar(page, accion, r, ctl, snap) {
       const t = await clicarPatron(/^(Ver misión · 5 min|La hago|Misión en curso: )/);
       return t ? 'misión «' + t + '»' : null;
     }
+    case 'mision2': {
+      const t = await clicarPatron(MISION_DENTRO);
+      return t ? 'misión: «' + t + '»' : null;
+    }
     case 'fondo': return (await clicarVisible(FONDO)) ? 'trabajarlo a fondo' : null;
     case 'dia': {
       ctl.dias += 1;
@@ -255,7 +266,8 @@ async function ejecutar(page, accion, r, ctl, snap) {
     }
     default: {
       // Otro botón visible y habilitado al azar (las acciones de respuesta ya tienen su peso).
-      const candidatos = snap.buttons.filter(t => !RESPONDER.test(t));
+      // Las salidas a otra app (SALIDAS_FUERA) no se eligen: su efecto está fuera de la página y deja la página en otro estado.
+      const candidatos = snap.buttons.filter(t => !RESPONDER.test(t) && !SALIDAS_FUERA.includes(t));
       if (!candidatos.length) return null;
       // La persona que avanza pulsa con más frecuencia la salida hacia delante (Siguiente, Continuar, Seguir, Empezar, Terminar).
       const adelante = candidatos.filter(t => /^(Siguiente|Continuar|Seguir|Empezar|Terminar|Volver a la pregunta|Saltar la comprobación)$/.test(t));
@@ -337,6 +349,12 @@ async function recorrer(browser, seed) {
     }
     window.Date = Shifted;
     window.__walkFoco = 0;
+    // Escrituras en el portapapeles: un «Copiar» cambia algo fuera de la página (como una descarga).
+    window.__walkPortapapeles = 0;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      const escribir = navigator.clipboard.writeText.bind(navigator.clipboard);
+      navigator.clipboard.writeText = (t) => { window.__walkPortapapeles += 1; return escribir(t); };
+    }
     document.addEventListener('focusin', e => { if (['TEXTAREA', 'INPUT', 'SELECT'].includes(e.target.tagName)) window.__walkFoco += 1; }, true);
   });
   const page = await ctx.newPage();
@@ -391,7 +409,7 @@ async function recorrer(browser, seed) {
       if (!hecho) { res.sinEfecto += 1; continue; }   // no se pudo pulsar: se elige otra en la siguiente vuelta, sin contar el toque
       if (accion !== 'recargar' && accion !== 'dia') {
         // Regla de la app: un botón visible y habilitado que no cambia nada es un fallo.
-        if (!(await huboCambio(page, antes, () => dialogos !== dialogosAntes))) { motivo = 'botón visible y habilitado sin efecto: ' + hecho + ' · pantalla: «' + snap0.heading + '» · ' + snap0.texts.slice(0, 5).join(' | ').slice(0, 240); break; }
+        if (!(await huboCambio(page, antes, () => dialogos !== dialogosAntes))) { const despues = await leerPantalla(page).catch(() => null); motivo = 'botón visible y habilitado sin efecto: ' + hecho + ' · DESPUÉS: ' + (despues ? despues.heading + ' :: ' + despues.texts.slice(0, 4).join(' | ') : '?') + ' · pantalla: «' + snap0.heading + '» · ' + snap0.texts.slice(0, 5).join(' | ').slice(0, 240); break; }
       }
       res.efectivos += 1;
       registro.push(res.efectivos + ': ' + accion + ' → ' + hecho);

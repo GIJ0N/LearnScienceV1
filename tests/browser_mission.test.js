@@ -1,6 +1,6 @@
 // field_mission_v1 (navegador): recorrido real en Chromium a 390×844 contra tools/serve_flow_demo.py.
 // Cerrar el día con un acierto → «Ver misión · 5 min» → lugar → oferta → predicción → «¿Qué viste?» → comparación →
-// día siguiente: «¿Qué viste en tu misión?» → reporte → veredicto. Cada pantalla se mide y se captura en claro y oscuro.
+// día siguiente: «¿Cómo te fue en tu misión?» → reporte → veredicto. Cada pantalla se mide y se captura en claro y oscuro.
 // Sin Gemini: el proveedor es simulado. Las capturas van a SHOTS_DIR (si está definido).
 const assert = require('node:assert/strict');
 const { spawn, execSync } = require('node:child_process');
@@ -18,7 +18,7 @@ const DAY = 86400000;
 const SHOTS = process.env.SHOTS_DIR || null;
 const PLACE_Q = '¿Dónde usarás esto?';
 const OFFER_BTN = 'Ver misión · 5 min';
-const WORK_TEXT = 'Solo mira, pregunta o lee. No toques ni ajustes nada.';
+const WORK_TEXT = 'Solo mira, pregunta, lee o explica. No toques ni ajustes nada.';
 
 function loadPlaywright() {
   const errors = [];
@@ -205,7 +205,8 @@ async function main() {
     await waitVisible(btn(page, 'Ya la hice · ¿Qué viste?'), 'Ya la hice');
     const hecha = await visibleTexts(page);
     assert.ok(hecha.some(t => t.includes(WORK_TEXT)), 'en el lugar de trabajo siempre se ve el texto fijo de seguridad');
-    assert.ok(hecha.some(t => t.includes('Puedes contarlo al salir.')), 'se dice que el teléfono no hace falta en el lugar');
+    assert.ok(!hecha.some(t => t.includes('Puedes contarlo al salir.')), 'en trabajo no sobra «Puedes contarlo al salir.» junto a «Anótalo al salir.»');
+    assert.ok(hecha.some(t => t.includes('Anótalo al salir.')), 'en trabajo se dice «Anótalo al salir.»');
     // Lote 3d, punto 3: el texto de la misión dice que lo escrito no sale a la IA.
     assert.ok(hecha.some(t => t.includes('Lo que escribes no se envía a la IA.')), 'la misión dice que lo escrito no se envía a la IA');
     assert.ok(hecha.some(t => t.includes('Anótalo al salir.')), 'el aviso de trabajo añade «Anótalo al salir.»');
@@ -246,14 +247,14 @@ async function main() {
     await next.getByText(GOAL, { exact: true }).first().click();
     await next.locator('nav.app-tabs').getByRole('button', { name: 'Hoy', exact: true }).click();
     await next.waitForTimeout(3000);
-    await waitVisible(next.getByText('¿Qué viste en tu misión?'), '¿Qué viste en tu misión?', 30000);
+    await waitVisible(next.getByText('¿Cómo te fue en tu misión?'), '¿Cómo te fue en tu misión?', 30000);
     await waitVisible(next.getByRole('button', { name: /^Misión en curso: / }), 'la misión abierta sigue en Hoy al día siguiente');
-    const tarjeta = await next.evaluate(() => { const card = [...document.querySelectorAll('section.box')].find(e => e.textContent.includes('¿Qué viste en tu misión?')); const r = card.getBoundingClientRect(); return { h: r.bottom, w: document.documentElement.scrollWidth }; });
+    const tarjeta = await next.evaluate(() => { const card = [...document.querySelectorAll('section.box')].find(e => e.textContent.includes('¿Cómo te fue en tu misión?')); const r = card.getBoundingClientRect(); return { h: r.bottom, w: document.documentElement.scrollWidth }; });
     report.push(['reporte del día siguiente (tarjeta a la vista)', tarjeta]);
     await shot(next, '7_reporte_dia_siguiente');
     await btn(next, 'Contarlo').click();
     const llamadasDia2 = await modelCalls(url);
-    await waitVisible(next.getByRole('heading', { name: '¿Qué viste?' }), '¿Qué viste? el día siguiente');
+    await waitVisible(next.getByRole('heading', { name: '¿Cómo te fue en tu misión?' }), '¿Cómo te fue en tu misión? el día siguiente');
     await shot(next, '6b_reporte_que_viste');
     assert.ok((await visibleTexts(next)).some(t => t.includes(WORK_TEXT)), 'el reporte de una misión de trabajo lleva el aviso');
     await next.locator('textarea').first().fill('Lo vi otra vez y coincidió.');

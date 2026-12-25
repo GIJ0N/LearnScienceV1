@@ -207,7 +207,8 @@ function bitacoraFormView(){
   let picks=[];
   box.append(E('p','Temas relacionados (máximo '+CASE_LOG_NODES_MAX+')'));
   for(let n of goal.nodes||[]){let c=E('input');c.type='checkbox';c.value=n.id;c.checked=(existing?.node_ids||[]).includes(n.id);picks.push(c);box.append(X('small',n.name),c)}
-  box.append(B('Guardar caso',()=>{
+  // Sin título o sin síntoma el botón queda deshabilitado (son obligatorios): no repite el mismo aviso al tocarlo.
+  const guardarCaso=B('Guardar caso',()=>{
     try{
       let input={node_ids:picks.filter(c=>c.checked).map(c=>c.value),root_cause_unknown:unknown.checked};
       for(let key of Object.keys(CASE_LOG_LIMITS))input[key]=fields[key].value;
@@ -215,7 +216,11 @@ function bitacoraFormView(){
       let rec=existing?caseLogEdit(goal,existing.id,input):caseLogAdd(goal,input);
       save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id});
     }catch(e){note(e.message||String(e),true)}
-  }),B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
+  });
+  const sincronizarGuardarCaso=()=>{guardarCaso.disabled=!fields.title.value.trim()||!fields.symptom.value.trim()};
+  for(const key of ['title','symptom'])fields[key].addEventListener('input',sincronizarGuardarCaso);
+  sincronizarGuardarCaso();
+  box.append(guardarCaso,B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
 }
 // Confirmación propia antes de enviar: muestra qué texto del caso sale a Gemini. Nada sale hasta «Enviar al tutor».
 function caseDebriefConfirm(goal,rec){

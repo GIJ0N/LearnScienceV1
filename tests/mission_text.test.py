@@ -193,7 +193,7 @@ class WorkplaceWording(unittest.TestCase):
 
     def test_the_workplace_notice_adds_anotalo_al_salir(self):
         self.assertIn('Anótalo al salir.', misiones.WORKPLACE_TEXT)
-        self.assertIn('Solo mira, pregunta o lee. No toques ni ajustes nada.', misiones.WORKPLACE_TEXT)
+        self.assertIn('Solo mira, pregunta, lee o explica. No toques ni ajustes nada.', misiones.WORKPLACE_TEXT)
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)

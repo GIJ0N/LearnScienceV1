@@ -19,7 +19,7 @@ MODES = ('observar', 'preguntar', 'leer_dato', 'explicar')
 PLACES = ('trabajo', 'casa', 'ninguno')
 # Trabajo y casa: los cuatro modos. Ningún lado: solo lo que se hace con un libro, manual o video.
 PLACE_MODES = {'trabajo': MODES, 'casa': MODES, 'ninguno': ('leer_dato', 'explicar')}
-MODE_MINUTES = {'observar': 7, 'preguntar': 5, 'leer_dato': 5, 'explicar': 5}
+MODE_MINUTES = {'observar': 5, 'preguntar': 5, 'leer_dato': 5, 'explicar': 5}  # lote 4 punto 5: el cierre dice «5 min»
 VARIANTS = (0, 1)
 THING_MAX = 60          # el nombre del tema, recortado, entre « »
 PLAN_MAX = 120          # «¿Qué vas a mirar / a quién le preguntas / qué vas a leer / a quién se lo explicas?»
@@ -29,8 +29,10 @@ WHY_MAX = 300
 MISSION_LOG_MAX = 200
 MISSION_STATUSES = ('open', 'done', 'closed')
 MISSION_EXPIRE_MS = 14 * 86400 * 1000  # una misión sin fecha de caducidad (importada) caduca a los 14 días de su creación
-WORKPLACE_TEXT = 'Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.'
+WORKPLACE_TEXT = 'Solo mira, pregunta, lee o explica. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.'
 PREDICT_Q = '¿Qué crees que encontrarás?'
+# Lote 4 punto 2: la segunda pregunta de la predicción sigue lo que hará la persona en cada modo.
+PREDICT_Q_BY_MODE = {'observar': PREDICT_Q, 'leer_dato': PREDICT_Q, 'preguntar': '¿Qué crees que te dirá?', 'explicar': '¿Qué crees que te preguntará?'}
 MISSION_VERDICTS = ('as_expected', 'partly', 'different', 'not_done')
 EMPTY_THING = 'este tema'
 
@@ -116,7 +118,7 @@ def compose(core_mission, place, name):
     observe = template[variant].format(thing=etiqueta_tema(name), detail=DETAIL_TEXT[core_mission['detail_id']])
     return {'schema_version': MISSION_VERSION, 'mode': mode, 'detail_id': core_mission['detail_id'], 'variant': variant,
             'node_id': core_mission['node_id'], 'title': _TITLES[mode][variant], 'observe': observe, 'report': _REPORT[mode],
-            'plan_q': _PLAN_Q[mode], 'predict_q': PREDICT_Q, 'minutes': MODE_MINUTES[mode]}
+            'plan_q': _PLAN_Q[mode], 'predict_q': PREDICT_Q_BY_MODE[mode], 'minutes': MODE_MINUTES[mode]}
 
 
 def _identity(record):

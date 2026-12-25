@@ -38,7 +38,12 @@ function caseQuickView(){
     }
     return rec;
   };
-  box.append(B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}}));
+  // Sin qué pasó o sin causa (ni «No sé todavía») el botón no puede guardar: queda deshabilitado, no repite el mismo aviso.
+  const guardar=B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}});
+  const sincronizarGuardar=()=>{guardar.disabled=!what.value.trim()||!why.value.trim()};
+  for(const ta of [what,why])ta.addEventListener('input',sincronizarGuardar);
+  sincronizarGuardar();
+  box.append(guardar);
   const row=E('div');row.className='close-actions pair';
   row.append(B('Completar',()=>{
     const w=what.value.trim(),c=why.value.trim();
