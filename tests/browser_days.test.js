@@ -181,13 +181,17 @@ async function lecciónDePasos(page) {
 
 // Sesión de hoy hasta el cierre: respuestas «bien» y «Siguiente»/«Continuar» hasta que aparece la pantalla de cierre.
 async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
+  // Lote 2f 14: solo pulsa la acción principal de cada pantalla. Los botones secundarios (clase «quiet») son los callejones
+  // que el recorrido debe probar por su cuenta; si el helper los pulsara, los taparía. Excepción: cuando la pantalla no tiene
+  // otra salida (confirmación con dos botones «quiet», o «Salir» de una práctica no preparada), ese botón es su acción principal.
+  const btn = (pg, name, exact = true) => pg.getByRole('button', { name, exact }).and(pg.locator(':not(.quiet)'));
   const cierre = page.locator('.session-close');
   const probadas = new Set(); // Lote 2e B2: en opción múltiple se prueba la siguiente opción no probada (no se repite una fallada)
   let falloDado = false; // modo «reparacion»: la primera respuesta escrita es un fallo (provoca la reparación), después todo es «bien».
   // Lote 2e B2: una reparación con comprobación añade varios pasos; mismo presupuesto que «sin aciertos».
   for (let k = 0; k < (modo === 'sin_aciertos' || modo === 'reparacion' ? 120 : 40) && !(await cierre.count()); k++) {
     await page.waitForTimeout(300);
-    const sig = page.getByRole('button', { name: /^(Siguiente|Continuar|Seguir)$/ });
+    const sig = page.getByRole('button', { name: /^(Siguiente|Continuar|Seguir)$/ }).and(page.locator(':not(.quiet)'));
     if (await sig.count() && await sig.first().isVisible()) { await sig.first().click(); continue; }
     // Fin de la práctica de composición: «Volver al mapa» cierra el bloque de hoy (como en browser_flow).
     if (await btn(page, 'Volver al mapa').count()) { await btn(page, 'Volver al mapa').click(); await page.waitForTimeout(600); continue; }
@@ -198,7 +202,7 @@ async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
     if (await btn(page, 'Seguir con el tema').count() && await btn(page, 'Seguir con el tema').first().isVisible()) { await btn(page, 'Seguir con el tema').first().click(); await page.waitForTimeout(600); continue; }
     if (await btn(page, 'Empezar').count() && await btn(page, 'Empezar').first().isVisible()) { await btn(page, 'Empezar').first().click(); await page.waitForTimeout(600); continue; }
     // Práctica que el simulador no puede preparar: el propio texto dice que no se registró nada; se sale sin evidencia.
-    if (await page.getByText('No pude preparar la práctica ahora. No se registró nada.').count() && await btn(page, 'Salir').count()) { await btn(page, 'Salir').first().click(); await page.waitForTimeout(600); continue; }
+    if (await page.getByText('No pude preparar la práctica ahora. No se registró nada.').count() && await page.getByRole('button', { name: 'Salir', exact: true }).count()) { await page.getByRole('button', { name: 'Salir', exact: true }).first().click(); await page.waitForTimeout(600); continue; }
     // Lote 2e B2: tras un fallo en la enseñanza directa, la comprobación queda contestada y ofrece volver a la pregunta.
     if (await btn(page, 'Volver a la pregunta').count() && await btn(page, 'Volver a la pregunta').first().isVisible()) { await btn(page, 'Volver a la pregunta').first().click(); await page.waitForTimeout(600); continue; }
     // Confirmación del tema (lote 2d 1: la confirmación en curso espera la elección): cualquier modo toma la salida que continúa.
