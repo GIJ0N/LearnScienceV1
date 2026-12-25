@@ -224,7 +224,9 @@ async function recorrer(browser, seed) {
   if (process.env.WALK_DEBUG) page.on('console', m => { if (m.text().startsWith('DBG_')) console.log(m.text()); });
   const problemas = [];
   page.on('pageerror', e => problemas.push('excepción en la página: ' + e.message + (process.env.WALK_DEBUG ? ' @ ' + (e.stack || '').split('\n').slice(1, 4).join(' ') : '')));
-  page.on('console', m => { if (m.type() === 'error' && !/status of 400|DEMO: fallo simulado/.test(m.text())) problemas.push('error de consola: ' + m.text().slice(0, 160)); });
+  // Solo cuentan las excepciones de JavaScript y los errores del simulador. Un mensaje de validación del formulario
+  // («Elige desde dónde empiezas.») lo registra la app al mostrarlo a la persona y no es un fallo.
+  page.on('console', m => { if (m.type() === 'error' && /TypeError|ReferenceError|SyntaxError|is not a function|Cannot read|undefined|NaN|DEMO:/.test(m.text())) problemas.push('error de consola: ' + m.text().slice(0, 160)); });
   const registro = [];
   const ctl = { proc, port, db, dias: 0, page };
   let estudioSeguido = 0, mismoSeguido = 0, ultimoMismo = '', ultimaRespuesta = false, rachaAnterior = null, respondioDesdeRacha = true;

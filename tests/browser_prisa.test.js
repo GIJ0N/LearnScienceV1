@@ -380,6 +380,12 @@ async function main() {
       } while (sesiones < 5);
       const despues = await llamadasTotales(url);
       assert.equal(despues - antes, 0, 'la sesión rápida no debe llamar al modelo: ' + (despues - antes) + ' llamadas');
+      // Lote 2f 6: Hoy muestra lo que queda en la reserva (no la cifra de antes de la sesión rápida).
+      const reserva = await postJson(url, 'api/brief/status', { profile_id: await perfilId(url, nombre), goal_id: meta });
+      const esperado = reserva.reserve >= 1 ? (reserva.reserve === 1 ? '1 pregunta rápida (sin gastar llamadas)' : Math.min(reserva.reserve, 3) + ' preguntas rápidas (sin gastar llamadas)') : 'Por hoy ya no hay llamadas; vuelve mañana.';
+      const visible = reserva.reserve >= 1 ? page.getByRole('button', { name: esperado, exact: true }) : page.getByText(esperado, { exact: true });
+      await waitVisible(visible, 'Hoy muestra la reserva que queda tras la sesión rápida («' + esperado + '»)', 15000);
+      registro.push('tras las sesiones rápidas, Hoy muestra «' + esperado + '» (reserva real ' + reserva.reserve + ')');
       assert.ok(tiempos[0] <= ESPERA_RAPIDA_MS, 'la primera pregunta rápida debe abrirse en menos de ' + ESPERA_RAPIDA_MS + ' ms: ' + tiempos[0] + ' ms');
       registro.push('sesiones rápidas: ' + sesiones + '; llamadas del modelo durante ellas: ' + (despues - antes) + '; primera pregunta en ' + tiempos[0] + ' ms');
       await ctx.close();

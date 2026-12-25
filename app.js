@@ -2987,6 +2987,8 @@ function briefLabel(n){return (n===1?'1 pregunta rápida':n+' preguntas rápidas
 function briefQuotaView(goal){
  const info=briefInfo[goal.id];
  if(info===undefined){briefInfo[goal.id]=null;briefLoadInfo(goal);return {}}
+ // Lote 2f 6: la cuota y la reserva se piden de nuevo cuando cambia el día; la vista de hoy muestra el dato de hoy.
+ if(info&&dailyDate(info.at)!==dailyDate(now())){briefLoadInfo(goal)}
  if(!info||info.failed||!(info.calls_left===0))return {};
  if(info.reserve>=1)return {primary:B(briefLabel(Math.min(info.reserve,BRIEF_PICK_UI)),()=>briefStart(goal)),line:'Hoy ya se usó el límite gratis de la IA; mañana se renueva.',hidePrimary:false};
  return {line:'Por hoy ya no hay llamadas; vuelve mañana.',hidePrimary:true};
@@ -3031,6 +3033,7 @@ function briefAnswerView(box,goal,item){
 function briefClose(goal,box){
  const at=now(),correct=briefState.results.filter(r=>r.status==='CORRECT').length,total=briefState.results.length;
  markSessionClosed(at);
+ briefLoadInfo(goal); // Lote 2f 6: tras una sesión rápida Hoy muestra la reserva que queda, no la de antes.
  box.append(E('h3','Sesión rápida terminada'),E('p',`${correct} de ${total} ${correct===1?'correcta':'correctas'}.`),E('p','No cuenta como prueba de dominio ni cambia tus repasos.'),E('p',closeTomorrowText(closeTomorrow(goal,at))));
  const when=E('div');box.append(when);closeWhenBlock(when,goal,at);
  box.append(B('Terminar',()=>{briefState=null;page='dashboard';render()}));
@@ -3049,6 +3052,8 @@ function briefPage(){
  box.append(E('small',`Pregunta ${briefState.index+1} de ${briefState.items.length}`));
  briefAnswerView(box,goal,item);
 }
+// Lote 2f 6: al volver a la pestaña, Hoy vuelve a pedir la cuota y la reserva (p. ej. tras cambiar de día mientras la app estaba abierta).
+if(typeof document!=='undefined'&&document&&typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;const goal=typeof g==='function'?g():null;if(goal&&page==='dashboard')briefLoadInfo(goal)});
 // topic_closure_v1 BEGIN
 const TOPIC_CLOSURE_VERSION='topic_closure_v1',CLOSURE_MAX_IDEAS=7,CLOSURE_MIN_IDEAS=2,CLOSURE_LESSON_STEP_IDEAS=5,CLOSURE_EXPLANATION_SENTENCES=3,CLOSURE_MAX_CHAINS=3,CLOSURE_TEXT_MAX=600;
 const CLOSURE_SOURCES=Object.freeze(['path','map','review_milestone','delayed_confirmed']),CLOSURE_REPASO_TEXT='Tienes un repaso pendiente de este tema. Recordar sin mirar es lo que lo fija; después verás el resumen.';
