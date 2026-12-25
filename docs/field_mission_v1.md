@@ -1,0 +1,52 @@
+# field_mission_v1: misiones para aplicar lo aprendido
+
+Lote 3. Propósito: que la persona use lo aprendido en su vida real con una misión corta de 5 a 10 minutos. Una misión
+**nunca crea evidencia**. Mirar, predecir, reportar o marcar «Pasó lo que esperaba» no cuenta como desempeño, ni como
+cobertura, ni como repaso, ni como calendario de temas.
+
+## Seguridad (lo primero)
+
+- El dueño trabaja junto a una cabina de pintura electrostática con horno y alto voltaje. Una misión solo puede
+  **mirar, preguntar, leer datos ya existentes o explicar**. Nunca intervenir.
+- Validador propio (`learnscience/misiones.py`, `validated_mission`), distinto del de retos. Rechaza cualquier
+  verbo de intervención (tocar, ajustar, subir, bajar, abrir, encender, apagar, medir con contacto, limpiar,
+  desmontar, probar, cambiar, entrar, acercar, mover, operar, pulsar, presionar, tomar, cargar…) en cualquier forma:
+  infinitivo, imperativo, tú o usted, y con enclíticos («ajústala», «súbele»). La normalización quita acentos y
+  compara por raíz de palabra.
+- Se permiten dos cosas: una intervención **negada** («no toques nada», «sin tocar nada», «nada de ajustar») y un
+  **participio de estado** tras «está» o «están» («el horno está encendido»).
+- Si el texto no tiene un verbo permitido (mirar, observar, ver, preguntar, pedir, leer, consultar, anotar, comparar,
+  escuchar, explicar, contar) o el verbo no corresponde al modo, se rechaza.
+- Ante la duda se rechaza. Hay un reintento con el motivo; si vuelve a fallar, se usa una **plantilla segura** del
+  perfil de dominio, sin modelo y sin mostrar error.
+
+## Qué sale al modelo
+
+Solo: nombre de la meta, nombre del tema, su resultado esperado, lugar (`trabajo`, `casa`, `ninguno`) y perfil de
+dominio, más las reglas de salida. **No salen** casos, predicciones, observaciones, reportes, respuestas ni causas.
+Lo prueba `tests/mission_backend.test.py` leyendo el cuerpo HTTP que llegaría al proveedor (urllib parchado).
+
+## Datos
+
+- `goal.missions` (lista, saneada en `validate_store` por `misiones.sanitize_goal`): id, `node_id`, lugar, estado
+  (`open`, `done`, `closed`), misión validada, predicción (≤400), observación (≤600), veredicto (`as_expected`,
+  `partly`, `different`, `not_done`), motivo opcional (≤300), `saved_case`. Registros malformados se descartan. Solo una
+  misión abierta por meta: la más reciente; las demás pasan a `closed`.
+- Eventos `MISSION_*`: forzados a `creates_evidence: false` en `validate_store`. Nunca entran en `EXPOSURE_TYPES`, en
+  `isStudyAnswer` ni en el calendario de temas.
+- La misión caduca a los 14 días en silencio (`EXPIRE_NS`).
+- El reporte se queda en el PC: no se envía a ningún modelo, y la pantalla lo dice.
+
+## Lugar y textos fijos
+
+- Pregunta única la primera vez que se ofrece una misión en una meta: «¿Dónde usarás esto?» con «En mi trabajo»,
+  «En casa o en la calle», «Todavía en ningún lado». Editable en Más.
+- En lugar de trabajo siempre se muestra: «Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu
+  planta, también sobre el uso del teléfono.»
+
+## Compatibilidad y límites
+
+- Metas y perfiles anteriores sin `missions` siguen igual: el campo no se crea hasta la primera misión.
+- No cambia la evidencia, la cobertura, `placementStatuses`, los repasos ni los retos existentes en casa.
+- Rollback: quitar la ruta `/api/mission/create` y la parte de `web/`. Los campos guardados quedan inertes.
+- No se valida con Gemini real: todas las pruebas usan respuestas controladas.

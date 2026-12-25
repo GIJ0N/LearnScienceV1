@@ -508,6 +508,12 @@ def _sanitize_language_practice(goal):
     idiomas.sanitize_goal(goal)
 
 
+def _sanitize_missions(goal, allowed_nodes):
+    """field_mission_v1: misiones del aprendiz; lo malformado se descarta y nunca crea evidencia. Import perezoso: learnscience importa este módulo."""
+    from learnscience import misiones
+    misiones.sanitize_goal(goal, allowed_nodes)
+
+
 def _sanitize_motor(goal, allowed_nodes):
     """motor_practice_v1: planes, registro y recordatorio de práctica manual; lo malformado se descarta y nunca crea evidencia."""
     from learnscience import motor
@@ -581,6 +587,7 @@ def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
         _sanitize_language_practice(goal)  # language_practice_v1: vocabulario y ajustes de idioma; LANG_* nunca crea evidencia
         _sanitize_system_model(goal)  # system_model_v1: modelo causal y predicciones; nunca crea evidencia
         _sanitize_motor(goal, allowed_nodes)  # motor_practice_v1: planes y registro autodeclarado; nunca crea evidencia
+        _sanitize_missions(goal, allowed_nodes)  # field_mission_v1: misiones y su registro; nunca crea evidencia
         session = goal.get("session")
         if not isinstance(session, dict):
             session = {"mode": "DIAGNOSTIC", "node": None, "stack": [], "stage": "teach", "tries": 0}
@@ -613,6 +620,9 @@ def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
                 event["creates_evidence"] = False
                 if event.get("type") == "PREREQ_HINT_TAKEN" and event.get("target_id") not in allowed_nodes:
                     raise ValueError("El ledger contiene una referencia de paso previo inválida.")
+            if str(event.get("type") or "").startswith("MISSION_"):
+                # field_mission_v1: proponer, mirar, predecir y reportar una misión nunca crea evidencia, cobertura ni repasos.
+                event["creates_evidence"] = False
             if event.get("type") == "CONTRAST_SHOWN" and event.get("confused_node_id") not in allowed_nodes:
                 raise ValueError("El ledger contiene una referencia de contraste inválida.")
             if event.get("type") == "EVIDENCE" and "hint_level_max" in event:

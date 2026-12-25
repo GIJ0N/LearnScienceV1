@@ -351,6 +351,11 @@ jobs:
           node tests/case_log.test.js
           python tests/case_log_backend.test.py
 
+      - name: Run field mission tests (field_mission_v1)
+        run: |
+          python tests/mission_validator.test.py
+          python tests/mission_backend.test.py
+
       - name: Run system model tests (system_model_v1)
         run: |
           node tests/system_model.test.js
