@@ -1,0 +1,234 @@
+// field_mission_v1 (navegador): recorrido real en Chromium a 390×844 contra tools/serve_flow_demo.py.
+// Cerrar el día con un acierto → «Ver misión · 5 min» → lugar → oferta → predicción → «¿Qué viste?» → comparación →
+// día siguiente: «¿Qué viste en tu misión?» → reporte → veredicto. Cada pantalla se mide y se captura en claro y oscuro.
+// Sin Gemini: el proveedor es simulado. Las capturas van a SHOTS_DIR (si está definido).
+const assert = require('node:assert/strict');
+const { spawn, execSync } = require('node:child_process');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+const VIEW = { width: 390, height: 844 };
+const GOAL = 'Pintar piezas con pintura electrostática en polvo';
+const PROFILE = 'Misión de prueba';
+const DAY = 86400000;
+const SHOTS = process.env.SHOTS_DIR || null;
+const PLACE_Q = '¿Dónde usarás esto?';
+const OFFER_BTN = 'Ver misión · 5 min';
+const WORK_TEXT = 'Solo mira, pregunta o lee. No toques ni ajustes nada.';
+
+function loadPlaywright() {
+  const errors = [];
+  try { return require('playwright'); } catch (e) { errors.push('require("playwright"): ' + e.message.split('\n')[0]); }
+  try { return require(path.join(execSync('npm root -g').toString().trim(), 'playwright')); } catch (e) { errors.push('npm root -g: ' + e.message.split('\n')[0]); }
+  console.error('FALLO: Playwright no está disponible, así que la prueba de navegador NO se ejecutó.\n' + errors.join('\n'));
+  process.exit(1);
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+    s.on('error', reject);
+  });
+}
+
+let server = null;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'learnscience-browser-mission-'));
+const db = path.join(tmp, 'mission.sqlite3');
+function stopServer() { if (server && server.exitCode === null && !server.killed) server.kill('SIGKILL'); }
+process.on('exit', () => { stopServer(); fs.rmSync(tmp, { recursive: true, force: true }); });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopServer(); process.exit(130); });
+
+// Arranca el simulador (o lo reanuda con otro reloj) y espera su URL. Devuelve la URL base.
+async function startServer(extraArgs) {
+  const port = await freePort();
+  server = spawn(PYTHON, ['tools/serve_flow_demo.py', '--db', db, '--port', String(port), ...extraArgs], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = '';
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('el simulador no arrancó en 30 s\n' + log)), 30000);
+    const onData = d => { log += d; if (log.includes('DEMOSTRACIÓN DEL RECORRIDO') && log.includes('http://127.0.0.1:' + port)) { clearTimeout(timer); resolve(); } };
+    server.stdout.on('data', onData); server.stderr.on('data', onData);
+    server.on('exit', code => { clearTimeout(timer); reject(new Error('el simulador terminó (' + code + ')\n' + log)); });
+  });
+  return 'http://127.0.0.1:' + port + '/';
+}
+
+async function stopAndWait() {
+  if (!server) return;
+  const done = new Promise(resolve => server.once('exit', resolve));
+  server.kill('SIGINT');
+  await Promise.race([done, new Promise(r => setTimeout(r, 5000))]);
+  if (server.exitCode === null) server.kill('SIGKILL');
+  server = null;
+}
+
+function clientClockScript(days) {
+  return `(() => { const off = ${days} * ${DAY}; const Real = Date; class Shifted extends Real {
+    constructor(...a) { if (a.length === 0) super(Real.now() + off); else super(...a); }
+    static now() { return Real.now() + off; } }
+    window.Date = Shifted; })();`;
+}
+
+const btn = (page, name) => page.getByRole('button', { name, exact: true });
+const shotsTaken = [];
+// Captura en claro y en oscuro (solo si SHOTS_DIR está definido). Mide la altura de la página a 390×844.
+async function shot(page, name) {
+  const measure = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth }));
+  if (!SHOTS) return measure;
+  for (const scheme of ['light', 'dark']) {
+    await page.evaluate(s => applyTheme(s), scheme);
+    await page.waitForTimeout(150);
+    const file = path.join(SHOTS, `${name}_${scheme}.png`);
+    await page.screenshot({ path: file });
+    shotsTaken.push(file);
+  }
+  await page.evaluate(() => applyTheme('light'));
+  return measure;
+}
+
+async function waitVisible(locator, what, timeout = 20000) {
+  try { await locator.first().waitFor({ state: 'visible', timeout }); }
+  catch (e) { throw new Error('No apareció «' + what + ' » a tiempo: ' + e.message.split('\n')[0]); }
+}
+
+async function visibleTexts(page) {
+  return page.evaluate(() => [...document.querySelectorAll('button,p,h3,textarea,small')].filter(b => b.getClientRects().length).map(b => (b.tagName === 'TEXTAREA' ? '[texto] ' : '') + (b.textContent || b.placeholder || '').trim()).filter(Boolean));
+}
+
+async function main() {
+  const { chromium } = loadPlaywright();
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const problems = [];
+  const httpErrors = [];
+  let url = await startServer([]);
+  const report = [];
+  try {
+    const ctx = await browser.newContext({ viewport: VIEW });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => problems.push('pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/status of 400|DEMO: fallo simulado/.test(m.text())) problems.push('console.error: ' + m.text().slice(0, 240)); });
+    page.on('response', r => { if (r.status() >= 400 && r.url().includes('/api/')) httpErrors.push(r.status() + ' ' + new URL(r.url()).pathname); });
+
+    // 1. Perfil y meta (como el recorrido principal, sin diagnóstico completo)
+    await page.goto(url);
+    await page.getByRole('textbox').first().fill(PROFILE);
+    await btn(page, 'Crear perfil').click();
+    await waitVisible(btn(page, 'Empezar ruta'), 'Empezar ruta');
+    await page.locator('select').first().selectOption({ index: 1 });
+    await page.getByPlaceholder('Ej. Entender el tratamiento superficial').fill(GOAL);
+    await btn(page, 'Empezar ruta').click();
+    await waitVisible(page.getByText('Hacer el diagnóstico (recomendado) · unos 5 minutos'), 'diagnóstico', 60000);
+
+    // 2. Un acierto de hoy y el cierre de sesión (el estado de aprendizaje se siembra en el cliente; luego se guarda)
+    await page.evaluate(() => {
+      const goal = g();
+      goal.events = goal.events || [];
+      goal.events.push({ type: 'EVIDENCE', node_id: goal.nodes[0].id, result: 'CORRECT', status: 'CORRECT', is_independent: true, help_used: 0,
+        attempt_id: 'mision-acierto-1', activity_id: 'mision-actividad-1', timestamp: Date.now() - 3600000, creates_evidence: true, evidence_role: 'learning' });
+      save();
+      page = 'session_close';
+      render();
+    });
+    await waitVisible(btn(page, OFFER_BTN), 'oferta de misión en el cierre');
+    report.push(['oferta en el cierre', await shot(page, '3_oferta_en_cierre')]);
+    const hitsOffer = await page.locator('button', { hasText: OFFER_BTN }).count();
+    assert.equal(hitsOffer, 1, 'la oferta aparece una sola vez en el cierre');
+
+    // 3. Lugar (la primera vez de la meta)
+    await btn(page, OFFER_BTN).click();
+    await waitVisible(page.getByRole('heading', { name: PLACE_Q }), PLACE_Q);
+    const placeTexts = await visibleTexts(page);
+    assert.ok(placeTexts.includes('En mi trabajo') && placeTexts.includes('En casa o en la calle') && placeTexts.includes('Todavía en ningún lado'), 'tres opciones de lugar');
+    report.push(['lugar', await shot(page, '1_lugar')]);
+
+    // 4. Oferta con «La hago», «Otra» (una sola vez) y «Ahora no»
+    await btn(page, 'En mi trabajo').click();
+    await waitVisible(btn(page, 'La hago'), 'La hago');
+    report.push(['oferta', await shot(page, '2_oferta')]);
+    assert.ok(await btn(page, 'Otra').isVisible(), 'se puede cambiar la misión una vez');
+    await btn(page, 'Otra').click();
+    await page.waitForFunction(() => ![...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Otra'), null, { timeout: 20000 });
+    await waitVisible(btn(page, 'La hago'), 'La hago tras cambiar');
+    assert.equal(await page.getByRole('button', { name: 'Otra', exact: true }).count(), 0, 'Otra solo se ofrece una vez');
+    await btn(page, 'La hago').click();
+
+    // 5. Predicción obligatoria antes de hacerla
+    await waitVisible(page.getByRole('heading', { name: 'Antes de hacerla, predice' }), 'predicción');
+    await btn(page, 'Guardar mi predicción').click();
+    const vacia = await page.getByText('Escribe tu predicción para seguir.').count();
+    assert.equal(vacia, 1, 'una predicción vacía no se guarda');
+    await page.locator('textarea').first().fill('Creo que el panel marcará unos 180 grados al final del ciclo.');
+    report.push(['predicción', await shot(page, '4_prediccion')]);
+    await btn(page, 'Guardar mi predicción').click();
+
+    // 6. La misión a la vista, con el texto fijo del lugar de trabajo
+    await waitVisible(btn(page, 'Ya la hice · ¿Qué viste?'), 'Ya la hice');
+    const hecha = await visibleTexts(page);
+    assert.ok(hecha.some(t => t.includes(WORK_TEXT)), 'en el lugar de trabajo siempre se ve el texto fijo de seguridad');
+    assert.ok(hecha.some(t => t.includes('Puedes contarlo al salir.')), 'se dice que el teléfono no hace falta en el lugar');
+    report.push(['misión', await shot(page, '5_mision')]);
+
+    // 7. El día 1 no se reporta: la misión queda abierta y vuelve el día siguiente
+    await btn(page, 'Volver a Hoy').click();
+    await page.waitForTimeout(1200);
+  } finally {
+    await browser.close();
+    await stopAndWait();
+  }
+
+  // 8. Día siguiente: reanudar la base con el reloj adelantado. El reporte es el primer paso de Hoy y se puede saltar.
+  const browser2 = await loadPlaywright().chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  try {
+    url = await startServer(['--resume', '--clock-days', '1']);
+    const ctx2 = await browser2.newContext({ viewport: VIEW });
+    await ctx2.addInitScript(clientClockScript(1));
+    const next = await ctx2.newPage();
+    next.on('pageerror', e => problems.push('pageerror (día siguiente): ' + e.message));
+    await next.goto(url);
+    await next.getByText(PROFILE, { exact: true }).first().click();
+    await waitVisible(next.getByText(GOAL, { exact: true }), 'la meta del perfil', 30000);
+    await next.getByText(GOAL, { exact: true }).first().click();
+    await next.locator('nav.app-tabs').getByRole('button', { name: 'Hoy', exact: true }).click();
+    await next.waitForTimeout(3000);
+    await waitVisible(next.getByText('¿Qué viste en tu misión?'), '¿Qué viste en tu misión?', 30000);
+    const tarjeta = await next.evaluate(() => { const r = document.querySelector('.mission-report').getBoundingClientRect(); return { h: r.bottom, w: document.documentElement.scrollWidth }; });
+    report.push(['reporte del día siguiente (tarjeta a la vista)', tarjeta]);
+    await shot(next, '7_reporte_dia_siguiente');
+    await btn(next, 'Contarlo').click();
+    await waitVisible(next.getByRole('heading', { name: '¿Qué viste?' }), '¿Qué viste? el día siguiente');
+    await next.locator('textarea').first().fill('Lo vi otra vez y coincidió.');
+    await btn(next, 'Guardar lo que viste').click();
+    await waitVisible(next.getByRole('heading', { name: 'Lo que predijiste y lo que viste' }), 'comparación día siguiente');
+    const comp = await visibleTexts(next);
+    assert.ok(comp.some(t => t.startsWith('Predijiste:') && t.includes('180 grados')), 'la predicción del día 1 aparece junto a la observación');
+    report.push(['comparación', await shot(next, '6_comparacion')]);
+    await btn(next, 'Fue distinto').click();
+    await waitVisible(btn(next, 'Guardar explicación'), 'explicación opcional');
+    await next.locator('textarea').first().fill('Creo que el sensor del panel no estaba calibrado.');
+    await btn(next, 'Guardar explicación').click();
+    await btn(next, 'Listo').click();
+    await next.waitForTimeout(1000);
+    await next.getByRole('button', { name: /Mi camino/ }).click().catch(() => {});
+    await next.waitForTimeout(800);
+    const camino = await visibleTexts(next);
+    assert.ok(camino.some(t => t.startsWith('Usado en la vida real: ')), 'Mi camino cuenta lo contado, separado del dominio');
+  } finally {
+    await browser2.close();
+    await stopAndWait();
+  }
+
+  assert.deepEqual(problems, [], 'errores de página o de consola: ' + problems.join(' | '));
+  assert.deepEqual(httpErrors, [], 'respuestas de error del servidor: ' + httpErrors.join(' | '));
+  for (const [name, m] of report) {
+    assert.ok(m.h <= VIEW.height * 1.05, name + ' mide ' + (m.h / VIEW.height).toFixed(2) + ' pantallas (máximo 1,05)');
+    assert.ok(m.w <= VIEW.width, name + ' se sale del ancho (' + m.w + ' px)');
+  }
+  console.log('OK: recorrido de misiones en navegador (' + report.length + ' pantallas medidas).');
+  for (const [name, m] of report) console.log('  ' + name + ': ' + (m.h / VIEW.height).toFixed(2) + ' pantallas');
+  if (shotsTaken.length) console.log('Capturas: ' + shotsTaken.length);
+}
+main().catch(e => { console.error('FALLO browser_mission: ' + e.message); process.exit(1); });

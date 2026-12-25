@@ -22,7 +22,6 @@ REPORT_MAX = 600        # «¿Qué viste?» del aprendiz
 WHY_MAX = 300
 WORKPLACE_TEXT = 'Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono.'
 PHONE_TEXT = 'Puedes contarlo al salir.'
-EXPIRE_NS = 14 * 86400 * 10 ** 9
 MISSION_VERDICTS = ('as_expected', 'partly', 'different', 'not_done')
 VERDICT_LABELS = {'as_expected': 'Pasó lo que esperaba', 'partly': 'En parte', 'different': 'Fue distinto', 'not_done': 'No pude hacerla'}
 
@@ -245,6 +244,8 @@ def _clean_record(item, allowed_nodes):
 
 def sanitize_goal(goal, allowed_nodes):
     """Saneado del almacén (validate_store). Solo una misión abierta por meta: la más reciente; las demás se cierran."""
+    if 'mission_place' in goal and goal.get('mission_place') not in PLACES:
+        goal.pop('mission_place', None)  # lugar de práctica: un valor fuera de la lista se olvida sin rechazar la meta
     if 'missions' not in goal:
         return
     raw = goal.get('missions')

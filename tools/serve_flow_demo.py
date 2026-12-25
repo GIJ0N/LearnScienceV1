@@ -36,7 +36,7 @@ os.environ.setdefault('DAILY_CALL_LIMIT', '500')
 
 import app_legacy as app  # noqa: E402
 from memory_store import DurableMemory, LocalDatabaseServerLock  # noqa: E402
-from learnscience import autentico, comun, core, diagnostico, ejemplos, mapa, practica, reparacion  # noqa: E402
+from learnscience import autentico, comun, core, diagnostico, ejemplos, mapa, misiones, practica, reparacion  # noqa: E402
 
 TOPIC = 'Pintura electrostática en polvo'
 CALLS = {}
@@ -505,6 +505,22 @@ def _repair_teaching(prompt):
 
 
 
+# field_mission_v1: misión simulada y válida. Cada llamada alterna el título para que «Otra» se vea distinta.
+_MISSION_TURN = [0]
+
+
+def _mission(prompt=''):
+    _MISSION_TURN[0] += 1
+    titulos = ['Mira el panel del horno al final del ciclo', 'Pregunta cómo revisan la temperatura del horno']
+    if _MISSION_TURN[0] % 2:
+        return {'title': titulos[0], 'predict': '¿Qué temperatura marcará el panel al final del ciclo?',
+                'observe': 'Mira desde la puerta de observación el panel del horno y anota la temperatura final.',
+                'report': 'Qué temperatura marcó el panel y si coincidió con tu predicción.', 'minutes': 5, 'mode': 'observar'}
+    return {'title': titulos[1], 'predict': '¿Qué te explicará la persona sobre la temperatura del horno?',
+            'observe': 'Pregunta a alguien con experiencia cómo revisan la temperatura del horno. Anota una frase de su respuesta.',
+            'report': 'Qué te respondió y qué te sorprendió.', 'minutes': 7, 'mode': 'preguntar'}
+
+
 def _lesson_polvo():
     return {
         'explanation': 'En la pintura electrostática el polvo lleva carga eléctrica y la pieza, conectada a tierra, la atrae. '
@@ -842,6 +858,8 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
         return _production_judge(prompt)
     if schema is practica.PROD_SCHEMA:
         return _numeric_problem()
+    if schema is misiones.MISSION_SCHEMA:
+        return _mission(prompt)
     if schema is reparacion.BETO_START_SCHEMA:
         return _beto_start()
     if schema is reparacion.BETO_TURN_SCHEMA:

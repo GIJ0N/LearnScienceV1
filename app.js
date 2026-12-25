@@ -2553,7 +2553,7 @@ function closeToday(goal,at=now()){const since=closeSince(goal,at);return (goal.
 // Lote 2d 7: una corrección aceptada (evidencia de hoy que corrige la evaluación) cuenta como respuesta del día, sin acreditar
 // independencia: no entra en closeToday, así que no es logro ni «sin ayuda». Un «No sé» corregido sigue sin contar.
 function closeCorrectionToday(e,since){return Boolean(e)&&e.type==='EVIDENCE'&&Boolean(e.correction_of)&&e.audit_only!==true&&e.study_counted!==false&&resultStatus(e.result??e.status)!=='UNKNOWN'&&Number(e.timestamp??e.at)>=since}
-function closeAnsweredToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).some(e=>(isStudyAnswer(e)||closeCorrectionToday(e,since))&&Number(e.timestamp??e.at)>=since)}
+function closeAnsweredToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).some(e=>(isStudyAnswer(e)||closeCorrectionToday(e,since)||(e&&e.type==='MISSION_REPORTED'))&&Number(e.timestamp??e.at)>=since)}
 function closeLearning(goal,at=now()){return closeToday(goal,at).filter(e=>e.evidence_role!=='diagnostic'&&e.evidence_role!=='evaluation')}
 function closeCorrect(goal,at=now()){return closeLearning(goal,at).filter(e=>resultStatus(e.result??e.status)==='CORRECT')}
 // Lote 2d 5 b: por tema, el último resultado de hoy decide. Logro = el último es un acierto; si no, «Vas avanzando en».
@@ -2648,7 +2648,7 @@ function sessionCloseCard(box,goal,at=now()){
  const sec=E('section'),rec=closeRecall(goal,at),extra=Number(goal.daily?.extra_due)||0;
  const answered=closeAnsweredToday(goal,at);sec.className='session-close';sec.append(E('h3',answered?'Listo por hoy ✓':'Sesión terminada'));
  if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('p',`${rec.name}, sin ayuda.`));
- closeAchievementLines(sec,goal,at);
+ closeAchievementLines(sec,goal,at);missionOfferLine(sec,goal,at);
  const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('p',`El diagnóstico ubicó ${placed} ${placed===1?'tema que parece que ya conoces; lo confirmaremos en los repasos.':'temas que parece que ya conoces; los confirmaremos en los repasos.'}`));
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
  if(extra>0)sec.append(E('p',extra===1?'Queda 1 repaso para otro día.':`Quedan ${extra} repasos para otro día.`));
@@ -2840,7 +2840,7 @@ function hoyStart(goal){
 function dashboard(){
  let goal=g();if(!goal){page='home';render();return}
  maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];
- app.replaceChildren();nav();
+ app.replaceChildren();nav();missionReportCard(app,goal);
  const blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),plan=studyPlan(goal,now()),offered=goal.placement?.status==='offered';
  const reviewsToday=reviewQueue(goal,now()).ordered.length,topic=plan.next?goal.nodes.find(n=>n.id===plan.next.node_id):null;
  const card=E('section');card.className='box hoy';
@@ -2888,7 +2888,7 @@ function caminoView(){
  maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];
  app.replaceChildren();nav();
  const blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),plan=studyPlan(goal,now());
- entryCards(goal);
+ entryCards(goal);{let mc=missionCaminoCard(goal);if(mc)app.append(mc)}
  {const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,false);pathView(box,plan,goal,!blockedByOther,false);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}
  if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);
  renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);
@@ -2920,7 +2920,7 @@ function practiceBox(goal){
 }
 function masView(){
  let goal=g();app.replaceChildren();nav();
- if(goal){const notice=policyNoticeView(goal);if(notice)app.append(notice);app.append(practiceBox(goal));app.append(caseLogCard(goal));app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(sysModelCard(goal));{let lc=langCard(goal);if(lc)app.append(lc)}if(goal.domain_profile==='motor'||(Array.isArray(goal.motor_log)&&goal.motor_log.length))app.append(motorCard(goal));{let cc=codeCard(goal);if(cc)app.append(cc)}}
+ if(goal){const notice=policyNoticeView(goal);if(notice)app.append(notice);app.append(practiceBox(goal));app.append(caseLogCard(goal));app.append(missionPlaceCard(goal));app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(sysModelCard(goal));{let lc=langCard(goal);if(lc)app.append(lc)}if(goal.domain_profile==='motor'||(Array.isArray(goal.motor_log)&&goal.motor_log.length))app.append(motorCard(goal));{let cc=codeCard(goal);if(cc)app.append(cc)}}
  const ajustes=block('Ajustes y cuenta');
  if(goal)ajustes.append(B('Fuentes',()=>{page='sources';render()},true),B('Caso práctico',()=>{page='case';render()},true));
  ajustes.append(B('Preferencias',()=>{page='preferences';render()},true),B('Aprendizaje',()=>{page='learning';render()},true),B('Perfiles',()=>{page='profiles';render()},true),B('Metas',()=>{page='home';render()},true),B('Exportar respaldo',()=>task('Preparando respaldo…',backup),true));
@@ -3169,7 +3169,7 @@ function topicClosurePage(){
 // topic_closure_v1 END
 const RESTORABLE_PAGES=new Set(['session','dashboard','camino','mas','plan','expert','learning','criteria','report','sources','case','mentor']);
 let renderedPage=null;
-function render(){studyPut=null;setStudyMode(false);try{document?.body?.classList?.toggle('intro-on',page==='profiles')}catch{};if(renderedPage!==page){renderedPage=page;try{globalThis.scrollTo?.(0,0)}catch{}}if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='camino')caminoView();else if(page==='mas')masView();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='session_close')sessionClosePage();else if(page==='rapida')briefPage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(page==='idiomas')langView();else if(page==='motor')motorPracticeView();else if(page==='codigo')codeView();else if(g()?.session?.mode==='CONTEXT'){let box=studyBlock(g()),why=E('details');why.className='why';why.append(E('summary','Por qué esta actividad'));tutorExplanation(why,g());box.studyMenu.put(why);contextScreen(box,g(),why)}else session()}
+function render(){studyPut=null;setStudyMode(false);try{document?.body?.classList?.toggle('intro-on',page==='profiles')}catch{};if(renderedPage!==page){renderedPage=page;try{globalThis.scrollTo?.(0,0)}catch{}}if(!persistenceDirty)note('');try{if(activeProfile?.profile_id)localStorage.setItem('ruta.page.'+activeProfile.profile_id,RESTORABLE_PAGES.has(page)?page:'home')}catch{}if(page==='profiles')profilesView();else if(page==='home')home();else if(page==='learning')learningView();else if(page==='preferences')preferencesView();else if(page==='dashboard')dashboard();else if(page==='camino')caminoView();else if(page==='mas')masView();else if(page==='expert')expertView();else if(page==='report')reportView();else if(page==='sources')sourcesView();else if(page==='plan')planView();else if(page==='case')caseViewPage();else if(page==='mentor')mentorView();else if(page==='criteria')criterionView();else if(page==='closure')topicClosurePage();else if(page==='session_close')sessionClosePage();else if(page==='mision')missionPage();else if(page==='rapida')briefPage();else if(page==='bitacora')bitacoraView();else if(page==='bitacora_form')bitacoraFormView();else if(page==='bitacora_view')bitacoraDetailView();else if(page==='bitacora_review')caseReviewView();else if(page==='sistema')sysModelView();else if(page==='idiomas')langView();else if(page==='motor')motorPracticeView();else if(page==='codigo')codeView();else if(g()?.session?.mode==='CONTEXT'){let box=studyBlock(g()),why=E('details');why.className='why';why.append(E('summary','Por qué esta actividad'));tutorExplanation(why,g());box.studyMenu.put(why);contextScreen(box,g(),why)}else session()}
 function setClockForTests(fn){clock=typeof fn==='function'?fn:()=>Date.now();return clock}
 function setStoreForTests(value){store=value;page='session';return store}
 function setProfileForTests(value,currentRevision=1){activeProfile=value;revision=currentRevision;return activeProfile}
@@ -4520,3 +4520,129 @@ function motorCard(goal){
 
 function setMotorUIForTests(value){motorUI=value;return motorUI}
 if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{MOTOR_VERSION,MOTOR_LOG_MAX,MOTOR_METRICS,MOTOR_METRIC_DIRECTION,motorDangerous,motorExerciseClean,motorPlanSet,motorPlanFor,motorMet,motorRecordSession,motorRecordCold,motorColdAvailable,motorSummary,motorSuggest,motorRetention,motorReminderDue,motorReminderAct,motorStartAllowed,motorPhotoRecorded,motorPhotoAllowed,motorTrimLog,motorDaysBetween,motorPracticeView,motorCard,motorPanelLines,motorStatusText,motorExerciseCard,motorChart,setMotorUIForTests});}
+// field_mission_v1 (cliente): misiones cortas para aplicar lo aprendido.
+// Una misión nunca crea evidencia, cobertura, repasos ni calendario de temas: solo eventos MISSION_* con creates_evidence:false.
+// Texto del modelo: X()/richInto. Texto del aprendiz: textContent. El reporte se queda en el PC: no sale a ningún modelo.
+const MISSION_VERSION='field_mission_v1',MISSION_PLACES=['trabajo','casa','ninguno'];
+const MISSION_PLACE_LABELS={trabajo:'En mi trabajo',casa:'En casa o en la calle',ninguno:'Todavía en ningún lado'};
+const MISSION_PLACE_QUESTION='¿Dónde usarás esto?';
+const MISSION_WORKPLACE_TEXT='Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono.';
+const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes se queda en tu PC.';
+const MISSION_VERDICT_LABELS={as_expected:'Pasó lo que esperaba',partly:'En parte',different:'Fue distinto',not_done:'No pude hacerla'};
+const MISSION_DAY_MS=86400000,MISSION_EXPIRE_MS=14*MISSION_DAY_MS,MISSION_OFFER_GAP_MS=3*MISSION_DAY_MS,MISSION_MAX={predict:400,report:600,why:300};
+let missionUI=null;// {goalId, recId, step: place|offer|predict|do|report|compare, offer: {node_id,place,source,mission,changes}|null}
+function missionList(goal){if(!Array.isArray(goal.missions))goal.missions=[];return goal.missions}
+function missionOpen(goal,at=now()){for(let r of missionList(goal))if(r.status==='open'&&r.expires_at&&at>r.expires_at)r.status='closed';return missionList(goal).find(r=>r.status==='open')||null}
+function missionEvent(goal,type,nodeId,at=now(),extra={}){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type,version:MISSION_VERSION,node_id:nodeId||null,creates_evidence:false,at,...extra})}
+function missionPlace(goal){return MISSION_PLACES.includes(goal.mission_place)?goal.mission_place:null}
+function missionTopic(goal){const learned=(goal.events||[]).filter(e=>e&&e.node_id&&e.type==='EVIDENCE'&&!e.audit_only);const id=learned.length?learned[learned.length-1].node_id:goal.session?.node;return (goal.nodes||[]).find(n=>n.id===id)||(goal.nodes||[])[0]||null}
+function missionLabel(place){return place==='trabajo'?'Misión de planta':'Misión'}
+function missionGoto(goal,step,recId=null){missionUI={goalId:goal.id,recId,step,offer:null,loading:false};page='mision';render()}
+async function missionFetch(goal,node,place){return api('/api/mission/create',{profile_id:activeProfile?.profile_id,goal_id:goal.id,node_id:node.id,place,domain_profile:goal.domain_profile||''})}
+async function missionLoadOffer(goal,changed=false){
+  const node=missionTopic(goal),place=missionPlace(goal),prev=missionUI?.offer?.changes||0;
+  if(!node){page='dashboard';render();return}
+  if(missionUI)missionUI.offer=null;
+  render();
+  const ran=await task('Preparando la misión…',async()=>{const res=await missionFetch(goal,node,place);if(missionUI?.goalId!==goal.id)return;missionUI.offer={node_id:node.id,place,source:res.source,mission:res.mission,changes:prev+(changed?1:0)}});
+  if(missionUI){missionUI.loading=false;missionUI.failed=!missionUI.offer}
+  render();
+}
+function missionAccept(goal){
+  const o=missionUI?.offer;if(!o)return;
+  const at=now(),rec={id:newId('mission'),node_id:o.node_id,place:o.place,status:'open',source:o.source,mission:o.mission,created_at:at,expires_at:at+MISSION_EXPIRE_MS,predicted:null,predicted_at:null,observed:null,observed_at:null,verdict:null,verdict_at:null,why:null,saved_case:false,shown_day:null};
+  missionList(goal).push(rec);missionEvent(goal,'MISSION_STARTED',o.node_id,at,{mission_id:rec.id});
+  missionUI={goalId:goal.id,recId:rec.id,step:'predict',offer:null,loading:false};save();render();
+}
+function missionSetVerdict(goal,rec,verdict){rec.verdict=verdict;rec.verdict_at=now();rec.status='done';missionEvent(goal,'MISSION_VERDICT',rec.node_id,now(),{mission_id:rec.id,verdict});save()}
+function missionOfferLine(sec,goal,at=now()){
+  if(missionOpen(goal,at))return;
+  if(!closeCorrect(goal,at).length)return;// un día con fallo sin acierto no ofrece misión
+  const last=missionList(goal).slice(-1)[0];if(last&&at-(Number(last.created_at)||0)<MISSION_OFFER_GAP_MS)return;
+  const day=localDayStart(at);if((goal.events||[]).some(e=>e&&e.type==='MISSION_SKIPPED'&&Number(e.at)>=day))return;
+  const p=E('p');p.append(B('Ver misión · 5 min',()=>missionGoto(goal,missionPlace(goal)?'offer':'place'),true));sec.append(p);
+}
+function missionReportCard(box,goal,at=now()){
+  const rec=missionList(goal).find(r=>r.status==='open'&&r.observed===null&&r.predicted!==null&&Number(r.created_at)<localDayStart(at)&&r.shown_day!==dailyDate(at));
+  if(!rec)return null;
+  const card=E('section');card.className='box mission-report';card.append(E('h3','¿Qué viste en tu misión?'),E('p','Si no te da tiempo, sáltala. Puedes contarlo cuando quieras.'));
+  card.append(B('Contarlo',()=>missionGoto(goal,'report',rec.id)),B('Saltar',()=>{rec.shown_day=dailyDate(at);save();render()},true));
+  box.append(card);return card;
+}
+function missionCaminoCard(goal){
+  const n=missionList(goal).filter(r=>r.observed).length;if(!n)return null;
+  const box=E('section');box.className='box mission-count';box.append(E('p',`Usado en la vida real: ${n} ${n===1?'vez':'veces'}, según tú`));return box;
+}
+function missionPlaceCard(goal){
+  const box=E('section');box.className='box mission-place';const p=missionPlace(goal);
+  box.append(E('p',MISSION_PLACE_QUESTION+' '+(p?MISSION_PLACE_LABELS[p]:'Sin elegir')));
+  for(const place of MISSION_PLACES)box.append(B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;save();render()},true));
+  return box;
+}
+function missionPlaceScreen(box,goal){
+  box.append(E('h3',MISSION_PLACE_QUESTION));
+  for(const place of MISSION_PLACES)box.append(B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;missionUI.step='offer';save();render()}));
+}
+function missionOfferScreen(box,goal){
+  const o=missionUI.offer;
+  if(!o){box.append(E('p',missionUI.failed?'No se pudo preparar la misión ahora.':'Preparando la misión…'));if(missionUI.failed)box.append(B('Reintentar',()=>{missionUI.failed=false;missionUI.loading=true;missionLoadOffer(goal)},true));return}
+  box.append(E('h3',`Son ${o.mission.minutes} minutos`));
+  box.append(X('p',o.mission.title));
+  box.append(B('La hago',()=>missionAccept(goal)));
+  if(o.changes<1)box.append(B('Otra',()=>{missionUI.loading=true;missionUI.failed=false;missionLoadOffer(goal,true)},true));
+  box.append(B('Ahora no',()=>{missionEvent(goal,'MISSION_SKIPPED',o.node_id);save();page='dashboard';render()},true));
+}
+function missionPredictScreen(box,goal,rec){
+  box.append(E('h3','Antes de hacerla, predice'));
+  box.append(X('p',rec.mission.predict));
+  const ta=E('textarea');ta.placeholder='Escribe lo que crees que pasará (obligatorio).';ta.maxLength=MISSION_MAX.predict;ta.value=rec.predicted||'';box.append(ta);
+  box.append(B('Guardar mi predicción',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe tu predicción para seguir.',true);return}rec.predicted=text.slice(0,MISSION_MAX.predict);rec.predicted_at=now();missionEvent(goal,'MISSION_PREDICTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='do';save();render()}));
+  box.append(B('No pude hacerla',()=>{missionSetVerdict(goal,rec,'not_done');page='dashboard';render()},true));
+}
+function missionDoScreen(box,goal,rec){
+  box.append(E('h3',rec.mission.title));
+  box.append(X('p',rec.mission.observe));
+  box.append(E('p','Qué contar: '+rec.mission.report));
+  if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
+  box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
+  box.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}));
+  box.append(B('Volver a Hoy',()=>{page='dashboard';render()},true));
+}
+function missionReportScreen(box,goal,rec){
+  box.append(E('h3','¿Qué viste?'));
+  const ta=E('textarea');ta.placeholder='Lo que viste, con tus palabras.';ta.maxLength=MISSION_MAX.report;ta.value=rec.observed||'';box.append(ta);
+  box.append(E('small',MISSION_NO_NAMES));
+  box.append(B('Guardar lo que viste',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo de lo que viste para guardarlo.',true);return}rec.observed=text.slice(0,MISSION_MAX.report);rec.observed_at=now();missionEvent(goal,'MISSION_REPORTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='compare';save();render()}));
+  box.append(B('Volver a Hoy',()=>{page='dashboard';render()},true));
+}
+function missionCompareScreen(box,goal,rec){
+  box.append(E('h3','Lo que predijiste y lo que viste'));
+  box.append(E('p','Predijiste: '+(rec.predicted||'—')),E('p','Viste: '+(rec.observed||'todavía no lo escribiste')));
+  box.append(E('p','¿Qué pasó?'));
+  for(const [key,label] of Object.entries(MISSION_VERDICT_LABELS))box.append(B(label,()=>{missionSetVerdict(goal,rec,key);render()},rec.verdict!==key));
+  if(rec.verdict==='partly'||rec.verdict==='different'){
+    const why=E('textarea');why.placeholder='Opcional: ¿qué crees que lo explica?';why.maxLength=MISSION_MAX.why;why.value=rec.why||'';box.append(why);
+    box.append(B('Guardar explicación',()=>{rec.why=String(why.value||'').trim().slice(0,MISSION_MAX.why)||null;save();render()},true));
+  }
+  if(rec.verdict){box.append(E('p','Guardado: '+MISSION_VERDICT_LABELS[rec.verdict]+'.'))}
+  box.append(B('Listo',()=>{page='dashboard';render()}));
+}
+function missionPage(){
+  const goal=g();
+  if(!goal||!missionUI||missionUI.goalId!==goal.id){page='dashboard';render();return}
+  if(missionUI.step==='offer'&&!missionPlace(goal))missionUI.step='place';
+  const rec=missionUI.recId?missionList(goal).find(r=>r.id===missionUI.recId):null;
+  const box=studyBlock(goal,missionLabel(rec?rec.place:missionPlace(goal)));
+  if(missionUI.step==='place'){missionPlaceScreen(box,goal);return}
+  if(missionUI.step==='offer'){
+    if(!missionUI.offer&&!missionUI.loading&&!missionUI.failed){missionUI.loading=true;missionLoadOffer(goal)}
+    missionOfferScreen(box,goal);return;
+  }
+  if(!rec){page='dashboard';render();return}
+  if(missionUI.step==='predict'){missionPredictScreen(box,goal,rec);return}
+  if(missionUI.step==='do'){missionDoScreen(box,goal,rec);return}
+  if(missionUI.step==='report'){missionReportScreen(box,goal,rec);return}
+  missionCompareScreen(box,goal,rec);
+}
+function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoCard,missionPlaceCard,missionPage,missionLoadOffer});}

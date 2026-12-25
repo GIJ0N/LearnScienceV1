@@ -11,7 +11,7 @@ function closeToday(goal,at=now()){const since=closeSince(goal,at);return (goal.
 // Lote 2d 7: una corrección aceptada (evidencia de hoy que corrige la evaluación) cuenta como respuesta del día, sin acreditar
 // independencia: no entra en closeToday, así que no es logro ni «sin ayuda». Un «No sé» corregido sigue sin contar.
 function closeCorrectionToday(e,since){return Boolean(e)&&e.type==='EVIDENCE'&&Boolean(e.correction_of)&&e.audit_only!==true&&e.study_counted!==false&&resultStatus(e.result??e.status)!=='UNKNOWN'&&Number(e.timestamp??e.at)>=since}
-function closeAnsweredToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).some(e=>(isStudyAnswer(e)||closeCorrectionToday(e,since))&&Number(e.timestamp??e.at)>=since)}
+function closeAnsweredToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).some(e=>(isStudyAnswer(e)||closeCorrectionToday(e,since)||(e&&e.type==='MISSION_REPORTED'))&&Number(e.timestamp??e.at)>=since)}
 function closeLearning(goal,at=now()){return closeToday(goal,at).filter(e=>e.evidence_role!=='diagnostic'&&e.evidence_role!=='evaluation')}
 function closeCorrect(goal,at=now()){return closeLearning(goal,at).filter(e=>resultStatus(e.result??e.status)==='CORRECT')}
 // Lote 2d 5 b: por tema, el último resultado de hoy decide. Logro = el último es un acierto; si no, «Vas avanzando en».
@@ -106,7 +106,7 @@ function sessionCloseCard(box,goal,at=now()){
  const sec=E('section'),rec=closeRecall(goal,at),extra=Number(goal.daily?.extra_due)||0;
  const answered=closeAnsweredToday(goal,at);sec.className='session-close';sec.append(E('h3',answered?'Listo por hoy ✓':'Sesión terminada'));
  if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('p',`${rec.name}, sin ayuda.`));
- closeAchievementLines(sec,goal,at);
+ closeAchievementLines(sec,goal,at);missionOfferLine(sec,goal,at);
  const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('p',`El diagnóstico ubicó ${placed} ${placed===1?'tema que parece que ya conoces; lo confirmaremos en los repasos.':'temas que parece que ya conoces; los confirmaremos en los repasos.'}`));
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
  if(extra>0)sec.append(E('p',extra===1?'Queda 1 repaso para otro día.':`Quedan ${extra} repasos para otro día.`));

@@ -19,7 +19,7 @@ function hoyStart(goal){
 function dashboard(){
  let goal=g();if(!goal){page='home';render();return}
  maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];
- app.replaceChildren();nav();
+ app.replaceChildren();nav();missionReportCard(app,goal);
  const blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),plan=studyPlan(goal,now()),offered=goal.placement?.status==='offered';
  const reviewsToday=reviewQueue(goal,now()).ordered.length,topic=plan.next?goal.nodes.find(n=>n.id===plan.next.node_id):null;
  const card=E('section');card.className='box hoy';
@@ -67,7 +67,7 @@ function caminoView(){
  maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];
  app.replaceChildren();nav();
  const blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),plan=studyPlan(goal,now());
- entryCards(goal);
+ entryCards(goal);{let mc=missionCaminoCard(goal);if(mc)app.append(mc)}
  {const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,false);pathView(box,plan,goal,!blockedByOther,false);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}
  if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);
  renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);
@@ -99,7 +99,7 @@ function practiceBox(goal){
 }
 function masView(){
  let goal=g();app.replaceChildren();nav();
- if(goal){const notice=policyNoticeView(goal);if(notice)app.append(notice);app.append(practiceBox(goal));app.append(caseLogCard(goal));app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(sysModelCard(goal));{let lc=langCard(goal);if(lc)app.append(lc)}if(goal.domain_profile==='motor'||(Array.isArray(goal.motor_log)&&goal.motor_log.length))app.append(motorCard(goal));{let cc=codeCard(goal);if(cc)app.append(cc)}}
+ if(goal){const notice=policyNoticeView(goal);if(notice)app.append(notice);app.append(practiceBox(goal));app.append(caseLogCard(goal));app.append(missionPlaceCard(goal));app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(sysModelCard(goal));{let lc=langCard(goal);if(lc)app.append(lc)}if(goal.domain_profile==='motor'||(Array.isArray(goal.motor_log)&&goal.motor_log.length))app.append(motorCard(goal));{let cc=codeCard(goal);if(cc)app.append(cc)}}
  const ajustes=block('Ajustes y cuenta');
  if(goal)ajustes.append(B('Fuentes',()=>{page='sources';render()},true),B('Caso práctico',()=>{page='case';render()},true));
  ajustes.append(B('Preferencias',()=>{page='preferences';render()},true),B('Aprendizaje',()=>{page='learning';render()},true),B('Perfiles',()=>{page='profiles';render()},true),B('Metas',()=>{page='home';render()},true),B('Exportar respaldo',()=>task('Preparando respaldo…',backup),true));

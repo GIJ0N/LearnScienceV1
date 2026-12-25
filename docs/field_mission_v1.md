@@ -50,3 +50,21 @@ Lo prueba `tests/mission_backend.test.py` leyendo el cuerpo HTTP que llegaría a
 - No cambia la evidencia, la cobertura, `placementStatuses`, los repasos ni los retos existentes en casa.
 - Rollback: quitar la ruta `/api/mission/create` y la parte de `web/`. Los campos guardados quedan inertes.
 - No se valida con Gemini real: todas las pruebas usan respuestas controladas.
+
+## Pantallas (lote 3 B)
+
+Código: `web/98-misiones.js` (parte nueva); enganches: `web/86-cierre-sesion.js` (oferta en el cierre y racha),
+`web/88-hoy-camino.js` (reporte del día siguiente en Hoy, contador en Mi camino, lugar en Más) y `web/90-cierre-hosting.js`
+(página `mision`). Todas usan la pantalla de estudio existente (`studyBlock`) y caben en 390×844.
+
+- Cierre: una sola línea con el botón secundario «Ver misión · 5 min» debajo de los logros. Solo se ofrece si hoy hubo
+  un acierto, no hay misión abierta, la última misión es de hace 3 días o más y hoy no hubo «Ahora no».
+- Lugar: «¿Dónde usarás esto?» la primera vez en la meta. Se edita en Más.
+- Oferta: «La hago», «Otra» (una sola vez) y «Ahora no». Al aceptar se crea el registro y sale la predicción obligatoria.
+- Hacer: texto de la misión; en lugar de trabajo, el texto fijo de seguridad; «Puedes contarlo al salir.».
+- «¿Qué viste?» (≤600) en cualquier momento. Comparación: predicción y observación juntas; veredictos; en «En parte» o
+  «Fue distinto», explicación opcional (≤300).
+- Día siguiente: «¿Qué viste en tu misión?» como primera tarjeta de Hoy, con «Contarlo» y «Saltar». «Saltar» no se repite ese día.
+- Mi camino: «Usado en la vida real: N veces, según tú», aparte del dominio.
+- Racha: «¿Qué viste?» guardado cuenta como actividad del día (`closeAnsweredToday`), sin evidencia.
+- El simulador (`tools/serve_flow_demo.py`) responde a `MISSION_SCHEMA` con misiones válidas alternadas para «Otra».

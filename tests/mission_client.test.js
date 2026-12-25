@@ -1,0 +1,131 @@
+// field_mission_v1 (cliente): misiones sobre metas sintéticas, sin red (fetch se sustituye) y sin navegador.
+// Comprueba: una misión nunca crea evidencia, cobertura ni repasos; qué sale en la petición; la oferta del cierre;
+// el reporte del día siguiente (saltable); el contador de Mi camino; y que el cierre cuenta «¿Qué viste?» como actividad.
+const assert = require('node:assert/strict');
+
+function element(type = 'div') {
+  return { type, textContent: '', value: '', disabled: false, children: [], className: '', dataset: {}, append(...i) { this.children.push(...i); }, appendChild(i) { this.children.push(i); return i; }, replaceChildren(...i) { this.children = i; }, setAttribute() {}, remove() {}, addEventListener() {}, focus() {} };
+}
+const roots = { app: element('main'), status: element('div') };
+global.document = { getElementById: id => (id === 'app' ? roots.app : roots.status), createElement: t => element(t), body: element('body') };
+global.localStorage = { getItem: () => null, setItem: () => {} };
+global.confirm = () => true;
+const MISSION = { title: 'Mira el panel del horno', predict: '¿Qué temperatura marcará?', observe: 'Mira desde la puerta de observación el panel y anota la temperatura.', report: 'Qué temperatura viste.', minutes: 5, mode: 'observar' };
+const SECRET = 'SECRETO_NO_DEBE_SALIR_9981';
+let requests = [];
+global.fetch = async (route, init) => {
+  requests.push({ route, body: JSON.parse(init.body) });
+  return { ok: true, status: 200, json: async () => ({ schema_version: 'field_mission_v1', source: 'model', node_id: 'n1', place: 'trabajo', mission: MISSION }) };
+};
+const policy = require('../app.js');
+
+const DAY = 86400000;
+const NOW = new Date(2026, 11, 20, 12).getTime(); // 20-dic-2026 12:00 local
+const EV_OK = { type: 'EVIDENCE', node_id: 'n1', result: 'CORRECT', is_independent: true, help_used: 0, attempt_id: 'a1', activity_id: 'x', timestamp: NOW - 3600000, creates_evidence: true };
+
+function goal(extra = {}) {
+  const g = {
+    id: 'goal-mision', profile_id: 'perfil-m', goal: 'Pintura electrostática', domain_profile: 'engineering',
+    nodes: [
+      { id: 'n1', name: 'Curado del polvo', outcome: 'Explicar la curva de curado', level: 0, prerequisites: [], kind: 'concept', probe: { prompt: 'p', kind: 'explanation' } },
+      { id: 'n2', name: 'Carga electrostática', outcome: 'Explicar la carga', level: 1, prerequisites: ['n1'], kind: 'concept', probe: { prompt: 'p', kind: 'explanation' } },
+    ],
+    learner: {}, reviews: [], lessons: {}, case_log: [], missions: [],
+    coverage: [{ id: 'n1', name: 'Curado', status: 'UNKNOWN', confidence: 0, dimensions: [{ id: 'conceptual', name: 'c', required: true, status: 'UNKNOWN', evidence: [] }] }],
+    session: { mode: 'DIAGNOSTIC', node: 'n1', stack: [], tries: 0, hints: 0 },
+    events: [EV_OK], ...extra,
+  };
+  policy.setStoreForTests({ goals: [g], active: g.id });
+  return g;
+}
+const footprint = g => JSON.stringify({ coverage: g.coverage, learner: g.learner, evidence: g.events.filter(e => e.type === 'EVIDENCE').length });
+const hasOfferButton = s => s.children.some(line => (line.children || []).some(b => b.textContent === 'Ver misión · 5 min'));
+const sec = () => element('section');
+let failures = 0;
+async function check(name, fn) {
+  try { await fn(); console.log('ok  ' + name); } catch (e) { failures++; console.log('FAIL ' + name + '\n     ' + e.message); }
+}
+
+async function main() {
+  await check('oferta en el cierre con un acierto hoy y sin misiones', () => {
+    const s = sec(); policy.missionOfferLine(s, goal(), NOW);
+    assert.equal(hasOfferButton(s), true);
+  });
+  await check('un día con fallo sin acierto no ofrece misión', () => {
+    const s = sec(); policy.missionOfferLine(s, goal({ events: [{ ...EV_OK, result: 'WRONG', is_independent: false }] }), NOW);
+    assert.equal(s.children.length, 0);
+  });
+  await check('misión hace menos de 3 días: no se ofrece otra', () => {
+    const s = sec(); policy.missionOfferLine(s, goal({ missions: [{ id: 'm0', node_id: 'n1', place: 'trabajo', status: 'done', created_at: NOW - DAY, mission: MISSION, predicted: 'x', observed: 'y', verdict: 'as_expected' }] }), NOW);
+    assert.equal(s.children.length, 0);
+  });
+  await check('«Ahora no» de hoy no vuelve a ofrecer hoy', () => {
+    const s = sec(); policy.missionOfferLine(s, goal({ events: [EV_OK, { type: 'MISSION_SKIPPED', node_id: 'n1', at: NOW - 600000, creates_evidence: false }] }), NOW);
+    assert.equal(s.children.length, 0);
+  });
+  await check('con una misión abierta no hay oferta', () => {
+    const s = sec(); policy.missionOfferLine(s, goal({ missions: [{ id: 'mo', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW - DAY, expires_at: NOW + DAY, mission: MISSION, predicted: null, observed: null }] }), NOW);
+    assert.equal(s.children.length, 0);
+  });
+
+  await check('la petición lleva solo meta, tema, lugar y perfil; ningún texto del aprendiz', async () => {
+    requests = [];
+    const g = goal({ missions: [{ id: 'old', node_id: 'n2', place: 'casa', status: 'done', created_at: NOW - 30 * DAY, mission: MISSION, predicted: SECRET, observed: SECRET, verdict: 'different' }] });
+    g.events.push({ type: 'MISSION_PREDICTED', node_id: 'n2', at: NOW - 1000, creates_evidence: false, text: SECRET });
+    policy.missionSetUIForTests({ goalId: g.id, recId: null, step: 'offer', offer: null, loading: true, failed: false });
+    await policy.missionLoadOffer(g);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].route, '/api/mission/create');
+    assert.deepEqual(Object.keys(requests[0].body).sort(), ['domain_profile', 'goal_id', 'node_id', 'place'].sort());
+    assert.equal(JSON.stringify(requests[0].body).includes(SECRET), false);
+    assert.equal(requests[0].body.node_id, 'n1');
+  });
+
+  await check('aceptar la misión crea un registro abierto y solo eventos MISSION_* sin evidencia', () => {
+    const g = goal();
+    const before = footprint(g);
+    policy.missionSetUIForTests({ goalId: g.id, recId: null, step: 'offer', loading: false, failed: false, offer: { node_id: 'n1', place: 'trabajo', source: 'model', mission: MISSION, changes: 0 } });
+    policy.missionAccept(g);
+    const rec = g.missions.find(r => r.status === 'open');
+    assert.ok(rec, 'queda un registro abierto');
+    assert.equal(rec.predicted, null);
+    assert.equal(footprint(g), before, 'cobertura, aprendiz y evidencia no cambian');
+    const mission = g.events.filter(e => String(e.type).startsWith('MISSION_'));
+    assert.ok(mission.length >= 1 && mission.every(e => e.creates_evidence === false));
+  });
+
+  await check('el reporte del día siguiente aparece y «Saltar» no lo repite ese día', () => {
+    const g = goal({ missions: [{ id: 'r1', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW - DAY, expires_at: NOW + DAY, mission: MISSION, predicted: 'Subirá', observed: null, verdict: null, shown_day: null }] });
+    const box = sec();
+    assert.ok(policy.missionReportCard(box, g, NOW), 'aparece la tarjeta');
+    const again = sec();
+    g.missions[0].shown_day = policy.dailyDate(NOW);
+    assert.equal(policy.missionReportCard(again, g, NOW), null, 'saltada hoy no se repite');
+  });
+
+  await check('Mi camino cuenta lo contado, separado del dominio', () => {
+    const none = policy.missionCaminoCard(goal());
+    assert.equal(none, null);
+    const g = goal({ missions: [{ id: 'c1', node_id: 'n1', place: 'casa', status: 'done', created_at: NOW - 5 * DAY, mission: MISSION, predicted: 'a', observed: 'b', verdict: 'partly' }] });
+    const card = policy.missionCaminoCard(g);
+    assert.equal(card.children[0].textContent, 'Usado en la vida real: 1 vez, según tú');
+  });
+
+  await check('contar lo que viste cuenta como actividad del día para la racha, sin evidencia', () => {
+    const g = goal({ events: [{ type: 'MISSION_REPORTED', node_id: 'n1', at: NOW - 600000, creates_evidence: false }] });
+    assert.equal(policy.closeAnsweredToday(g, NOW), true);
+  });
+
+  await check('el veredicto guarda el resultado sin cambiar la cobertura', () => {
+    const g = goal({ missions: [{ id: 'v1', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW - 1000, expires_at: NOW + DAY, mission: MISSION, predicted: 'a', observed: 'b', verdict: null }] });
+    const before = footprint(g);
+    policy.missionSetVerdict(g, g.missions[0], 'partly');
+    assert.equal(g.missions[0].status, 'done');
+    assert.equal(g.missions[0].verdict, 'partly');
+    assert.equal(footprint(g), before);
+  });
+
+  if (failures) { console.error(failures + ' prueba(s) fallaron'); process.exit(1); }
+  console.log('OK: misiones de cliente (oferta, petición, aceptación, reporte, Mi camino, racha, veredicto).');
+}
+main().catch(e => { console.error(e); process.exit(1); });

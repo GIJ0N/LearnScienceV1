@@ -283,6 +283,9 @@ jobs:
       - name: Test the quick session («Tengo prisa») in a real browser (simulated provider)
         run: node tests/browser_prisa.test.js
 
+      - name: Test field missions in a real browser (simulated provider)
+        run: node tests/browser_mission.test.js
+
       - name: Check that app.js is built from web parts
         run: |
           python tools/build_app_js.py --check
@@ -355,6 +358,7 @@ jobs:
         run: |
           python tests/mission_validator.test.py
           python tests/mission_backend.test.py
+          node tests/mission_client.test.js
 
       - name: Run system model tests (system_model_v1)
         run: |

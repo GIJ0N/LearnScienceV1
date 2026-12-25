@@ -77,6 +77,7 @@ LIMITS = {
     "web/97-codigo.js": 40960,
     # field_mission_v1: módulo nuevo de misiones (mínimo 40 KB).
     "learnscience/misiones.py": 40960,
+    "web/98-misiones.js": 40960,
 }
 
 

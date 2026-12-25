@@ -1080,3 +1080,9 @@ Contrato: `docs/field_mission_v1.md`. Módulo: `learnscience/misiones.py`.
 - Mutación comprobada: quitar la regla de negación o la de estado hace fallar `mission_validator.test.py`; el archivo se restauró y pasa.
 
 Límites: solo respuestas controladas; no hay prueba con Gemini real. El validador rechaza también palabras de intervención sin intención real (p. ej. «bajo» como preposición, «toma nota», «cortes»): es el sesgo deliberado de «ante la duda se rechaza».
+
+### field_mission_v1: cliente y navegador (lote 3 B)
+
+- `node tests/mission_client.test.js` (sin red; `fetch` sustituido): oferta solo con acierto del día, sin misión abierta, sin misión de hace menos de 3 días y sin «Ahora no» hoy; la petición lleva solo meta, tema, lugar y perfil (ningún texto del aprendiz); aceptar y reportar dejan cobertura, aprendiz y evidencia igual; eventos `MISSION_*` con `creates_evidence: false`; el reporte del día siguiente aparece y «Saltar» no se repite; Mi camino cuenta lo contado; el cierre cuenta «¿Qué viste?» como actividad; el veredicto no cambia la cobertura. Mutación comprobada: `creates_evidence: true` en los eventos hace fallar la prueba.
+- `node tests/browser_mission.test.js` (Chromium real a 390×844, simulador con proveedor simulado): cierre → «Ver misión» → lugar → oferta → «Otra» una vez → predicción vacía no se guarda → misión con texto fijo de trabajo → «Volver a Hoy» → día siguiente con la tarjeta → «Contarlo» → comparación → «Fue distinto» con explicación → Mi camino. Las pantallas se miden y se capturan en claro y oscuro (`SHOTS_DIR`).
+- Cambio en la prueba de navegador: el tema del día 1 queda sin reporte a propósito, para que el reporte del día siguiente sea real.
