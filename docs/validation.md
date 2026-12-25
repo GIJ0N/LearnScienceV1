@@ -989,3 +989,13 @@ Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obli
   - Literales cambiados: «4 de 5 respuestas hoy» en Mi camino → «Hoy llevas 4 de 5 respuestas» en Preferencias. Motivo: 2b2 E sacó la meta de Mi camino; la prueba seguía buscándola allí.
 - 5 (capturas). `20_cierre_primer_dia` (día 1, sin logros, con «ubicó» y «Mañana»), `21_cierre_con_aciertos` (día siguiente, con un logro sin ayuda; el recorrido exige «sin ayuda»). `22_cierre_sin_aciertos`: pendiente, no se produjo en el recorrido.
 - Medidas: el cierre de 390×844 mide 1.0× con un logro. Con tres logros no se midió.
+
+## Lote 2b5 1: intentar antes de cerrar
+
+- Terminar los pasos ya no cierra el bloque de aprendizaje (`dailyStepsDone` guarda `steps_done_at`). El bloque termina con la primera respuesta calificada posterior a los pasos; UNKNOWN no cuenta (`dailyLearnAnswers`). Sin pasos en el bloque siguen valiendo las tres respuestas.
+- Prueba en rojo antes del cambio: en `tests/browser_flow.test.js`, la etapa «cierre del primer día» falló con «no apareció «pregunta visible tras «Ahora lo intento»»» porque el cierre salía sin pregunta.
+- Literales y pruebas cambiados, con motivo:
+  - `tests/browser_flow.test.js`: la respuesta correcta se confirma con «Continuar», que es la etiqueta real de la app (`renderQuestion`); la especificación decía «Siguiente».
+  - `tests/browser_flow.test.js`: la ronda 2 empieza en la pregunta guiada porque la comprensión ya se acertó en el primer día; «primer fallo» y «segundo fallo» se reordenan en consecuencia (guiada y después «Explica por qué la humedad»).
+  - `tests/daily_session.test.js`: el caso «lección por pasos terminada cierra el bloque» se sustituye por el contrato nuevo (pasos sin cierre; UNKNOWN no cuenta; la primera respuesta calificada cierra).
+- `tools/serve_flow_demo.py`: el peldaño 2 de la enseñanza directa devuelve otro ángulo cuando el prompt pide «PELDAÑO 2». Antes devolvía los mismos pasos y el validador (con razón) rechazaba la repetición con un 400.

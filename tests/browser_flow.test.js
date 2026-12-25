@@ -651,10 +651,14 @@ async function main() {
     // Lote 2b3 1: al terminar la lección por pasos el bloque de aprendizaje de hoy queda hecho y el primer día
     // cierra en su pantalla de cierre (no en Hoy). «Seguir otros 5 minutos» abre la ronda 2 con el mismo tema.
     await stage('cierre del primer día', url, page, async () => {
-      // «Ahora lo intento» tras los pasos termina el bloque de aprendizaje: en ese mismo toque sale el cierre.
+      // Lote 2b5 1: «Ahora lo intento» NO cierra el día; abre la pregunta. El cierre llega tras responderla.
       await tap(btn(page, 'Ahora lo intento'));
+      await waitVisible(page.locator('textarea:not([disabled])').first(), 'pregunta visible tras «Ahora lo intento»', 20000);
+      assert.equal(await page.getByText('Listo por hoy ✓', { exact: true }).count(), 0, '«Ahora lo intento» no debe cerrar el día antes de la primera respuesta');
+      await answerQuestion(page, 'bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
+      await tap(btn(page, 'Continuar'));
       const cierre = page.getByText('Listo por hoy ✓', { exact: true });
-      await waitVisible(cierre, 'cierre del primer día: «Listo por hoy ✓» tras los pasos', 15000);
+      await waitVisible(cierre, 'cierre del primer día: «Listo por hoy ✓» tras la primera respuesta', 15000);
       assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en|Hoy trabajaste en/).count() >= 1, 'el cierre del primer día no dice qué se trabajó');
       assert.equal(await page.locator('nav.app-tabs').count(), 0, 'el cierre del primer día no debe mostrar la barra de pestañas');
       await shot(page, '20_cierre_primer_dia');
@@ -664,8 +668,9 @@ async function main() {
 
     await stage('primer fallo (enseñanza directa)', url, page, async () => {
       // Tras los pasos puede aparecer un ejemplo resuelto (según el historial); se salta y se sigue.
-      // Ronda 2 (tras «Seguir otros 5 minutos»): la comprobación de la lección abre directamente.
-      await waitVisible(page.locator('textarea:not([disabled])').first(), 'comprobación de la ronda 2', 20000);
+      // Ronda 2 (tras «Seguir otros 5 minutos»): la comprensión ya se acertó en el primer día, así que la primera
+      // pregunta de la ronda es la guiada (Lote 2b5 1).
+      await waitVisible(page.getByText('Si la pieza no está conectada a tierra'), 'pregunta guiada de la ronda 2', 20000);
       // Fallo: respuesta incompleta (PARTIAL). Cualquier fallo abre una reparación del concepto.
       await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo', 25000);
@@ -679,15 +684,16 @@ async function main() {
       assert.ok(((await callsOf(url))['/api/teach/direct'] || 0) - directAntes <= 1, 'el primer fallo llamó más de una vez a la enseñanza directa');
       await recorrerEnseñanzaDirecta(page);
       // Lote 2b (1): tras la explicación corta y su comprobación no vuelve la pregunta fallada; sigue la etapa guiada.
-      await waitVisible(page.getByText('Si la pieza no está conectada a tierra'), 'etapa guiada tras la explicación corta', 25000);
-      assert.equal(await page.getByText('¿Qué hace que el polvo se adhiera a la pieza?').count(), 0, 'la pregunta fallada volvió igual tras la explicación corta');
+      await waitVisible(page.getByText('Explica por qué la humedad'), 'etapa por tu cuenta tras la explicación corta', 25000);
+      assert.equal(await page.getByText('Si la pieza no está conectada a tierra').count(), 0, 'la pregunta fallada volvió igual tras la explicación corta');
+      assert.equal(await page.getByText('¿Qué hace que el polvo se adhiera a la pieza?').count(), 0, 'la comprensión acertada volvió tras la explicación corta');
       await shot(page, '17_tras_explicacion_siguiente_etapa');
     });
 
     await stage('fallo en la etapa guiada y siguiente etapa', url, page, async () => {
       // Lote 2b2 D: el segundo fallo de la misma idea en la visita (aquí en la etapa guiada) ofrece trabajarla a fondo
       // o seguir y volver otro día; no abre otra explicación corta.
-      await waitVisible(page.getByText('Si la pieza no está conectada a tierra'), 'pregunta guiada', 25000);
+      await waitVisible(page.getByText('Explica por qué la humedad'), 'pregunta por tu cuenta', 25000);
       await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del segundo fallo', 25000);
       await tap(btn(page, 'Continuar'));

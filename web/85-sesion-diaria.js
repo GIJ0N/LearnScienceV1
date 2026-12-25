@@ -45,13 +45,16 @@ function dailySync(goal,at=now()){
   if(b.kind==='review'){const r=(goal.reviews||[]).find(x=>x&&x.id===b.node_id);done=!r||r.due>at;if(r&&done&&(r.deferrals||[]).length&&(r.deferrals||[]).at(-1).to_due===r.due&&(r.deferrals||[]).some(x=>x&&x.at>=(d.started_at||0))&&!(r.answered_at>=(d.started_at||0))){b.status='skipped';b.note='deferred';dailyAdvance(d);changed=true;continue}}
   else if(b.kind==='case_review')done=caseReviewAnsweredToday(goal,b.case_id,at)||!caseReviewPending(goal,b.case_id,at)||caseReviewedToday(goal,at);
   else if(b.kind==='resume_repair')done=!topContext(goal);
-  else if(b.kind==='learn')done=Boolean(b.learn_end)||(Boolean(b.started_at)&&dailyLearnAnswers(goal,b)>=DAILY_LEARN_ANSWERS);
+  else if(b.kind==='learn')done=Boolean(b.learn_end)||(b.steps_done_at?dailyLearnAnswers(goal,b,b.steps_done_at)>=1:(Boolean(b.started_at)&&dailyLearnAnswers(goal,b)>=DAILY_LEARN_ANSWERS));
   if(!done)break;b.status='done';dailyAdvance(d);changed=true}
  return changed
 }
-// El bloque de aprendizaje termina por una señal guardada en el bloque: etapa por pasos terminada, tema cerrado,
-// «Dejar este tema» o «Seguir y volver otro día», o tres respuestas de aprendizaje del tema desde que empezó.
-function dailyLearnAnswers(goal,b){return (goal.events||[]).filter(e=>e&&e.type==='EVIDENCE'&&e.evidence_role==='learning'&&e.node_id===b.node_id&&Number(e.timestamp)>=b.started_at).length}
+// El bloque de aprendizaje termina por una señal guardada en el bloque: tema cerrado, «Dejar este tema» o «Seguir y volver otro día»,
+// la primera respuesta calificada tras terminar los pasos (lote 2b5 1), o tres respuestas de aprendizaje si no hubo pasos.
+// Lote 2b5 1: UNKNOWN (no sé, evaluación incierta) nunca cuenta como respuesta del bloque.
+function dailyLearnAnswers(goal,b,since=b.started_at){return (goal.events||[]).filter(e=>e&&e.type==='EVIDENCE'&&e.evidence_role==='learning'&&e.node_id===b.node_id&&Number(e.timestamp)>=since&&resultStatus(e.result??e.status)!=='UNKNOWN').length}
+// Lote 2b5 1: terminar los pasos NO cierra el bloque; queda la marca y «Ahora lo intento» abre la pregunta.
+function dailyStepsDone(goal,at=now()){const b=dailyCurrent(goal);if(b&&b.kind==='learn'&&b.status==='pending'&&!b.steps_done_at)b.steps_done_at=at;return Boolean(b&&b.steps_done_at)}
 function dailyLearnEnd(goal,reason){const b=dailyCurrent(goal);if(b&&b.kind==='learn'&&b.status==='pending'&&!b.learn_end)b.learn_end=reason;return Boolean(b&&b.learn_end)}
 // ¿Terminó el bloque en curso por sus señales? Si sí, devuelve true y el plan avanza (sin ejecutar nada).
 function dailyBlockEnded(goal,at=now()){const before=dailyCurrent(goal);if(!before)return false;dailySync(goal,at);return dailyCurrent(goal)!==before}

@@ -145,10 +145,16 @@ const oneDue = () => goal({ reviews: [rev('a', T0 - 3 * DAY), rev('c', T0 + 5 * 
   assert.equal(p.dailyLearnEnd(g, 'left'), true);
   assert.equal(p.dailySync(g, T0), true);
   assert.equal(p.dailyCurrent(g), null);
-  // Lección por pasos terminada: también cierra el bloque.
+  // Lote 2b5 1: terminar la lección por pasos NO cierra el bloque; la marca queda y la primera respuesta calificada después lo cierra.
   g = attach(goal()); g.daily = { version: 'daily_session_v1', date: p.dailyDate(T0), plan: [{ kind: 'learn', node_id: 'a', started_at: T0, status: 'pending' }], index: 0, round: 1, extra_due: 0 };
-  p.dailyLearnEnd(g, 'steps');
-  assert.equal(p.dailySync(g, T0), true);
+  g.events = g.events || [];
+  assert.equal(p.dailyStepsDone(g, T0), true);
+  assert.equal(p.dailySync(g, T0), false, 'terminar los pasos no debe cerrar el bloque de aprendizaje');
+  g.events.push({ type: 'EVIDENCE', evidence_role: 'learning', node_id: 'a', timestamp: T0 + 1000, result: 'UNKNOWN' });
+  assert.equal(p.dailySync(g, T0 + 2000), false, 'UNKNOWN no es una respuesta calificada');
+  g.events.push({ type: 'EVIDENCE', evidence_role: 'learning', node_id: 'a', timestamp: T0 + 3000, result: 'CORRECT' });
+  assert.equal(p.dailySync(g, T0 + 4000), true, 'la primera respuesta calificada después de los pasos cierra el bloque');
+  assert.equal(p.dailyCurrent(g), null);
 
   // «Seguir otros 5 minutos»: otra ronda del mismo día, hasta 2 repasos vencidos y el avance (sin práctica extra).
   g = attach(goal({ reviews: [rev('a', T0 - 3 * DAY), rev('b', T0 - DAY), rev('c', T0 - 2 * DAY)], nodes: [node('a'), node('b'), node('c')] }));
