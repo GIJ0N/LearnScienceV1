@@ -280,20 +280,20 @@ async function borradorConservado(page) {
 // Lote 2 (reparación corta): recorre la enseñanza directa (necesidades, pasos, ejemplo y su comprobación local) hasta «Volver a la pregunta».
 async function recorrerEnseñanzaDirecta(page) {
   for (let k = 0; k < 16; k++) {
-    if (await btn(page, 'Volver a la pregunta').count()) { await tap(btn(page, 'Volver a la pregunta')); return; }
+    if (await btn(page, 'Seguir con el tema').count()) { await tap(btn(page, 'Seguir con el tema')); return; }
     if (await btn(page, 'Empezar').count()) { await tap(btn(page, 'Empezar').first()); continue; }
     if (await btn(page, 'Siguiente').count()) { await tap(btn(page, 'Siguiente').first()); continue; }
     const opcion = page.locator('button.option-card:not([disabled])').first();
     if (await opcion.count()) {
       await tap(opcion);
       await tap(btn(page, 'Responder'));
-      await waitVisible(btn(page, 'Volver a la pregunta').or(btn(page, 'Siguiente')), 'resultado de la comprobación directa', 25000);
+      await waitVisible(btn(page, 'Seguir con el tema').or(btn(page, 'Siguiente')), 'resultado de la comprobación directa', 25000);
       continue;
     }
     await page.waitForTimeout(300);
   }
   const visibles = await page.evaluate(() => [...document.querySelectorAll('button,h3,p')].filter(b => b.getClientRects().length).map(b => (b.disabled ? '[off] ' : '') + b.textContent.trim().slice(0, 50)).join(' | '));
-  throw new Error('la enseñanza directa no llegó a «Volver a la pregunta». Visible: ' + visibles);
+  throw new Error('la enseñanza directa no llegó a «Seguir con el tema». Visible: ' + visibles);
 }
 // Responde la actividad visible: escribe el texto y pulsa el botón de envío indicado.
 async function answerRepairStep(page, sendName, text) {
@@ -666,45 +666,22 @@ async function main() {
       assert.equal((await callsOf(url))['/api/context/create'] || 0, 0, 'el primer fallo abrió la reparación completa');
       assert.ok(((await callsOf(url))['/api/teach/direct'] || 0) - directAntes <= 1, 'el primer fallo llamó más de una vez a la enseñanza directa');
       await recorrerEnseñanzaDirecta(page);
+      // Lote 2b (1): tras la explicación corta y su comprobación no vuelve la pregunta fallada; sigue la etapa guiada.
+      await waitVisible(page.getByText('Si la pieza no está conectada a tierra'), 'etapa guiada tras la explicación corta', 25000);
+      assert.equal(await page.getByText('¿Qué hace que el polvo se adhiera a la pieza?').count(), 0, 'la pregunta fallada volvió igual tras la explicación corta');
+      await shot(page, '17_tras_explicacion_siguiente_etapa');
     });
 
-    await stage('segundo fallo y reparación completa', url, page, async () => {
-      // Segundo fallo de la misma idea: dos opciones, «Trabajarlo a fondo (unos 5 minutos)» o «Seguir y volver otro día».
+    await stage('fallo en la etapa guiada y siguiente etapa', url, page, async () => {
+      // Lote 2b (1): el primer fallo de la etapa guiada abre su explicación corta y luego sigue con la independiente.
+      await waitVisible(page.getByText('Si la pieza no está conectada a tierra'), 'pregunta guiada', 25000);
       await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
-      await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del segundo fallo', 25000);
+      await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo guiado', 25000);
       await tap(btn(page, 'Continuar'));
-      await waitVisible(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'), 'opción «Trabajarlo a fondo» tras el segundo fallo', 25000);
-      await shot(page, '16_segundo_fallo_dos_opciones');
-      assert.ok(await btn(page, 'Seguir y volver otro día').count() === 1, 'falta «Seguir y volver otro día» tras el segundo fallo');
-      await tap(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'));
-      await waitVisible(page.getByText('Reforcemos esto antes de seguir'), 'línea de la reparación «Reforcemos esto antes de seguir»', 25000);
-      // Lote 2 (pulido 2): antes de la pregunta solo hay una línea; la explicación queda en «⋯ → Por qué esta actividad».
-      const antesPregunta = await visibleLeaves(page);
-      const sobrantes = antesPregunta.filter(t => /^(Ahora te conviene|Por qué:|Después revisaremos|Reparación en curso|La pregunta que falló|Lo que falta reforzar|Diagnóstico breve$)/.test(t));
-      assert.deepEqual(sobrantes, [], 'la reparación muestra explicaciones fuera de «⋯» antes de la pregunta: ' + sobrantes.join(' | '));
-      await tap(page.locator('.study-menu > summary'));
-      assert.ok((await page.locator('.study-menu').textContent()).includes('Por qué esta actividad'), 'la reparación no ofrece «Por qué esta actividad» en «⋯»');
-      await tap(page.locator('.study-menu > summary'));
-      await dump(page, 'diagnóstico breve');
-      await sinJerga(page, 'diagnóstico de la reparación');
-      await page.waitForTimeout(300);
-      assert.equal(await page.evaluate(() => window.scrollY), 0, 'al cambiar de etapa de reparación la vista debe subir (R3)');
-      await shot(page, '10_reparacion');
-      await answerRepairStep(page, 'Evaluar esta etapa', 'La carga del polvo lo atrae hacia la pieza que está a tierra.');
-      await waitVisible(btn(page, 'Continuar'), 'resultado del diagnóstico de la reparación', 25000);
-      await tap(btn(page, 'Continuar'));
-      await waitVisible(btn(page, 'Preparar explicación'), 'Preparar explicación', 25000);
-      await tap(btn(page, 'Preparar explicación'));
-      await waitVisible(btn(page, 'Creo que ya lo entiendo; comprobarlo'), 'comprobar antes de la explicación', 25000);
-      await tap(btn(page, 'Creo que ya lo entiendo; comprobarlo'));
-      // Actividades de la reparación (comprobación, guiada, independiente, reintento y transferencia).
-      for (let k = 0; k < 8 && !(await page.getByText(/· (Aprender|Comprobar|Con apoyo|Por tu cuenta|Aplicar)/).count()); k++) {
-        await answerRepairStep(page, 'Evaluar esta etapa', 'Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
-        await waitVisible(btn(page, 'Continuar').or(page.getByText(/· (Aprender|Comprobar|Con apoyo|Por tu cuenta|Aplicar)/)), 'resultado de la actividad de reparación', 25000);
-        if (await btn(page, 'Continuar').count()) await tap(btn(page, 'Continuar').first());
-      }
-      // Vuelve al tema padre: el problema original vuelve a verse.
-      await waitVisible(page.getByText(/· (Aprender|Comprobar|Con apoyo|Por tu cuenta|Aplicar)/), 'regreso al tema tras la reparación', 25000);
+      await waitVisible(page.getByText('Vamos a construirlo'), 'explicación corta de la etapa guiada', 25000);
+      await recorrerEnseñanzaDirecta(page);
+      await waitVisible(page.getByText('Explica por qué la humedad en la pieza'), 'etapa independiente tras la explicación guiada', 25000);
+      assert.equal(await btn(page, 'Trabajarlo a fondo (unos 5 minutos)').count(), 0, 'un primer fallo de la fase no ofrece dos opciones');
     });
 
     await stage('acierto y fin del tema', url, page, async () => {

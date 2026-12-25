@@ -63,6 +63,13 @@ Campos y eventos aditivos. El código anterior ignora `s.direct` y los eventos n
 Apoyarse en las fuentes del aprendiz (`grounded_sources_v1`), enseñanza directa dentro de los episodios de
 reparación y las fases `DIAGNOSTIC`/`CONFIRMATION`/`CONTEXT`.
 
+## Lote 2b (1): continuar tras la explicación corta
+
+- Tras una reparación corta (`trigger: 'first_error'`), la comprobación local de la explicación se cierra con «Seguir con el tema» (antes «Volver a la pregunta»). La pregunta fallada **no vuelve**: la sesión pasa a la etapa siguiente (`COMPREHENSION` → `GUIDED` → `INDEPENDENT` → `INTEGRATE`) con su pregunta ya generada.
+- En `INTEGRATE`, o si falta la pregunta siguiente, lo no demostrado se programa (`schedule`) y la sesión vuelve al tablero. No se abre `CURRICULUM_CONTINUED` ni se declara nada.
+- La explicación, su comprobación y lo que viene después no crean evidencia ni cambian la cobertura. La ayuda se mantiene (`hints>=1`), así que un acierto posterior nunca es independiente. La dimensión del fallo sigue pendiente y se comprueba con otra pregunta.
+- Prueba: `tests/short_repair.test.js` (sección 7) y el paso «primer fallo» / «fallo en la etapa guiada» de `tests/browser_flow.test.js`.
+
 ## Sin validar
 
 Todo se prueba con un modelo simulado; la calidad real de la explicación solo se conoce con Gemini real.

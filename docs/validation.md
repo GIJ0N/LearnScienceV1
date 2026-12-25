@@ -924,3 +924,16 @@ Pendiente, sin cerrar en este lote: el coste de toques de «primera lección» (
 - Pendiente de este grupo: sin prueba de navegador para la tarjeta de cierre ni para la vista de límite de visita; sin capturas de esas pantallas; sin mutaciones sobre `web/86-cierre-sesion.js`.
 - Pendiente del grupo 4: `buildDailyPlan` (dos repasos y mixto/producción en días alternos) y mover la meta de 5/10/20 a Preferencias; el aviso «lo recordaste 9 días después».
 - Pendiente del grupo 5 («Tengo prisa» con reserva): no empezado.
+
+## Lote 2b (feat/lote2): completar lo parcial
+
+### Punto 1 — continuar tras la explicación corta (hecho)
+
+- Navegador (`tests/browser_flow.test.js`, Chrome real, 390×844): tras la explicación del primer fallo y su comprobación, la sesión muestra la etapa guiada y no la pregunta fallada. Un fallo en esa etapa abre su explicación corta (primer fallo de la fase) y sigue con la independiente, sin «Trabajarlo a fondo».
+- Captura: `shots_2/17_tras_explicacion_siguiente_etapa.png`.
+- Nodo (`tests/short_repair.test.js`, sección 7): sin evidencia nueva, cobertura igual, `is_independent=false` tras la explicación, `help_used>=1`; en `INTEGRATE` sin etapa siguiente la sesión vuelve al tablero con repaso programado.
+- Tests cambiados y por qué: en `browser_flow` el paso «segundo fallo y reparación completa» pasó a «fallo en la etapa guiada y siguiente etapa». Con la regla nueva, dos fallos de la misma fase no ocurren de forma natural en el recorrido, así que la oferta «Trabajarlo a fondo» y la reparación completa dejaron de verse en el navegador. Siguen cubiertas en nodo por `tests/short_repair.test.js` (oferta con `offer:true`), pero **esa cobertura en navegador se perdió y debe recuperarse** con un recorrido propio.
+
+### Puntos 2–7 — no hechos en este lote
+
+Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obligatorio al completar el plan, «Lo recordaste N días después», meta 5/10/20 fuera de Hoy, recorrido de navegador completo del punto 6 y capturas del punto 7.

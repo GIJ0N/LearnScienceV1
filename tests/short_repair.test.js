@@ -101,5 +101,27 @@ function answer(g, phase, text) {
   k.session.adaptive = { node_id: 'a', attempts: 0, reviews: 0 };
   answer(k, 'COMPREHENSION', 'Bien: el espesor controla el curado');
   assert.equal(k.session.adaptive.attempts, 1, 'una respuesta de práctica cuenta una vez en el presupuesto de la visita');
+  // 7. Lote 2b (1): tras la explicación corta y su comprobación no vuelve la pregunta fallada; sigue con la etapa siguiente.
+  //    Seguir no crea evidencia ni cambia la cobertura; la dimensión queda pendiente y lo posterior cuenta con ayuda.
+  const mm = attach(goal('COMPREHENSION'));
+  answer(mm, 'COMPREHENSION', 'falta la carga del polvo');
+  const coberturaAntes = JSON.stringify(mm.coverage), evidenciaAntes = evidence(mm).length;
+  p.directReturn(mm);
+  assert.equal(mm.session.mode, 'GUIDED', 'tras la explicación corta sigue con la etapa guiada, no con la pregunta fallada');
+  assert.equal(mm.session.direct, null, 'la explicación corta queda cerrada');
+  assert.equal(evidence(mm).length, evidenciaAntes, 'seguir no crea evidencia');
+  assert.equal(JSON.stringify(mm.coverage), coberturaAntes, 'seguir no cambia la cobertura');
+  assert.ok(mm.session.hints >= 1, 'lo que viene después cuenta con ayuda');
+  answer(mm, 'GUIDED', 'Bien: sin tierra la atracción se debilita');
+  const guiada = evidence(mm).at(-1);
+  assert.equal(guiada.is_independent, false, 'un acierto tras la explicación corta nunca es independiente');
+  assert.ok(guiada.help_used >= 1, 'el acierto posterior registra la ayuda');
+  // Sin etapa siguiente (integración): lo no demostrado queda programado y no se acredita.
+  const nn = attach(goal('INTEGRATE'));
+  answer(nn, 'INTEGRATE', 'falta aplicar la idea');
+  p.directReturn(nn);
+  assert.equal(nn.session.mode, 'DIAGNOSTIC', 'sin etapa siguiente la sesión vuelve al tablero');
+  assert.ok(nn.reviews.some(r => r && r.id === 'a'), 'lo no demostrado queda programado para otra pregunta');
+  assert.equal(evidence(nn).at(-1).is_independent, false, 'el fallo no crea independencia');
   console.log('short_repair: OK');
 })().catch(e => { console.error('short_repair FALLO: ' + e.message); process.exit(1); });
