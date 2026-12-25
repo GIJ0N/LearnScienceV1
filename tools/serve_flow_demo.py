@@ -448,14 +448,37 @@ def _direct_package(otro_angulo=False, prompt=''):
             'check': st[0]['check']}
 
 
+def _fp(texto):
+    """Huella de un enunciado, igual que la de la comprobación de la app (sin acentos ni signos, minúsculas)."""
+    return re.sub(r'[^a-z0-9áéíóúüñ]+', ' ', texto.lower()).strip()
+
+
+def _previas(prompt):
+    """Huellas de las preguntas que la app ya usó (la lista JSON que va en el prompt de comprobación)."""
+    m = re.search(r'parafrasees estas preguntas: (\[.*?\])\. ', prompt, re.S)
+    try:
+        return {_fp(x) for x in json.loads(m.group(1))} if m else set()
+    except ValueError:
+        return set()
+
+
 def _review(prompt):
-    """Pregunta de repaso o de comprobación del tema. Respeta la familia y la dimensión que pide el prompt (comprobación de evidencia)."""
+    """Pregunta de repaso o de comprobación del tema. Respeta la familia y la dimensión que pide el prompt (comprobación de evidencia).
+    Lote 2e B: si la pregunta del tema ya se usó en esta meta, se sirve otra del mismo tema; la app rechaza los repetidos."""
     REVIEW_COUNT[0] += 1
     kind_m = re.search(r'valer exactamente "([^"]+)"', prompt)
     dim_m = re.search(r'observable_dimensions debe ser exactamente \["([^"]+)"\]', prompt)
     kind = kind_m.group(1) if kind_m else 'explanation'
     dim = dim_m.group(1) if dim_m else 'conceptual'
-    text, reference = _bundle(_tema(prompt))['integration']
+    tema = _tema(prompt)
+    b = _bundle(tema)
+    usadas = _previas(prompt)
+    text, reference = b['integration']
+    if _fp(text) in usadas:
+        text, reference = b['independent']
+    if _fp(text) in usadas:
+        text = 'Caso ' + str(len(usadas) + 1) + ' de «' + tema + '»: ¿qué revisarías primero si el resultado sale fuera de lo esperado, y por qué?'
+        reference = b['integration'][1]
     return {'question': _q(text, reference, kind, [dim])}
 
 
@@ -585,7 +608,18 @@ PLACEMENT_BANK = {
 
 def _placement(prompt):
     items = []
-    for node_id, _name, (question, correct, wrong_a, wrong_b, explanation, misc) in _bank_for(prompt)[:8]:
+    # Lote 2e B: en «Tengo prisa» la app pide otro ángulo cuando el enunciado ya está en la reserva («No repitas estos enunciados»).
+    evitar = ''
+    if 'Preguntas rápidas de repaso' in prompt and 'No repitas estos enunciados: ' in prompt:
+        evitar = _fp(prompt.split('No repitas estos enunciados: ', 1)[1])
+    for node_id, name, (question, correct, wrong_a, wrong_b, explanation, misc) in _bank_for(prompt)[:8]:
+        if evitar and _fp(question) in evitar:
+            otro, ref = _bundle(name)['independent']
+            question, correct, explanation = 'Caso distinto: ' + otro, ref, ref
+            # Incorrectas algo más largas que la correcta: la validación de calidad no debe delatarla.
+            wrong_a = 'Un detalle del entorno de la cabina que no cambia el resultado de la capa en la pieza, en la práctica diaria del taller.'
+            wrong_b = 'Algo que no tiene relación con esta idea y que el taller revisa solo al final del turno, sin mirar la pieza ni la capa.'
+            misc = ('confundir el tema con un detalle del entorno', 'creer que el entorno decide el resultado')
         items.append({'node_id': node_id, 'prompt': question, 'correct_option_id': 'a', 'explanation': explanation,
                       'options': [{'id': 'a', 'text': correct}, {'id': 'b', 'text': wrong_a, 'misconception': misc[0]},
                                   {'id': 'c', 'text': wrong_b, 'misconception': misc[0]}]})

@@ -1127,3 +1127,10 @@ Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido
 - Con «Añadir a mi calendario» visible, ese es el único botón principal y «Terminar» pasa a secundario (`closeWhenBlock(when,goal,at,terminar)`).
 - «y N más» va en el primer grupo de logros, después de su lista y antes de la frase de prueba (antes salía al final del cierre).
 - «Solo funciona si tu teléfono puede ver el servidor.» y «O pon una alarma…» ya van en párrafos distintos; queda fijado en la prueba de texto.
+
+### Lote 2e: fallo previo de `browser_prisa` (simulador, no la app)
+
+- Reproducido en el commit base `3478a9c` (worktree temporal): «Reintentar comprobación» al día +1 o +2.
+- Causa: `tools/serve_flow_demo.py` servía siempre la misma comprobación por tema. La app rechaza una comprobación repetida (`REPEATED_CONFIRMATION`) y la recarga de «Tengo prisa» descarta enunciados repetidos (punto 13). El producto hacía lo correcto; el simulador no ofrecía otro ángulo.
+- Corrección en el simulador: (a) `_review` sirve otra pregunta del tema si la del tema ya figura en la lista de preguntas previas del prompt, y un último respaldo distinto por intento; (b) `_placement` en peticiones de «Tengo prisa» da «Caso distinto: …» cuando el enunciado ya está en «No repitas estos enunciados», con incorrectas tan largas como la correcta (la validación de calidad no la delata). Comprobado con los 12 temas del simulador.
+- No cambia ninguna aserción de `browser_prisa`: la reserva sigue esperando tres preguntas tras tres días.
