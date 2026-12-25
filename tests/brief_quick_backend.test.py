@@ -127,6 +127,20 @@ class BriefQuick(unittest.TestCase):
         again = rapida.brief_answer(self.payload(item_id=item['item_id'], selected_option_id=wrong))
         self.assertEqual(again['status'], 'CORRECT', 'un reintento devuelve el mismo resultado (idempotente)')
 
+    # Lote 2f 3: una pregunta que vuelve a servirse (8 días después) se califica con su respuesta nueva, no con la vieja.
+    def test_served_again_grades_new_answer_not_old_result(self):
+        self.refill()
+        now = _time.time_ns()
+        first = rapida.brief_next(self.payload())['items'][0]
+        key, wrong = self.key_and_wrong(first)
+        ok = rapida.brief_answer(self.payload(item_id=first['item_id'], selected_option_id=key))
+        self.assertEqual(ok['status'], 'CORRECT')
+        with patch('learnscience.rapida.time.time_ns', return_value=now + 8 * DAY_NS):
+            served = [i for i in rapida.brief_next(self.payload())['items'] if i['item_id'] == first['item_id']]
+            self.assertEqual(len(served), 1, 'la pregunta debe volver a servirse a los 8 días')
+            again = rapida.brief_answer(self.payload(item_id=first['item_id'], selected_option_id=wrong))
+        self.assertEqual(again['status'], 'MISCONCEPTION', 'la respuesta nueva se califica; no se devuelve el resultado de la vez anterior')
+
     def test_wrong_answer_shows_saved_why(self):
         self.refill()
         item = rapida.brief_next(self.payload())['items'][0]
