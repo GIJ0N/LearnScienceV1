@@ -867,7 +867,8 @@ async function main() {
       await waitVisible(cuando, '¿A qué hora vuelves? en el cierre del día siguiente', 15000);
       await next.evaluate(() => { task('Acción en curso de prueba', () => new Promise(r => setTimeout(r, 600))); });
       await tap(btn(next, '20:00'));
-      await waitVisible(next.getByText(/Te aviso a las|Pon la alarma en tu teléfono/), 'hora del recordatorio: el toque no se perdió con otra acción en curso', 15000);
+      // Lote 2d 2: el aviso dice lo cierto: enlace nuevo → «Falta un paso»; ya configurado → «si ya lo añadiste».
+      await waitVisible(next.getByText(/Falta un paso: añade el calendario|Recordatorio puesto a las 20:00 en tu calendario, si ya lo añadiste\./), 'hora del recordatorio: el toque no se perdió con otra acción en curso', 15000);
       assert.ok(await next.getByText(/Lo que ya puedes hacer|Hoy trabajaste en/).count() >= 1, 'el cierre no dice qué se trabajó');
       assert.equal(await next.locator('.study-menu').count(), 0, 'el cierre de sesión no muestra el menú de estudio');
       await tap(btn(next, 'Terminar'));

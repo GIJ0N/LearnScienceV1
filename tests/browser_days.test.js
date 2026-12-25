@@ -477,7 +477,11 @@ async function main() {
       await terminarSesion(page);
       await waitVisible(page.getByText('¿A qué hora vuelves?'), 'día +8: vuelve la pregunta de la hora', 15000);
       await tap(btn(page, '20:00'));
-      await waitVisible(page.getByText(/Te aviso a las|Pon la alarma en tu teléfono/), 'día +8: aviso de la hora tras elegir 20:00', 15000);
+      // Lote 2d 2: elegir hora no avisa por sí sola. Este perfil no tenía enlace: el cierre pide añadir el calendario.
+      await waitVisible(page.getByText('Falta un paso: añade el calendario para que tu iPhone te avise.'), 'día +8: tras elegir 20:00 pide añadir el calendario', 15000);
+      await waitVisible(btn(page, 'Añadir a mi calendario'), 'día +8: botón «Añadir a mi calendario»', 15000);
+      assert.equal(await page.getByText(/Te aviso/).count(), 0, 'día +8: el cierre no promete un aviso');
+      await shot(page, '24_falta_un_paso_calendario');
       registro.push('día +8: vuelve la pregunta de la hora; 20:00 guardada');
       await ctx.close();
     }

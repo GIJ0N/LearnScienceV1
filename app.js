@@ -2568,15 +2568,31 @@ function closeTomorrow(goal,at=now()){
 function closeTomorrowText(t){if(!t)return 'Mañana: lo siguiente de tu ruta.';if(t.review)return 'Mañana: repasamos «'+t.topic+'».';if(t.prediction)return 'Mañana: '+t.prediction;return 'Mañana: seguimos con '+t.topic+'.'}
 function closeSnoozed(at=now()){return (Number(store.motivation?.reminder_snooze_until)||0)>at}
 function closeSnooze(at=now()){store.motivation={...(store.motivation&&typeof store.motivation==='object'?store.motivation:{}),version:MOTIVATION_VERSION,reminder_snooze_until:at+CLOSE_SNOOZE_MS};save()}
+// Lote 2d 2: guardar la hora NO avisa por sí sola; prepara un calendario que hay que añadir. Por eso el texto solo dice
+// «Falta un paso» cuando el enlace se acaba de crear en esta visita; si ya existía, dice «si ya lo añadiste».
+let closeCalendar=null;// {profile, path, date}: enlace creado al elegir hora en este día
+const closeHM=(h,m)=>String(h).padStart(2,'0')+':'+String(m??0).padStart(2,'0');
 function closeWhenBlock(box,goal,at=now()){
  box.append(E('small','Cuándo: cargando…'));
- const guardar=async hora=>{await taskWhenFree('Guardando el recordatorio…',async()=>{try{await api('/api/reminders/save',reminderPayload(hora,CLOSE_DAYS,false));render()}catch(e){box.replaceChildren(E('p','No pude avisarte desde aquí.'),E('small','Pon la alarma en tu teléfono a las '+hora+'.'))}})};
+ const guardar=async hora=>{await taskWhenFree('Guardando el recordatorio…',async()=>{try{const d=await api('/api/reminders/save',reminderPayload(hora,CLOSE_DAYS,false));if(d&&d.link_path&&activeProfile){reminderLink={profile:activeProfile.profile_id,path:d.link_path};closeCalendar={profile:activeProfile.profile_id,path:d.link_path,date:dailyDate(at)}}render()}catch(e){box.replaceChildren(E('p','No pude guardar el recordatorio desde aquí.'),E('small','O pon una alarma en tu teléfono a las '+hora+'.'))}})};
  api('/api/reminders/get',{}).then(d=>{box.replaceChildren();const st=d&&d.settings;
-  if(d&&d.configured&&st&&st.enabled){box.append(E('p',`Te aviso a las ${String(st.hour).padStart(2,'0')}:${String(st.minute).padStart(2,'0')}.`));return}
+  if(d&&d.configured&&st&&st.enabled){
+   const cuando=closeHM(st.hour,st.minute),fresco=closeCalendar&&closeCalendar.profile===activeProfile?.profile_id&&closeCalendar.date===dailyDate(at)?closeCalendar:null;
+   if(fresco){
+    const u=reminderUrls(fresco.path);
+    box.append(E('p','Falta un paso: añade el calendario para que tu iPhone te avise.'),B('Añadir a mi calendario',()=>{globalThis.location.href=u.webcal||u.url}),E('small','Solo funciona si tu teléfono puede ver el servidor.'));
+   }else{
+    box.append(E('p',`Recordatorio puesto a las ${cuando} en tu calendario, si ya lo añadiste.`));
+    const no=B('No me llega',()=>{page='preferences';render()},true);no.className='quiet link-quiet';box.append(no);
+   }
+   box.append(E('small',`O pon una alarma en tu teléfono a las ${cuando}.`));
+   return
+  }
   if(closeSnoozed(at)){box.append(E('small','Sin recordatorio por ahora.'));return}
   box.append(E('p','¿A qué hora vuelves?'));
   const fila=E('div');fila.className='close-hours';for(const hora of CLOSE_TIMES)fila.append(B(hora,()=>guardar(hora),true));
   fila.append(B('Otra hora',()=>{const hoy=E('input');hoy.type='time';box.append(hoy,B('Guardar hora',()=>{if(hoy.value)guardar(hoy.value)},true))},true));box.append(fila);
+  box.append(E('small','O pon una alarma en tu teléfono a la hora que elijas.'));
   const ahora=B('Ahora no',()=>{closeSnooze(at);render()},true);ahora.className='quiet link-quiet';box.append(ahora);
  }).catch(()=>{box.replaceChildren(E('small','No se pudo leer el recordatorio. Pon la alarma en tu teléfono.'))});
  return box
