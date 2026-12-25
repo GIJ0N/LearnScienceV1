@@ -27,7 +27,7 @@ cobertura, ni como repaso, ni como calendario de temas.
 - **Variante**: 0 o 1, con dos redacciones fijas por modo y lugar.
 - **Selección**: determinista por meta, tema y número de misiones de la meta (`misiones._choose`). No repite modo+detalle
   de la meta hasta agotar la lista. «Otra» cambia de modo y no vuelve a ofrecer el anterior.
-- En trabajo, `observar` y `leer_dato` llevan siempre «Desde donde se permite estar y sin tocar nada». El aviso fijo
+- En trabajo, `observar` y `leer_dato` llevan siempre «Desde donde se permite estar y sin tocar nada» (`WorkplacePhrase` en `tests/mission_text.test.py`). El aviso fijo
   «Solo mira, pregunta o lee…» sigue visible en el lugar de trabajo.
 - **Predicción en dos campos**: «¿Qué vas a mirar? / ¿A quién le preguntas? / ¿Qué vas a leer? / ¿A quién se lo
   explicas?» según el modo (≤120, obligatorio) y «¿Qué crees que encontrarás?» (≤400, obligatorio).

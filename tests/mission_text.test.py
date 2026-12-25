@@ -146,5 +146,25 @@ class Identity(unittest.TestCase):
             self.assertIn(core['variant'], misiones.VARIANTS)
 
 
+class WorkplacePhrase(unittest.TestCase):
+    """Lote 3c, punto 3: en trabajo, observar y leer_dato siempre dicen «sin tocar nada» dentro del texto."""
+    PHRASE = 'Desde donde se permite estar y sin tocar nada'
+
+    def test_observar_and_leer_dato_at_work_always_carry_the_phrase(self):
+        for mode in ('observar', 'leer_dato'):
+            for did in misiones.DETAIL_IDS[mode]:
+                for variant in misiones.VARIANTS:
+                    core = {'mode': mode, 'detail_id': did, 'variant': variant, 'node_id': 'n'}
+                    out = misiones.compose(core, 'trabajo', NEUTRAL)
+                    self.assertTrue(out['observe'].startswith(self.PHRASE + ', '), out['observe'])
+
+    def test_other_places_do_not_need_the_phrase(self):
+        out = misiones.compose({'mode': 'observar', 'detail_id': 'observar.1', 'variant': 0, 'node_id': 'n'}, 'casa', NEUTRAL)
+        self.assertNotIn(self.PHRASE, out['observe'])
+
+    def test_the_phrase_is_not_an_intervention(self):
+        self.assertEqual(misiones.intervention_hits(self.PHRASE + ' mira algo.'), [])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
