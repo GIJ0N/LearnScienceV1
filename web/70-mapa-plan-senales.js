@@ -33,7 +33,9 @@ function studyPlan(goal,at){
 }
 const planNames=list=>list.map(x=>x.name).join(', ');
 function planCanStart(goal){let blocker=blockingRepairGoal();return !(blocker&&blocker.id!==goal.id)}
-function focusTopic(goal,id){chooseNext(goal,{focus:id,reselect:true,newVisit:true})}
+// Lote 2d 8: elegir un tema a mano lo vuelve el bloque de aprendizaje de hoy (node_id y started_at; sin steps_done_at anterior).
+function setTodayLearnTopic(goal,id){const d=dailyToday(goal);if(!d)return false;const b=(d.plan||[]).find(x=>x&&x.kind==='learn'&&x.status==='pending');if(!b)return false;b.node_id=id;b.started_at=now();delete b.steps_done_at;delete b.learn_end;save();return true}
+function focusTopic(goal,id){setTodayLearnTopic(goal,id);chooseNext(goal,{focus:id,reselect:true,newVisit:true})}
 function planOverride(goal,t){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'PLAN_OVERRIDE',node_id:t.node_id,missing:t.missing.map(x=>x.id),at:now()});focusTopic(goal,t.node_id)}
 function planHeader(box,goal,plan,canStart=true,primary=true){
  const t=plan.next&&plan.groups.flatMap(x=>x.topics).find(x=>x.node_id===plan.next.node_id);

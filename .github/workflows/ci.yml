@@ -88,6 +88,7 @@ jobs:
           node tests/session_close_truth.test.js
           node tests/streak_unknown_day.test.js
           node tests/correction_day.test.js
+          node tests/focus_topic_today.test.js
           node tests/daily_target.test.js
           node tests/discrimination_daily.test.js
           python tests/expert_profile_backend.test.py
