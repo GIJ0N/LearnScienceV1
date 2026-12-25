@@ -42,7 +42,7 @@ function startShortRepair(goal,id,phase,answer,result,event){
  let q=directQuestion(goal,id,phase);if(!q)return false;
  return openDirect(goal,id,phase,q,event.attempt_id,{trigger:'first_error',misconception:result?.feedback})
 }
-function shortOffer(b,goal){let x=goal.session.short_offer;b.append(E('h3','Esta idea te costó dos veces'),E('p','Podemos trabajarla a fondo, unos 5 minutos con explicación y práctica, o seguir y volver otro día.'),B('Trabajarlo a fondo (unos 5 minutos)',()=>{let o=goal.session.short_offer;if(!o){render();return}goal.session.short_offer=null;save();openIntervention(goal,o.node_id,o.phase,o.answer,o.result,o.event)}),B('Seguir y volver otro día',()=>{goal.session.short_offer=null;save();continuePending(goal)},true));return x}
+function shortOffer(b,goal){let x=goal.session.short_offer;b.append(E('h3','Esta idea te costó dos veces'),E('p','Podemos trabajarla a fondo, unos 5 minutos con explicación y práctica, o seguir y volver otro día.'),B('Trabajarlo a fondo (unos 5 minutos)',()=>{let o=goal.session.short_offer;if(!o){render();return}goal.session.short_offer=null;save();openIntervention(goal,o.node_id,o.phase,o.answer,o.result,o.event)}),B('Seguir y volver otro día',()=>{goal.session.short_offer=null;save();dailyTurn(goal,()=>continuePending(goal))},true));return x}
 function startDirect(goal,id,phase,event){let q=directQuestion(goal,id,phase);if(!q)return false;return openDirect(goal,id,phase,q,event.attempt_id,{trigger:'no_se'})}
 const STUCK_VERSION='stuck_exits_v1';
 function abandonRepairEpisode(goal,episode,reason='La persona abandonó la reparación.'){return closeRepairEpisode(goal,episode,'ABANDONED',reason)}

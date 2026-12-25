@@ -58,6 +58,23 @@ function dailyRun(goal){
  if(b.kind==='learn'){b.started_at=now();save();chooseNext(goal);return true}
  return false
 }
+// Lote 2b2 A: un solo destino al terminar una actividad de la sesión de hoy. dailyTurn decide: si el bloque en curso
+// (`was`) ya quedó hecho, pasa a dailyNext; si sigue pendiente, la actividad continúa como antes (fallback).
+function dailyNext(goal,at=now()){
+ for(let guard=0;guard<12;guard++){
+  dailySync(goal,at);const cur=dailyCurrent(goal);if(!cur)break;
+  if(dailyRun(goal))return true;
+  if(topContext(goal)){page='session';render();return true}
+  if(dailyCurrent(goal)===cur&&cur.status==='pending')dailySkip(goal)
+ }
+ page='session_close';save();render();return true
+}
+function dailyTurn(goal,fallback,was=dailyCurrent(goal)){
+ if(!dailyToday(goal))return fallback();
+ dailySync(goal);
+ if(was&&dailyCurrent(goal)!==was)return dailyNext(goal);
+ return fallback()
+}
 function dailyPanel(box,goal,opts={}){
  const d=dailyToday(goal);if(!d)return false;
  box.append(E('small',streakText(streak(store,now(),dailyTarget()))));const motorDue=motorReminderDue(goal,now());if(motorDue){const mf=motorFind(goal,motorDue);box.append(E('small','Sugerencia: una habilidad manual retenida lleva 30 días sin práctica; una prueba en frío la confirma (autodeclarado).'));box.append(B('Hacer prueba en frío',()=>{try{motorReminderAct(goal,now(),'cold');save();motorGoto(mf.node_id,motorDue,'cold')}catch(e){note(e.message||String(e),true)}},true));box.append(B('Descartar',()=>{try{motorReminderAct(goal,now(),'dismiss');save();render()}catch(e){note(e.message||String(e),true)}},true))}

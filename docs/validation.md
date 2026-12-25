@@ -103,6 +103,7 @@ python tests/worked_examples_backend.test.py
 node tests/worked_examples.test.js
 node tests/open_answer_trust.test.js
 node tests/daily_session.test.js
+node tests/daily_next.test.js
 node tests/discrimination_daily.test.js
 python tests/expert_profile_backend.test.py
 node tests/expert_profile.test.js
@@ -937,3 +938,10 @@ Pendiente, sin cerrar en este lote: el coste de toques de «primera lección» (
 ### Puntos 2–7 — no hechos en este lote
 
 Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obligatorio al completar el plan, «Lo recordaste N días después», meta 5/10/20 fuera de Hoy, recorrido de navegador completo del punto 6 y capturas del punto 7.
+
+## Lote 2b2 A: un solo destino del día
+
+- `dailyTurn` (web/85) decide al terminar una actividad: si el bloque en curso quedó hecho, `dailyNext` pasa al siguiente bloque o a `session_close`; si sigue pendiente, la actividad continúa como antes.
+- Llamadas: repaso correcto, práctica mezclada y de cálculo al terminar, cierre de tema («Seguir»), «Continuar» tras las tres comprobaciones, «Seguir y volver otro día», «Seguir con otro tema» y el límite de intentos por tema.
+- `tests/daily_next.test.js` fija la regla pura (bloque hecho → cierre; bloque pendiente → sigue; bloque no ejecutable → se salta). Mutación comprobada: forzar la vuelta a la actividad hace fallar la prueba.
+- Nota: el primer día del recorrido de navegador no crea sesión de hoy (entra por el diagnóstico), así que su cierre de tema vuelve a Hoy. La comprobación de navegador del cierre se hace en el segundo día, desde «Empezar · unos 5 minutos».

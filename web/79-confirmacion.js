@@ -51,7 +51,7 @@ async function confirmationView(box,goal,node){
  }
  if(c.purpose==='challenge'&&c.attempts>=1){box.append(E('p','Desafío terminado. Puedes continuar; este intento no certifica transferencia ni expertise.'));return}
  if(!pending.length&&c.purpose!=='challenge'){box.append(E('p','La evidencia inicial requerida ya es suficiente. Los repasos y la transferencia se comprueban por separado.'));return}
- if(c.attempts>=MAX_CONFIRMATIONS_PER_VISIT){box.append(E('p','Terminamos las tres comprobaciones de esta visita. Puedes continuar y volver desde la cobertura, sin marcar dominio.'));return}
+ if(c.attempts>=MAX_CONFIRMATIONS_PER_VISIT){box.append(E('p','Terminamos las tres comprobaciones de esta visita. Puedes continuar y volver desde la cobertura, sin marcar dominio.'),B('Continuar',()=>dailyTurn(goal,()=>continuePending(goal)),true));return}
  const target=c.purpose==='challenge'?c.target_dimension:confirmationTarget(goal,node.id);
  if(!target){box.append(E('p','Lo pendiente requiere un repaso diferido o una evaluación de transferencia. Puedes continuar; no se acredita por repetir ahora.'));return}
  if(!c.question||c.target_dimension!==target){

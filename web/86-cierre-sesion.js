@@ -22,6 +22,8 @@ function closeWhenBlock(box,goal,at=now()){
  }).catch(()=>{box.replaceChildren(E('small','No se pudo leer el recordatorio.'))});
  return box
 }
+// Lote 2b2 A/C: la pantalla de cierre de sesión es propia (sin barra de pestañas; «Hasta mañana» vuelve a Hoy).
+function sessionClosePage(){const goal=g();if(!goal){page='home';render();return}app.replaceChildren();setStudyMode(true);const box=E('section');box.className='box activity-panel study-panel';app.append(box);sessionCloseCard(box,goal)}
 function sessionCloseCard(box,goal,at=now()){
  markSessionClosed(at);
  const sec=E('section'),cans=closeCanDo(goal,at),focus=(goal.nodes||[]).find(n=>n.id===goal.session?.node),t=closeTomorrow(goal,at);
