@@ -225,7 +225,7 @@ async function practicaDe(page, url, nombre, fin, nombreCaptura) {
       // fill espera a que la caja sea editable sin exigir estabilidad de animación (un clic podía fallar al re-renderizarse).
       if (current) current.taps += 1;
       await caja.waitFor({ state: 'visible', timeout: 25000 });
-      await caja.fill('Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra, porque el campo eléctrico lo lleva.');
+      await caja.fill('Bien: el desengrase quita el aceite y el polvo antes del fosfatado, por eso la capa se fija.');
       if (nombreCaptura) await shot(page, nombreCaptura);
       await tap(btn(page, 'Responder').or(btn(page, 'Enviar a Beto')).first());
       // Cada envío vuelve a pintar la caja (vacía) cuando el turno ya está procesado; así no se escribe sobre una caja que va a cambiar.
@@ -588,9 +588,9 @@ async function main() {
 
     await stage('pasos', url, page, async () => {
       const steps = [
-        { predict: 'Creo que la pieza tiene que estar conectada', ok: 'Permite que el polvo', fail: null },
-        { predict: 'Si pones demasiado polvo se pega más', ok: 'Forma una capa gruesa', fail: 'Hace la capa más delgada' },
-        { predict: 'Cuando la ficha técnica lo indica', ok: 'El tiempo y la temperatura', fail: null },
+        { predict: 'Creo que queda aceite de corte en la pieza', ok: 'Aceites, grasas y polvo que quedan', fail: null },
+        { predict: 'Si el agua forma gotas, aún hay aceite', ok: 'El agua forma gotas o cintas', fail: 'La pieza queda brillante' },
+        { predict: 'Depende de la ficha del proceso', ok: 'La concentración y el tiempo', fail: null },
       ];
       for (let i = 0; i < steps.length; i++) {
         const s = steps[i];
@@ -655,7 +655,7 @@ async function main() {
       await tap(btn(page, 'Ahora lo intento'));
       await waitVisible(page.locator('textarea:not([disabled])').first(), 'pregunta visible tras «Ahora lo intento»', 20000);
       assert.equal(await page.getByText('Listo por hoy ✓', { exact: true }).count(), 0, '«Ahora lo intento» no debe cerrar el día antes de la primera respuesta');
-      await answerQuestion(page, 'bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
+      await answerQuestion(page, 'bien: el desengrase quita el aceite y el polvo antes del fosfatado.');
       await tap(btn(page, 'Continuar'));
       const cierre = page.getByText('Listo por hoy ✓', { exact: true });
       await waitVisible(cierre, 'cierre del primer día: «Listo por hoy ✓» tras la primera respuesta', 15000);
@@ -705,9 +705,9 @@ async function main() {
       // Tras los pasos puede aparecer un ejemplo resuelto (según el historial); se salta y se sigue.
       // Ronda 2 (tras «Seguir otros 5 minutos»): la comprensión ya se acertó en el primer día, así que la primera
       // pregunta de la ronda es la guiada (Lote 2b5 1).
-      await waitVisible(page.getByText('Si la pieza no está conectada a tierra'), 'pregunta guiada de la ronda 2', 20000);
+      await waitVisible(page.getByText('Si una pieza con aceite de corte pasa directo al fosfatado'), 'pregunta guiada de la ronda 2', 20000);
       // Fallo: respuesta incompleta (PARTIAL). Cualquier fallo abre una reparación del concepto.
-      await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
+      await answerWhileWaiting(page, url, 'El desengrase quita el aceite de la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo', 25000);
       await tap(btn(page, 'Continuar'));
       // Lote 2 (reparación corta): el primer fallo de la idea abre una explicación directa con una comprobación local,
@@ -719,17 +719,17 @@ async function main() {
       assert.ok(((await callsOf(url))['/api/teach/direct'] || 0) - directAntes <= 1, 'el primer fallo llamó más de una vez a la enseñanza directa');
       await recorrerEnseñanzaDirecta(page);
       // Lote 2b (1): tras la explicación corta y su comprobación no vuelve la pregunta fallada; sigue la etapa guiada.
-      await waitVisible(page.getByText('Explica por qué la humedad'), 'etapa por tu cuenta tras la explicación corta', 25000);
-      assert.equal(await page.getByText('Si la pieza no está conectada a tierra').count(), 0, 'la pregunta fallada volvió igual tras la explicación corta');
-      assert.equal(await page.getByText('¿Qué hace que el polvo se adhiera a la pieza?').count(), 0, 'la comprensión acertada volvió tras la explicación corta');
+      await waitVisible(page.getByText('Un lote sale con huecos en la pintura'), 'etapa por tu cuenta tras la explicación corta', 25000);
+      assert.equal(await page.getByText('Si una pieza con aceite de corte pasa directo al fosfatado').count(), 0, 'la pregunta fallada volvió igual tras la explicación corta');
+      assert.equal(await page.getByText('¿Para qué sirve el desengrase alcalino antes del fosfatado?').count(), 0, 'la comprensión acertada volvió tras la explicación corta');
       await shot(page, '17_tras_explicacion_siguiente_etapa');
     });
 
     await stage('fallo en la etapa guiada y siguiente etapa', url, page, async () => {
       // Lote 2b2 D: el segundo fallo de la misma idea en la visita (aquí en la etapa guiada) ofrece trabajarla a fondo
       // o seguir y volver otro día; no abre otra explicación corta.
-      await waitVisible(page.getByText('Explica por qué la humedad'), 'pregunta por tu cuenta', 25000);
-      await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
+      await waitVisible(page.getByText('Un lote sale con huecos en la pintura'), 'pregunta por tu cuenta', 25000);
+      await answerWhileWaiting(page, url, 'El desengrase quita el aceite de la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del segundo fallo', 25000);
       await tap(btn(page, 'Continuar'));
       await waitVisible(btn(page, 'Trabajarlo a fondo (unos 5 minutos)'), 'oferta de trabajarlo a fondo tras el segundo fallo', 25000);
@@ -741,7 +741,7 @@ async function main() {
       await page.waitForTimeout(800);
       // Reparación completa: se atiende mientras haya «Evaluar esta etapa» o una respuesta pendiente (acotado).
       for (let k = 0; k < 8; k++) {
-        if (await btn(page, 'Evaluar esta etapa').count()) { await answerRepairStep(page, 'Evaluar esta etapa', 'Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.'); await page.waitForTimeout(800); continue; }
+        if (await btn(page, 'Evaluar esta etapa').count()) { await answerRepairStep(page, 'Evaluar esta etapa', 'Bien: el desengrase quita el aceite y el polvo antes del fosfatado.'); await page.waitForTimeout(800); continue; }
         break;
       }
     });
@@ -758,7 +758,7 @@ async function main() {
         if (await fin.count()) break;
         if (await btn(page, 'Continuar').count()) { await tap(btn(page, 'Continuar').first()); continue; }
         if (await btn(page, 'Siguiente').count()) { await tap(btn(page, 'Siguiente').first()); continue; }
-        await answerRepairStep(page, 'Responder', 'Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
+        await answerRepairStep(page, 'Responder', 'Bien: el desengrase quita el aceite y el polvo antes del fosfatado.');
         await waitVisible(btn(page, 'Continuar').or(btn(page, 'Siguiente')).or(fin), 'resultado de la actividad', 25000);
         if (k === 0) await shot(page, '7_escrita_acertada');
       }
@@ -823,7 +823,7 @@ async function main() {
       await dump(next, 'repaso');
       if (await caja.count()) {
         await tap(caja);
-        await caja.fill('Bien: la carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
+        await caja.fill('Bien: el desengrase quita el aceite y el polvo antes del fosfatado.');
         await tap(btn(next, 'Responder'));
       } else {
         await tap(opcion);
@@ -847,7 +847,7 @@ async function main() {
           if (await op2.count() && await btn(next, 'Responder').count()) { await op2.click(); await btn(next, 'Responder').click(); await next.waitForTimeout(600); continue; }
           const caja2 = next.locator('textarea:not([disabled])').first();
           if (await caja2.count() && await btn(next, 'Responder').count()) {
-            await caja2.fill('La carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
+            await caja2.fill('El desengrase quita el aceite antes del fosfatado.');
             await btn(next, 'Responder').click();
             await next.waitForTimeout(600);
             continue;
