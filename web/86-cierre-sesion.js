@@ -53,6 +53,8 @@ function closeAchievementLines(sec,goal,at){
  if(supported.length){sec.append(E('p','Vas avanzando en:'));for(const x of supported)sec.append(X('p',`${x.text} · con apoyo`))}
  sec.append(E('small',closeProof(goal,at)))
 }
+// Lote 2b3 1: temas que el diagnóstico de hoy confirmó (acertados y no deducidos). Deducidos no cuentan.
+function placedProvenToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).filter(e=>e&&e.type==='PLACEMENT_SKIP'&&e.basis==='probed'&&Number(e.at)>=since).length}
 // Pantalla de cierre (página session_close): ordenada de arriba abajo; cabe en 390×844 con tres logros.
 function sessionCloseCard(box,goal,at=now()){
  if(closeToday(goal,at).length)markSessionClosed(at);
@@ -60,6 +62,7 @@ function sessionCloseCard(box,goal,at=now()){
  sec.className='session-close';sec.append(E('h3','Sesión de hoy: cerrada'));
  if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('small',`${rec.name}, sin ayuda.`));
  closeAchievementLines(sec,goal,at);
+ const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('small',`Ubicamos ${placed} ${placed===1?'tema que ya manejas':'temas que ya manejas'}.`));
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
  if(extra>0)sec.append(E('small',`Quedan ${extra} ${extra===1?'repaso':'repasos'} para otro día.`));
  const when=E('div');sec.append(when);closeWhenBlock(when,goal,at);

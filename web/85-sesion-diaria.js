@@ -11,6 +11,7 @@ async function fetchHealth(){try{let r=await fetch('/api/health');return r&&r.ok
 function dailyDueReviews(goal,at=now()){const ids=new Set((goal.nodes||[]).map(n=>n.id));return reviewQueue(goal,at).offer.map(id=>(goal.reviews||[]).find(r=>r&&r.id===id)).filter(r=>r&&ids.has(r.id)&&r.due<=at)}
 function buildDailyPlan(goal,at=now(),opts={}){
  if((goal.contextStack||[]).length)return [{kind:'resume_repair',status:'pending'}];
+ if(opts.placementStart)return [{kind:'learn',status:'pending'}];// lote 2b3 1: el primer día empieza en el tema del diagnóstico
  const plan=[],due=dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS);
  for(const r of due)plan.push({kind:'review',node_id:r.id,status:'pending'});
  const caseDue=caseReviewDue(goal,at)[0];
@@ -30,6 +31,9 @@ function ensureDaily(goal,at=now(),opts={}){
  goal.events.push({type:'SESSION_PLAN',date,plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION});
  goal.daily={version:DAILY_VERSION,date,plan,index:0,low_quota:Boolean(opts.lowQuota),started_at:at,round:1,extra_due:Math.max(0,dailyDueReviews(goal,at).length-plan.filter(b=>b.kind==='review').length)};return goal.daily
 }
+// Lote 2b3 1: «Empezar por» del diagnóstico crea la sesión de hoy con el tema elegido como bloque de aprendizaje
+// (started_at en ese momento) y abre ese tema. Al terminarlo, dailyNext lleva al cierre de sesión, no a Hoy.
+function startPlacementDay(goal,id){if(!dailyToday(goal))ensureDaily(goal,now(),{placementStart:true});const b=dailyCurrent(goal);if(b&&b.kind==='learn'&&b.status==='pending'){b.node_id=id;b.started_at=now()}save();startTeach(goal,id)}
 function dailyToday(goal,at=now()){return goal.daily&&goal.daily.version===DAILY_VERSION&&goal.daily.date===dailyDate(at)?goal.daily:null}
 function dailyCurrent(goal){let d=goal.daily;return d&&d.plan?d.plan[d.index]||null:null}
 function dailyAdvance(d){while(d.index<d.plan.length&&d.plan[d.index].status!=='pending')d.index+=1}

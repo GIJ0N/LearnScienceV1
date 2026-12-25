@@ -717,7 +717,7 @@ function renderPlacementProductionItem(box,goal,item){let attemptId=newId('attem
 function placementStartNode(goal){let st=placementStatuses(goal);return relevant(goal).find(n=>!PLACEMENT_SKIPPABLE.has(st[n.id])&&st[n.id]!=='evidenced'&&!readyToAdvance(goal,n.id))||null}
 function schedulePlacementReviews(goal,skipped){goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];skipped.forEach((id,i)=>{if(goal.reviews.some(x=>x&&x.id===id))return;let r=schedule(goal,id,null,null);if(r.step===0&&!r.history.length){r.due=now()+DAY*(1+(i%5));goal.events.push({type:'PLACEMENT_REVIEW_SCHEDULED',node_id:id,due:r.due,at:now()})}})}
 function finishPlacement(goal,reason='resolved',navigate=true){let p=goal.placement;if(!p||p.status!=='active')return null;let st=placementStatuses(goal),at=Date.now(),skipped=[];for(let n of goal.nodes){if(PLACEMENT_SKIPPABLE.has(st[n.id])&&!settled(goal,n.id)){goal.events.push({type:'PLACEMENT_SKIP',node_id:n.id,basis:st[n.id]==='held'?'probed':'inferred',at,policy_version:PLACEMENT_VERSION});skipped.push(n.id)}}p.status='done';p.finished_at=at;p.reason=reason;p.summary=st;p.skipped=skipped;goal.events.push({type:'PLACEMENT_FINISHED',at,reason,skipped,policy_version:PLACEMENT_VERSION});schedulePlacementReviews(goal,skipped);let start=placementStartNode(goal);goal.session.mode='DIAGNOSTIC';goal.session.node=null;goal.session.stack=[];if(navigate)p.summary_pending=true;save();if(navigate){page='session';render()}return {start:start?.id||null,skipped,statuses:st}}
-function continueAfterPlacement(goal){let p=goal.placement;if(p)p.summary_pending=false;let start=placementStartNode(goal);save();if(start)startTeach(goal,start.id);else{page='dashboard';render()}}
+function continueAfterPlacement(goal){let p=goal.placement;if(p)p.summary_pending=false;let start=placementStartNode(goal);save();if(start)startPlacementDay(goal,start.id);else{page='dashboard';render()}}
 function placementSummary(goal){let st=goal.placement?.summary||{},pick=f=>goal.nodes.filter(n=>f(st[n.id]));return {answered:(goal.placement?.answers||[]).length,held:pick(x=>x==='held'),inferred:pick(x=>x==='inferred_held'),learn:pick(x=>['gap','misconception','inferred_gap','fragile','conflict','unprobed'].includes(x)),unconfirmed:goal.nodes.filter(n=>placementProductionBlocked(goal,n.id)),evidenced:pick(x=>x==='evidenced')}}
 function placementSummaryView(goal){app.replaceChildren();nav();let sum=placementSummary(goal),start=placementStartNode(goal),b=block('Resultado del diagnóstico · '+goal.goal,'activity-panel'),list=xs=>xs.map(n=>n.name).join(', ');b.append(E('p',`Respondiste ${sum.answered} pregunta(s). Esto decide por dónde empezar; no cuenta como dominio: lo comprobaremos con práctica y repasos.`));if(sum.held.length)b.append(E('p','Respondiste bien: '+list(sum.held)+'.'));if(sum.inferred.length)b.append(E('p','Probablemente ya lo sabes (deducido, no preguntado): '+list(sum.inferred)+'.'));if(sum.unconfirmed.length)b.append(E('p','Acertaste la opción múltiple pero aún no lo confirmaste explicándolo: '+list(sum.unconfirmed)+'. Lo reforzaremos antes de darlo por sabido.'));if(sum.learn.length)b.append(E('p','Vamos a reforzar o aprender: '+list(sum.learn)+'.'));b.append(B(start?`Empezar por «${start.name}»`:'Ver el mapa',()=>continueAfterPlacement(goal)))}
 function confidenceSelect(){let select=E('select');for(let [v,t] of [['','¿Qué tan seguro estás? (sin indicar)'],['10','10 % · casi adivinando'],['30','30 %'],['50','50 % · moneda al aire'],['70','70 %'],['90','90 %'],['100','100 % · seguro']]){let o=E('option',t);o.value=v;select.append(o)}return select}
@@ -2347,6 +2347,7 @@ async function fetchHealth(){try{let r=await fetch('/api/health');return r&&r.ok
 function dailyDueReviews(goal,at=now()){const ids=new Set((goal.nodes||[]).map(n=>n.id));return reviewQueue(goal,at).offer.map(id=>(goal.reviews||[]).find(r=>r&&r.id===id)).filter(r=>r&&ids.has(r.id)&&r.due<=at)}
 function buildDailyPlan(goal,at=now(),opts={}){
  if((goal.contextStack||[]).length)return [{kind:'resume_repair',status:'pending'}];
+ if(opts.placementStart)return [{kind:'learn',status:'pending'}];// lote 2b3 1: el primer día empieza en el tema del diagnóstico
  const plan=[],due=dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS);
  for(const r of due)plan.push({kind:'review',node_id:r.id,status:'pending'});
  const caseDue=caseReviewDue(goal,at)[0];
@@ -2366,6 +2367,9 @@ function ensureDaily(goal,at=now(),opts={}){
  goal.events.push({type:'SESSION_PLAN',date,plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION});
  goal.daily={version:DAILY_VERSION,date,plan,index:0,low_quota:Boolean(opts.lowQuota),started_at:at,round:1,extra_due:Math.max(0,dailyDueReviews(goal,at).length-plan.filter(b=>b.kind==='review').length)};return goal.daily
 }
+// Lote 2b3 1: «Empezar por» del diagnóstico crea la sesión de hoy con el tema elegido como bloque de aprendizaje
+// (started_at en ese momento) y abre ese tema. Al terminarlo, dailyNext lleva al cierre de sesión, no a Hoy.
+function startPlacementDay(goal,id){if(!dailyToday(goal))ensureDaily(goal,now(),{placementStart:true});const b=dailyCurrent(goal);if(b&&b.kind==='learn'&&b.status==='pending'){b.node_id=id;b.started_at=now()}save();startTeach(goal,id)}
 function dailyToday(goal,at=now()){return goal.daily&&goal.daily.version===DAILY_VERSION&&goal.daily.date===dailyDate(at)?goal.daily:null}
 function dailyCurrent(goal){let d=goal.daily;return d&&d.plan?d.plan[d.index]||null:null}
 function dailyAdvance(d){while(d.index<d.plan.length&&d.plan[d.index].status!=='pending')d.index+=1}
@@ -2543,6 +2547,8 @@ function closeAchievementLines(sec,goal,at){
  if(supported.length){sec.append(E('p','Vas avanzando en:'));for(const x of supported)sec.append(X('p',`${x.text} · con apoyo`))}
  sec.append(E('small',closeProof(goal,at)))
 }
+// Lote 2b3 1: temas que el diagnóstico de hoy confirmó (acertados y no deducidos). Deducidos no cuentan.
+function placedProvenToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).filter(e=>e&&e.type==='PLACEMENT_SKIP'&&e.basis==='probed'&&Number(e.at)>=since).length}
 // Pantalla de cierre (página session_close): ordenada de arriba abajo; cabe en 390×844 con tres logros.
 function sessionCloseCard(box,goal,at=now()){
  if(closeToday(goal,at).length)markSessionClosed(at);
@@ -2550,6 +2556,7 @@ function sessionCloseCard(box,goal,at=now()){
  sec.className='session-close';sec.append(E('h3','Sesión de hoy: cerrada'));
  if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('small',`${rec.name}, sin ayuda.`));
  closeAchievementLines(sec,goal,at);
+ const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('small',`Ubicamos ${placed} ${placed===1?'tema que ya manejas':'temas que ya manejas'}.`));
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
  if(extra>0)sec.append(E('small',`Quedan ${extra} ${extra===1?'repaso':'repasos'} para otro día.`));
  const when=E('div');sec.append(when);closeWhenBlock(when,goal,at);

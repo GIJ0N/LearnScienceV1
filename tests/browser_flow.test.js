@@ -648,12 +648,24 @@ async function main() {
       assert.ok((calls['/api/lesson/step/repair'] || 0) >= 1, 'el fallo de un paso no pidió otra explicación: ' + JSON.stringify(calls));
     });
 
+    // Lote 2b3 1: al terminar la lección por pasos el bloque de aprendizaje de hoy queda hecho y el primer día
+    // cierra en su pantalla de cierre (no en Hoy). «Seguir otros 5 minutos» abre la ronda 2 con el mismo tema.
+    await stage('cierre del primer día', url, page, async () => {
+      // «Ahora lo intento» tras los pasos termina el bloque de aprendizaje: en ese mismo toque sale el cierre.
+      await tap(btn(page, 'Ahora lo intento'));
+      const cierre = page.getByText('Sesión de hoy: cerrada');
+      await waitVisible(cierre, 'cierre del primer día: «Sesión de hoy: cerrada» tras los pasos', 15000);
+      assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en|Hoy trabajaste en/).count() >= 1, 'el cierre del primer día no dice qué se trabajó');
+      assert.equal(await page.locator('nav.app-tabs').count(), 0, 'el cierre del primer día no debe mostrar la barra de pestañas');
+      await shot(page, '20_cierre_primer_dia');
+      await tap(btn(page, 'Seguir otros 5 minutos'));
+      await waitVisible(page.locator('textarea:not([disabled])').first(), 'ronda 2 del primer día tras «Seguir otros 5 minutos»', 20000);
+    });
+
     await stage('primer fallo (enseñanza directa)', url, page, async () => {
       // Tras los pasos puede aparecer un ejemplo resuelto (según el historial); se salta y se sigue.
-      await waitVisible(page.getByText('Un ejemplo resuelto').or(btn(page, 'Ahora lo intento')), 'ejemplo resuelto o comprobación tras los pasos', 20000);
-      if (await page.getByText('Un ejemplo resuelto').count()) await tap(btn(page, 'Saltar ejemplos'));
-      await waitVisible(btn(page, 'Ahora lo intento'), 'Ahora lo intento', 20000);
-      await tap(btn(page, 'Ahora lo intento'));
+      // Ronda 2 (tras «Seguir otros 5 minutos»): la comprobación de la lección abre directamente.
+      await waitVisible(page.locator('textarea:not([disabled])').first(), 'comprobación de la ronda 2', 20000);
       // Fallo: respuesta incompleta (PARTIAL). Cualquier fallo abre una reparación del concepto.
       await answerWhileWaiting(page, url, 'La carga del polvo atrae el polvo hacia la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo', 25000);
@@ -697,7 +709,8 @@ async function main() {
       // Acierto: se responde bien hasta el cierre del tema (comprobación, práctica con apoyo, independiente e integración).
       // Cada vuelta espera a un estado estable: caja habilitada, resultado por continuar o fin del tema.
       // La caja queda deshabilitada mientras el servidor califica; no se toma por el final.
-      const fin = page.getByText(/Terminamos las tres comprobaciones|Ideas clave de/);
+      // Lote 2b3 1: el bloque de aprendizaje puede terminar en la última respuesta; entonces sale el cierre de sesión.
+      const fin = page.getByText(/Terminamos las tres comprobaciones|Ideas clave de|Sesión de hoy: cerrada/);
       const box = page.locator('textarea:not([disabled])').first();
       for (let k = 0; k < 20; k++) {
         await waitVisible(fin.or(btn(page, 'Continuar')).or(btn(page, 'Siguiente')).or(box), 'actividad, resultado o fin del tema', 25000);
@@ -709,8 +722,23 @@ async function main() {
         if (k === 0) await shot(page, '7_escrita_acertada');
       }
       // Fin de la visita: el límite de comprobaciones por visita termina el tema de hoy; el repaso queda programado.
-      await waitVisible(page.getByText(/Terminamos las tres comprobaciones|Ideas clave de/), 'fin del tema de esta visita', 25000);
+      await waitVisible(fin, 'fin del tema de esta visita o cierre de sesión', 25000);
       await dump(page, 'fin del tema');
+    });
+
+    // Lote 2b3 1: el tema de la ronda 2 termina con «Seguir» y el cierre dice lo que se acertó (con su prueba).
+    await stage('cierre con aciertos', url, page, async () => {
+      const cierre = page.getByText('Sesión de hoy: cerrada');
+      for (let k = 0; k < 6 && !(await cierre.count()); k++) {
+        const sig = page.getByRole('button', { name: /^(Seguir|Continuar|Siguiente)$/ });
+        if (await sig.count() && await sig.first().isVisible()) { await tap(sig.first()); await page.waitForTimeout(400); continue; }
+        break;
+      }
+      await waitVisible(cierre, 'cierre con aciertos: «Sesión de hoy: cerrada»', 15000);
+      assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en/).count() >= 1, 'el cierre con aciertos no dice qué se acertó');
+      await shot(page, '21_cierre_con_aciertos');
+      await tap(btn(page, 'Hasta mañana'));
+      await waitVisible(page.getByText('Listo por hoy ✓'), 'Hoy con el día listo tras el cierre con aciertos', 15000);
     });
 
     // Día 1 (lote 2b2 E): la meta de respuestas es opcional y está apagada; Mi camino no muestra anillo ni contador.
@@ -772,6 +800,11 @@ async function main() {
         try {
           const sig = next.getByRole('button', { name: /^(Siguiente|Continuar|Seguir)$/ });
           if (await sig.count() && await sig.first().isVisible()) { await sig.first().click(); continue; }
+          // Fin de la práctica de composición: «Volver al mapa» cierra el bloque del plan de hoy.
+          if (await btn(next, 'Volver al mapa').count()) { await btn(next, 'Volver al mapa').click(); await next.waitForTimeout(600); continue; }
+          // La opción correcta de la composición del simulador es la que aplica la tierra (el orden de las letras cambia).
+          const op2 = next.locator('button:not([disabled])', { hasText: /^[a-c]\) Sin tierra/ }).or(next.locator('button:not([disabled])', { hasText: /^[a-c]\) / })).first();
+          if (await op2.count() && await btn(next, 'Responder').count()) { await op2.click(); await btn(next, 'Responder').click(); await next.waitForTimeout(600); continue; }
           const caja2 = next.locator('textarea:not([disabled])').first();
           if (await caja2.count() && await btn(next, 'Responder').count()) {
             await caja2.fill('La carga del polvo atrae el polvo hacia la pieza conectada a tierra.');
@@ -779,8 +812,6 @@ async function main() {
             await next.waitForTimeout(600);
             continue;
           }
-          const op2 = next.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).first();
-          if (await op2.count() && await btn(next, 'Responder').count()) { await op2.click(); await btn(next, 'Responder').click(); await next.waitForTimeout(600); continue; }
           await next.locator('.study-menu > summary').click({ timeout: 3000 });
           await btn(next, 'Dejar este tema por ahora').click({ timeout: 3000 });
         } catch (e) { /* la pantalla cambió entre la comprobación y el clic: se vuelve a mirar */ }

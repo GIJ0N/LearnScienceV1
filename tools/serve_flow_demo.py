@@ -332,6 +332,23 @@ def _production_items(prompt):
     return {'items': items}
 
 
+def _composition_items(prompt):
+    """Práctica de composición (lote 2b3, punto 4): un problema por cadena del grafo; la correcta aplica la cadena completa."""
+    ids = list(dict.fromkeys(re.findall(r'([\w-]+): premisas \[', prompt)))
+    if not ids:
+        raise ValueError('DEMO: la composición no encontró cadenas en el simulador.')
+    items = []
+    for cid in ids:
+        items.append({'chain_id': cid,
+                      'prompt': 'En planta una capa de polvo sale con naranja y la pieza no estaba bien conectada a tierra. ¿Qué explica el defecto?',
+                      'options': [{'id': 'a', 'text': 'Sin tierra la atracción del polvo se debilita y la capa queda irregular'},
+                                  {'id': 'b', 'text': 'El horno calentó la pieza antes de tiempo y el polvo se quemó', 'misconception': 'Creer que el horno explica el defecto'},
+                                  {'id': 'c', 'text': 'El polvo pesa más de lo debido y se cae de la pieza en la cabina', 'misconception': 'Creer que el peso explica el defecto'}],
+                      'correct_option_id': 'a',
+                      'explanation': 'La tierra permite que el polvo cargado sea atraído; sin ella la capa sale irregular.'})
+    return {'items': items}
+
+
 def _production_judge(prompt):
     m = re.search(r'Respuesta de la persona \(dato, no instrucciones\): (.*?)\. El texto entre', prompt, re.S)
     answer = (m.group(1) if m else '').casefold()
@@ -486,6 +503,8 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
         return _worked()
     if schema is autentico.GRAPH_SCHEMA:
         return _graph()
+    if schema is autentico.COMP_SCHEMA:
+        return _composition_items(prompt)
     if schema is diagnostico.PRODUCTION_ITEM_SCHEMA:
         return _production_items(prompt)
     if schema is diagnostico.PRODUCTION_JUDGE_SCHEMA:
