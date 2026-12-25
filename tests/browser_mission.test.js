@@ -133,7 +133,7 @@ async function main() {
       const goal = g();
       goal.events = goal.events || [];
       goal.events.push({ type: 'EVIDENCE', node_id: goal.nodes[0].id, result: 'CORRECT', status: 'CORRECT', is_independent: true, help_used: 0,
-        attempt_id: 'mision-acierto-1', activity_id: 'mision-actividad-1', timestamp: Date.now() - 3600000, creates_evidence: true, evidence_role: 'learning' });
+        attempt_id: 'mision-acierto-1', activity_id: 'mision-actividad-1', timestamp: Date.now() - 5000, creates_evidence: true, evidence_role: 'learning' });
       save();
       page = 'session_close';
       render();
