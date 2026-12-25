@@ -42,6 +42,10 @@ Lo prueba `tests/mission_backend.test.py` leyendo el cuerpo HTTP que llegaría a
 
 ## Datos
 
+- Registros viejos o importados (lote 3b, punto 4): `misiones.sanitize_goal` no muestra texto libre de ninguna misión.
+  Recompone cada una desde `{mode, thing, detail}` válidos con `compose_mission`; si no hay huecos válidos, usa la plantilla
+  segura del perfil. Un registro sin id, tema o lugar válido se descarta; uno con misión malformada se conserva con la plantilla.
+  Así también se corrige un texto guardado a mano: `validate_store` lo recompone en cada guardado y en cada carga.
 - `goal.missions` (lista, saneada en `validate_store` por `misiones.sanitize_goal`): id, `node_id`, lugar, estado
   (`open`, `done`, `closed`), misión validada, predicción (≤400), observación (≤600), veredicto (`as_expected`,
   `partly`, `different`, `not_done`), motivo opcional (≤300), `saved_case`. Registros malformados se descartan. Solo una

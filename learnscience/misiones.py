@@ -313,28 +313,30 @@ def _text(value, limit):
     return str(value or '').strip()[:limit] if isinstance(value, str) and value.strip() else None
 
 
-def _clean_record(item, allowed_nodes):
-    """Un registro malformado se descarta; nunca rechaza la meta ni crea evidencia."""
+def _safe_mission(mission, profile):
+    """Lo que se muestra de una misión guardada o importada: solo lo recompuesto desde {mode, thing, detail} válidos.
+    Cualquier texto libre que traiga el registro se descarta; si no hay huecos válidos, plantilla segura."""
+    if isinstance(mission, dict):
+        try:
+            return compose_mission(mission.get('mode'), mission.get('thing'), mission.get('detail'))
+        except ValueError:
+            pass
+    return _template_for(profile)
+
+
+def _clean_record(item, allowed_nodes, profile):
+    """Un registro sin id, tema o lugar válidos se descarta. Una misión malformada se sustituye por la plantilla segura
+    (no se pinta texto libre de la misión) y no rechaza la meta ni crea evidencia."""
     if not isinstance(item, dict):
         return None
     rec_id = _text(item.get('id'), 100)
     node_id = item.get('node_id')
-    mission = item.get('mission') if isinstance(item.get('mission'), dict) else None
-    if not rec_id or node_id not in allowed_nodes or mission is None or item.get('place') not in PLACES:
+    if not rec_id or node_id not in allowed_nodes or item.get('place') not in PLACES:
         return None
-    clean_mission = {}
-    for key, limit in LIMITS.items():
-        value = _text(mission.get(key), limit)
-        if value is None:
-            return None
-        clean_mission[key] = value
-    if mission.get('mode') not in MODES or not isinstance(mission.get('minutes'), int) or not MINUTES[0] <= mission['minutes'] <= MINUTES[1]:
-        return None
-    clean_mission['mode'] = mission['mode']
-    clean_mission['minutes'] = mission['minutes']
     verdict = item.get('verdict') if item.get('verdict') in MISSION_VERDICTS else None
     status = item.get('status') if item.get('status') in MISSION_STATUSES else 'open'
-    return {'id': rec_id, 'node_id': node_id, 'place': item['place'], 'status': status, 'mission': clean_mission,
+    return {'id': rec_id, 'node_id': node_id, 'place': item['place'], 'status': status,
+            'mission': _safe_mission(item.get('mission'), profile),
             'created_at': _num(item.get('created_at')), 'expires_at': _num(item.get('expires_at')),
             'predicted': _text(item.get('predicted'), PREDICT_MAX), 'predicted_at': _num(item.get('predicted_at')),
             'observed': _text(item.get('observed'), REPORT_MAX), 'observed_at': _num(item.get('observed_at')),
@@ -352,7 +354,8 @@ def sanitize_goal(goal, allowed_nodes):
     if not isinstance(raw, list):
         goal['missions'] = []
         return
-    clean = [rec for rec in (_clean_record(item, allowed_nodes) for item in raw[:MISSION_LOG_MAX * 2]) if rec]
+    profile = dominios.perfil(goal.get('domain_profile'))
+    clean = [rec for rec in (_clean_record(item, allowed_nodes, profile) for item in raw[:MISSION_LOG_MAX * 2]) if rec]
     clean = clean[-MISSION_LOG_MAX:]
     opened = sorted((rec for rec in clean if rec['status'] == 'open'), key=lambda rec: rec['created_at'] or 0)
     for rec in opened[:-1]:

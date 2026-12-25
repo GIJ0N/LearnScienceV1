@@ -168,6 +168,15 @@ class Store(Base):
         self.assertEqual(goal['missions'][0]['verdict'], 'as_expected')
         self.assertEqual(sum(1 for e in goal['events'] if e.get('type') == 'EVIDENCE'), 1)
 
+    def test_saved_free_text_never_comes_back_out_of_the_store(self):
+        forged = dict(COMPOSED, observe='Ajusta el horno y mira.', title='Enciende el horno')
+        self.goal['missions'] = [{'id': 'm3', 'node_id': 'n1', 'place': 'trabajo', 'status': 'open', 'created_at': 9, 'mission': forged}]
+        self.mem.save(self.pid, {'goals': [self.goal]})
+        shown = self.mem.load(self.pid)['store']['goals'][0]['missions'][0]['mission']
+        self.assertEqual(shown['observe'], COMPOSED['observe'])
+        self.assertEqual(shown['title'], COMPOSED['title'])
+        self.assertNotIn('Ajusta', json.dumps(shown))
+
     def test_store_keeps_missions_across_a_save_and_load(self):
         self.goal['missions'] = [{'id': 'm2', 'node_id': 'n1', 'place': 'casa', 'status': 'open', 'created_at': 9, 'mission': dict(COMPOSED)}]
         self.mem.save(self.pid, {'goals': [self.goal]})

@@ -122,16 +122,52 @@ class Validator(unittest.TestCase):
 class Sanitizer(unittest.TestCase):
     def record(self, **extra):
         base = {'id': 'm1', 'node_id': 'n1', 'place': 'trabajo', 'status': 'open', 'created_at': 1,
-                'mission': {'title': 'Mira', 'predict': 'p', 'observe': 'Mira el panel.', 'report': 'r', 'minutes': 5, 'mode': 'observar'}}
+                'mission': misiones.compose_mission('observar', 'las esquinas de la pieza', 'el espesor del polvo')}
         base.update(extra)
         return base
 
-    def test_malformed_records_are_dropped_and_only_one_open_remains(self):
-        goal = {'missions': [self.record(id='a', created_at=1), self.record(id='b', created_at=2), self.record(id='c', node_id='x'),
-                             {'id': 'd'}, self.record(id='e', mission={'title': 'x', 'mode': 'hacer'})]}
+    def test_records_without_valid_id_topic_or_place_are_dropped(self):
+        goal = {'missions': [self.record(id='a', created_at=1), self.record(id='c', node_id='x'), {'id': 'd'},
+                             self.record(id='f', place='planta-norte')]}
         misiones.sanitize_goal(goal, {'n1'})
-        self.assertEqual([r['id'] for r in goal['missions']], ['a', 'b'])
+        self.assertEqual([r['id'] for r in goal['missions']], ['a'])
+
+    def test_malformed_mission_becomes_the_safe_template_and_the_record_stays(self):
+        goal = {'domain_profile': 'engineering',
+                'missions': [self.record(id='a', created_at=1), self.record(id='b', created_at=2),
+                             self.record(id='e', mission={'title': 'x', 'mode': 'hacer'})]}
+        misiones.sanitize_goal(goal, {'n1'})
+        self.assertEqual([r['id'] for r in goal['missions']], ['a', 'b', 'e'])
+        self.assertEqual([r['status'] for r in goal['missions']], ['closed', 'open', 'closed'])
+        self.assertEqual(goal['missions'][2]['mission'], misiones._template_for('engineering'))
+
+    def test_only_the_latest_open_mission_remains_open(self):
+        goal = {'missions': [self.record(id='a', created_at=1), self.record(id='b', created_at=2)]}
+        misiones.sanitize_goal(goal, {'n1'})
         self.assertEqual([r['status'] for r in goal['missions']], ['closed', 'open'])
+
+    def test_free_text_of_a_legacy_or_imported_mission_is_never_shown(self):
+        legacy = {'title': 'Enciende el horno', 'predict': 'p', 'observe': 'Ajusta el termostato y mira.', 'report': 'r', 'minutes': 5, 'mode': 'observar'}
+        goal = {'missions': [self.record(id='a', mission=legacy)]}
+        misiones.sanitize_goal(goal, {'n1'})
+        shown = goal['missions'][0]['mission']
+        self.assertEqual(shown, misiones._template_for(misiones.dominios.perfil(None)))
+        self.assertNotIn('Ajusta', ' '.join(str(v) for v in shown.values()))
+        self.assertNotIn('Enciende', ' '.join(str(v) for v in shown.values()))
+
+    def test_a_valid_hole_pair_is_recomposed_even_if_the_text_was_tampered(self):
+        tampered = dict(self.record()['mission'], observe='Ajusta el voltaje ahora mismo.')
+        goal = {'missions': [self.record(mission=tampered)]}
+        misiones.sanitize_goal(goal, {'n1'})
+        shown = goal['missions'][0]['mission']
+        self.assertEqual(shown['observe'], misiones.compose_mission('observar', 'las esquinas de la pieza', 'el espesor del polvo')['observe'])
+        self.assertNotIn('Ajusta', shown['observe'])
+
+    def test_a_hole_that_is_an_order_is_replaced_by_the_template(self):
+        bad = {'mode': 'observar', 'thing': 'la pieza agárrala', 'detail': 'el espesor del polvo'}
+        goal = {'domain_profile': 'code', 'missions': [self.record(mission=bad)]}
+        misiones.sanitize_goal(goal, {'n1'})
+        self.assertEqual(goal['missions'][0]['mission'], misiones._template_for('code'))
 
     def test_missing_list_is_left_alone_and_bad_type_becomes_empty(self):
         goal = {}
