@@ -2540,7 +2540,10 @@ function closeSince(goal,at=now()){const day=localDayStart(at),started=Number(go
 function closeToday(goal,at=now()){const since=closeSince(goal,at);return (goal.events||[]).filter(e=>e&&e.node_id&&e.type==='EVIDENCE'&&!e.audit_only&&!e.correction_of&&Number(e.timestamp??e.at)>=since)}
 // Lote 2b4 1a: lo que ubicó el diagnóstico no es dominio: sus aciertos no son logros ni «con apoyo».
 // Lote 2b4 1e: «con al menos una respuesta hoy» = cualquier respuesta de estudio de hoy (misma regla que la racha).
-function closeAnsweredToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).some(e=>isStudyAnswer(e)&&Number(e.timestamp??e.at)>=since)}
+// Lote 2d 7: una corrección aceptada (evidencia de hoy que corrige la evaluación) cuenta como respuesta del día, sin acreditar
+// independencia: no entra en closeToday, así que no es logro ni «sin ayuda». Un «No sé» corregido sigue sin contar.
+function closeCorrectionToday(e,since){return Boolean(e)&&e.type==='EVIDENCE'&&Boolean(e.correction_of)&&e.audit_only!==true&&e.study_counted!==false&&resultStatus(e.result??e.status)!=='UNKNOWN'&&Number(e.timestamp??e.at)>=since}
+function closeAnsweredToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).some(e=>(isStudyAnswer(e)||closeCorrectionToday(e,since))&&Number(e.timestamp??e.at)>=since)}
 function closeLearning(goal,at=now()){return closeToday(goal,at).filter(e=>e.evidence_role!=='diagnostic'&&e.evidence_role!=='evaluation')}
 function closeCorrect(goal,at=now()){return closeLearning(goal,at).filter(e=>resultStatus(e.result??e.status)==='CORRECT')}
 // Lote 2d 5 b: por tema, el último resultado de hoy decide. Logro = el último es un acierto; si no, «Vas avanzando en».
@@ -2616,6 +2619,7 @@ function closeAchievementLines(sec,goal,at){
  const all=closeRichItems(goal,at),logros=all.filter(x=>x.achieved);
  if(!all.length){
   const learn=closeLearning(goal,at);
+  if(!learn.length&&closeAnsweredToday(goal,at)){const corr=(goal.events||[]).filter(e=>closeCorrectionToday(e,localDayStart(at))).sort((a,b)=>Number(a.timestamp??a.at)-Number(b.timestamp??b.at)).at(-1),n=(goal.nodes||[]).find(x=>x.id===corr?.node_id);sec.append(X('p',`Hoy trabajaste en ${n?.name||goal.goal}.`));return}
   if(!learn.length){const b=(goal.daily?.plan||[]).find(x=>x&&x.kind==='learn'&&x.node_id),next=nextNode(goal),id=b?.node_id||goal.session?.node||next?.id,n=(goal.nodes||[]).find(x=>x.id===id);sec.append(X('p',`Hoy no respondiste preguntas. Cuando quieras, seguimos con ${n?.name||goal.goal}.`));return}
   const last=[...learn].sort((a,b)=>Number(a.timestamp??a.at)-Number(b.timestamp??b.at)).at(-1),n=(goal.nodes||[]).find(x=>x.id===last.node_id);
   sec.append(X('p',`Hoy trabajaste en ${n?.name||goal.goal}.`));return
