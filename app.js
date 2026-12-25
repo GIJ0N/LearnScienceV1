@@ -1323,7 +1323,8 @@ const REPORT_VERSION='usage_report_v1',REPORT_MIN_N=3,REPORT_MODALITIES=[
 ['beto','Enséñale a Beto',e=>e.type==='BETO_SESSION',e=>e.status==='CORRECT',true],
 ['challenge','Retos del mundo real',e=>e.type==='CHALLENGE_REPORT',e=>e.status==='CORRECT',true]],
 REPORT_RETENTION=[['lt1d','Menos de 1 día',0,1],['d1_3','1 a 3 días',1,3],['d3_7','3 a 7 días',3,7],['d7_21','1 a 3 semanas',7,21],['gt21d','Más de 3 semanas',21,Infinity]];
-function usageReport(goal,now=Date.now()){let events=Array.isArray(goal?.events)?goal.events.filter(e=>e&&typeof e==='object'):[],reviews=Array.isArray(goal?.reviews)?goal.reviews:[],ts=e=>Number(e?.timestamp??e?.at)||null,times=events.map(ts).filter(Boolean),rate=(c,n)=>n>=REPORT_MIN_N?c/n:null,
+function usageReport(goal,now=Date.now()){let events=Array.isArray(goal?.events)?goal.events.filter(e=>e&&typeof e==='object'):[],reviews=Array.isArray(goal?.reviews)?goal.reviews:[],ts=e=>Number(e?.timestamp??e?.at)||null,times=events.filter(e=>e.type!=='MISSION_SKIPPED'&&!(e.type==='MISSION_VERDICT'&&e.verdict==='not_done')).map(ts).filter(Boolean),// lote 3d 9: «Ahora no» y «No pude hacerla» no son días activos
+rate=(c,n)=>n>=REPORT_MIN_N?c/n:null,
 days=new Set(times.map(t=>new Date(t).toISOString().slice(0,10))),
 modalities=REPORT_MODALITIES.map(([id,label,pick,ok,provisional])=>{let xs=events.filter(pick);return {id,label,n:xs.length,correct:xs.filter(ok).length,provisional}}).filter(m=>m.n>0),
 rev=events.filter(e=>e.type==='EVIDENCE'&&e.phase==='REVIEW'),clean=rev.filter(e=>(Number(e.help_used)||0)===0),
@@ -2936,7 +2937,7 @@ function masView(){
 // Lote 2d 3: el «⋯» describe la actividad que se ve, no la sesión: act = {node_id, kind, excerpt}. En práctica variada,
 // cálculo, reto, Beto y diagnóstico no hay «Dejar este tema»; hay «Salir de la práctica» (guarda y va a Hoy).
 const PRACTICE_ACTIVITY_KINDS=new Set(['mixed','produce','challenge','beto','diagnostic']);
-const REPORT_KIND_OF={learn:'lesson',mixed:'question',produce:'question',challenge:'question',beto:'question',diagnostic:'placement'};
+const REPORT_KIND_OF={learn:'lesson',mixed:'question',produce:'question',challenge:'question',beto:'question',diagnostic:'placement',mission:'mission'};
 function studyMenu(goal,act=null){
  const menu=E('details'),summary=E('summary','⋯'),salir=B('Salir a Hoy',()=>{page='dashboard';render()},true);
  const extras=E('div'),report=E('div');
@@ -4593,7 +4594,7 @@ function missionReportCard(box,goal,at=now()){
   box.append(card);return card;
 }
 function missionCaminoLine(goal){
-  const n=missionList(goal).filter(r=>r.observed).length;if(!n)return null;
+  const n=missionList(goal).filter(r=>r.observed&&r.verdict!=='not_done').length;if(!n)return null;// lote 3d 9: «No pude hacerla» no cuenta como uso
   return E('p',`Usado en la vida real: ${n} ${n===1?'vez':'veces'}, según tú`);
 }
 // Lote 3d 2: la misión abierta se retoma desde Hoy el mismo día y los siguientes, en el paso que falta.
@@ -4694,7 +4695,7 @@ function missionCompareScreen(box,goal,rec){
     const why=E('textarea');why.placeholder='Opcional: ¿qué crees que lo explica?';why.maxLength=MISSION_MAX.why;why.value=rec.why||'';box.append(why);
     box.append(B('Guardar explicación',()=>{rec.why=String(why.value||'').trim().slice(0,MISSION_MAX.why)||null;save();render()},true));
     // Lote 3d 8: toma también lo escrito en la explicación aunque no se haya guardado (y lo deja guardado).
-    box.append(B('Guardar como caso',()=>{const typed=String(why.value||'').trim().slice(0,MISSION_MAX.why);if(typed&&typed!==rec.why){rec.why=typed;save()}caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what:'Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,''),why:typed||rec.why||''}})}));
+    box.append(B('Guardar como caso',()=>{const typed=String(why.value||'').trim().slice(0,MISSION_MAX.why);if(typed&&typed!==rec.why){rec.why=typed;save()}const what=('Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,'')).slice(0,CASE_LOG_LIMITS.symptom);caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what,why:typed||rec.why||''}})}));// lote 3d 9: el prellenado cabe en 1000
   }
   if(rec.verdict){box.append(E('p','Guardado: '+MISSION_VERDICT_LABELS[rec.verdict]+'.'))}
   const listo=B('Listo',()=>{page='dashboard';render()});listo.disabled=!rec.verdict;box.append(listo);
@@ -4704,7 +4705,10 @@ function missionPage(){
   if(!goal||!missionUI||missionUI.goalId!==goal.id){page='dashboard';render();return}
   if(missionUI.step==='offer'&&!missionPlace(goal))missionUI.step='place';
   const rec=missionUI.recId?missionList(goal).find(r=>r.id===missionUI.recId):null;
-  const box=studyBlock(goal,missionLabel(rec?rec.place:missionPlace(goal)));
+  // lote 3d 9: «Esto está mal» en una misión reporta la misión (no una lección): el tipo es «mission» y el texto, su instrucción.
+  const src=rec?rec.mission:missionUI.offer?.mission||null;
+  const act={kind:'mission',node_id:rec?rec.node_id:(missionUI.offer?.node_id||missionTopic(goal)?.id||null),excerpt:src?String(src.observe||''):''};
+  const box=studyBlock(goal,missionLabel(rec?rec.place:missionPlace(goal)),act);
   if(missionUI.step==='place'){missionPlaceScreen(box,goal);return}
   if(missionUI.step==='offer'){
     if(!missionUI.offer&&!missionUI.loading&&!missionUI.failed){missionUI.loading=true;missionLoadOffer(goal)}
@@ -4717,7 +4721,7 @@ function missionPage(){
   missionCompareScreen(box,goal,rec);
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionCopy,missionReportScreen,missionCompareScreen,missionUIForTests:()=>missionUI});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionCopy,missionReportScreen,missionCompareScreen,usageReport,studyReportButton,missionUIForTests:()=>missionUI});}
 // Caso rápido (lote 3 C): dos campos, «¿Qué pasó?» y «¿Qué crees que lo causó?» (o «No sé todavía»).
 // Guarda con caseLogAdd (case_log_v1): un caso con causa entra al repaso existente. «Completar» abre el formulario
 // completo con lo escrito. No llama al modelo y no sale del PC; no crea evidencia ni cobertura.

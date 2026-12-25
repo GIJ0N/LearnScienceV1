@@ -353,4 +353,4 @@ def repair_latex_escapes(value):
 
 CONTENT_VERIFY = os.getenv('CONTENT_VERIFY','1')!='0'
 AUDIT_FAILURES = {'open':0,'last_model':None}  # judge_model_v1: auditorías que fallaron abiertas en este proceso
-REPORT_KINDS = ('lesson','question','placement','step')
+REPORT_KINDS = ('lesson','question','placement','step','mission')

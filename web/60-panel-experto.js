@@ -37,7 +37,8 @@ const REPORT_VERSION='usage_report_v1',REPORT_MIN_N=3,REPORT_MODALITIES=[
 ['beto','Enséñale a Beto',e=>e.type==='BETO_SESSION',e=>e.status==='CORRECT',true],
 ['challenge','Retos del mundo real',e=>e.type==='CHALLENGE_REPORT',e=>e.status==='CORRECT',true]],
 REPORT_RETENTION=[['lt1d','Menos de 1 día',0,1],['d1_3','1 a 3 días',1,3],['d3_7','3 a 7 días',3,7],['d7_21','1 a 3 semanas',7,21],['gt21d','Más de 3 semanas',21,Infinity]];
-function usageReport(goal,now=Date.now()){let events=Array.isArray(goal?.events)?goal.events.filter(e=>e&&typeof e==='object'):[],reviews=Array.isArray(goal?.reviews)?goal.reviews:[],ts=e=>Number(e?.timestamp??e?.at)||null,times=events.map(ts).filter(Boolean),rate=(c,n)=>n>=REPORT_MIN_N?c/n:null,
+function usageReport(goal,now=Date.now()){let events=Array.isArray(goal?.events)?goal.events.filter(e=>e&&typeof e==='object'):[],reviews=Array.isArray(goal?.reviews)?goal.reviews:[],ts=e=>Number(e?.timestamp??e?.at)||null,times=events.filter(e=>e.type!=='MISSION_SKIPPED'&&!(e.type==='MISSION_VERDICT'&&e.verdict==='not_done')).map(ts).filter(Boolean),// lote 3d 9: «Ahora no» y «No pude hacerla» no son días activos
+rate=(c,n)=>n>=REPORT_MIN_N?c/n:null,
 days=new Set(times.map(t=>new Date(t).toISOString().slice(0,10))),
 modalities=REPORT_MODALITIES.map(([id,label,pick,ok,provisional])=>{let xs=events.filter(pick);return {id,label,n:xs.length,correct:xs.filter(ok).length,provisional}}).filter(m=>m.n>0),
 rev=events.filter(e=>e.type==='EVIDENCE'&&e.phase==='REVIEW'),clean=rev.filter(e=>(Number(e.help_used)||0)===0),

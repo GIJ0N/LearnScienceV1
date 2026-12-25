@@ -166,5 +166,38 @@ class Store(Base):
         self.assertEqual(loaded['store']['goals'][0]['missions'][0]['id'], 'm2')
 
 
+class Lote3dNueve(Base):
+    """Lote 3d, punto 9: una misión importada sin fecha caduca; el almacén sanea al cargar; «Esto está mal» de una misión tiene su tipo."""
+
+    def test_an_imported_mission_without_expiry_expires_fourteen_days_after_creation(self):
+        created = 1_700_000_000_000
+        self.goal['missions'] = [{'id': 'imp1', 'node_id': 'n1', 'place': 'casa', 'status': 'open', 'created_at': created, 'mission': dict(CORE)}]
+        self.mem.save(self.pid, {'goals': [self.goal]})
+        rec = self.mem.load(self.pid)['store']['goals'][0]['missions'][0]
+        self.assertEqual(rec['expires_at'], created + 14 * 86400 * 1000)
+
+    def test_without_created_at_the_expiry_counts_from_the_load(self):
+        import time as _time
+        before = _time.time() * 1000
+        self.goal['missions'] = [{'id': 'imp2', 'node_id': 'n1', 'place': 'casa', 'status': 'open', 'mission': dict(CORE)}]
+        self.mem.save(self.pid, {'goals': [self.goal]})
+        rec = self.mem.load(self.pid)['store']['goals'][0]['missions'][0]
+        self.assertGreaterEqual(rec['expires_at'], before + 14 * 86400 * 1000 - 5000)
+
+    def test_load_recomposes_a_hostile_stored_mission_text(self):
+        self.goal['missions'] = [{'id': 'h1', 'node_id': 'n1', 'place': 'casa', 'status': 'open', 'created_at': 1,
+                                  'mission': {'mode': 'toca', 'detail_id': 'horno', 'observe': 'Ajusta el horno ahora mismo', 'variant': 9}}]
+        self.mem.save(self.pid, {'goals': [self.goal]})
+        rec = self.mem.load(self.pid)['store']['goals'][0]['missions'][0]
+        self.assertIn(rec['mission']['mode'], misiones.MODES)
+        self.assertNotIn('Ajusta el horno', rec['mission']['observe'])
+
+    def test_a_mission_can_report_itself_as_content(self):
+        from learnscience import lecciones
+        out = lecciones.report_content({'profile_id': self.pid, 'goal_id': 'g1', 'node_id': 'n1', 'kind': 'mission',
+                                         'excerpt': 'Mira algo', 'note': 'No se entiende'})
+        self.assertTrue(out['saved'])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

@@ -112,7 +112,7 @@ function masView(){
 // Lote 2d 3: el «⋯» describe la actividad que se ve, no la sesión: act = {node_id, kind, excerpt}. En práctica variada,
 // cálculo, reto, Beto y diagnóstico no hay «Dejar este tema»; hay «Salir de la práctica» (guarda y va a Hoy).
 const PRACTICE_ACTIVITY_KINDS=new Set(['mixed','produce','challenge','beto','diagnostic']);
-const REPORT_KIND_OF={learn:'lesson',mixed:'question',produce:'question',challenge:'question',beto:'question',diagnostic:'placement'};
+const REPORT_KIND_OF={learn:'lesson',mixed:'question',produce:'question',challenge:'question',beto:'question',diagnostic:'placement',mission:'mission'};
 function studyMenu(goal,act=null){
  const menu=E('details'),summary=E('summary','⋯'),salir=B('Salir a Hoy',()=>{page='dashboard';render()},true);
  const extras=E('div'),report=E('div');

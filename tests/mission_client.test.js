@@ -247,6 +247,42 @@ async function main() {
     try { save.onclick(); } catch (e) { /* el render de la pantalla de caso no existe en el DOM simulado */ }
     assert.equal(policy.caseQuickStateForTests().prefill.why, 'Creo que el sensor no estaba calibrado.');
   });
+  await check('«No pude hacerla» no cuenta en «Usado en la vida real»', () => {
+    const g = goal({ missions: [{ id: 'nh', node_id: 'n1', place: 'casa', status: 'done', created_at: NOW - 5 * DAY, mission: MISSION, predicted: 'a', observed: 'b', verdict: 'not_done' }] });
+    assert.equal(policy.missionCaminoLine(g), null);
+  });
+  await check('«Ahora no» no es un día activo en el informe de uso', () => {
+    const skipped = goal({ events: [{ type: 'MISSION_SKIPPED', node_id: 'n1', at: NOW - 600000, creates_evidence: false }] });
+    assert.equal(policy.usageReport(skipped, NOW).period.active_days, 0);
+    const verdict = goal({ events: [{ type: 'MISSION_VERDICT', node_id: 'n1', verdict: 'not_done', at: NOW - 600000, creates_evidence: false }] });
+    assert.equal(policy.usageReport(verdict, NOW).period.active_days, 0, '«No pude hacerla» tampoco');
+    const answered = goal({ events: [EV_OK] });
+    assert.equal(policy.usageReport(answered, NOW).period.active_days, 1, 'una respuesta sí cuenta');
+  });
+  await check('«Esto está mal» en una misión reporta la misión, no una lección', async () => {
+    requests = [];
+    const g = goal();
+    const act = { kind: 'mission', node_id: 'n1', excerpt: MISSION.observe };
+    const [open, holder] = policy.studyReportButton(g, act);
+    open.onclick();
+    const send = holder.children.find(c => c.textContent === 'Enviar reporte');
+    assert.ok(send, 'el botón de enviar');
+    await send.onclick();
+    const body = requests.find(r => r.route === '/api/content/report');
+    assert.ok(body, 'se envía el reporte');
+    assert.equal(body.body.kind, 'mission');
+    assert.equal(body.body.excerpt, MISSION.observe);
+  });
+  await check('el prellenado de «Guardar como caso» cabe en 1000 caracteres', () => {
+    const long = 'x'.repeat(400);
+    const g = goal({ missions: [{ id: 'lp', node_id: 'n1', place: 'casa', status: 'done', created_at: NOW - 1000, expires_at: NOW + DAY, mission: MISSION, predicted: long, observed: 'y'.repeat(600), verdict: 'different', why: null }] });
+    const box = sec();
+    policy.missionCompareScreen(box, g, g.missions[0]);
+    const save = box.children.find(c => c.textContent === 'Guardar como caso');
+    try { save.onclick(); } catch (e) { /* render del caso no existe en el DOM simulado */ }
+    assert.ok(policy.caseQuickStateForTests().prefill.what.length <= 1000);
+  });
+
   await check('el veredicto guarda el resultado sin cambiar la cobertura', () => {
     const g = goal({ missions: [{ id: 'v1', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW - 1000, expires_at: NOW + DAY, mission: MISSION, predicted: 'a', observed: 'b', verdict: null }] });
     const before = footprint(g);

@@ -49,7 +49,7 @@ function missionReportCard(box,goal,at=now()){
   box.append(card);return card;
 }
 function missionCaminoLine(goal){
-  const n=missionList(goal).filter(r=>r.observed).length;if(!n)return null;
+  const n=missionList(goal).filter(r=>r.observed&&r.verdict!=='not_done').length;if(!n)return null;// lote 3d 9: «No pude hacerla» no cuenta como uso
   return E('p',`Usado en la vida real: ${n} ${n===1?'vez':'veces'}, según tú`);
 }
 // Lote 3d 2: la misión abierta se retoma desde Hoy el mismo día y los siguientes, en el paso que falta.
@@ -150,7 +150,7 @@ function missionCompareScreen(box,goal,rec){
     const why=E('textarea');why.placeholder='Opcional: ¿qué crees que lo explica?';why.maxLength=MISSION_MAX.why;why.value=rec.why||'';box.append(why);
     box.append(B('Guardar explicación',()=>{rec.why=String(why.value||'').trim().slice(0,MISSION_MAX.why)||null;save();render()},true));
     // Lote 3d 8: toma también lo escrito en la explicación aunque no se haya guardado (y lo deja guardado).
-    box.append(B('Guardar como caso',()=>{const typed=String(why.value||'').trim().slice(0,MISSION_MAX.why);if(typed&&typed!==rec.why){rec.why=typed;save()}caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what:'Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,''),why:typed||rec.why||''}})}));
+    box.append(B('Guardar como caso',()=>{const typed=String(why.value||'').trim().slice(0,MISSION_MAX.why);if(typed&&typed!==rec.why){rec.why=typed;save()}const what=('Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,'')).slice(0,CASE_LOG_LIMITS.symptom);caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what,why:typed||rec.why||''}})}));// lote 3d 9: el prellenado cabe en 1000
   }
   if(rec.verdict){box.append(E('p','Guardado: '+MISSION_VERDICT_LABELS[rec.verdict]+'.'))}
   const listo=B('Listo',()=>{page='dashboard';render()});listo.disabled=!rec.verdict;box.append(listo);
@@ -160,7 +160,10 @@ function missionPage(){
   if(!goal||!missionUI||missionUI.goalId!==goal.id){page='dashboard';render();return}
   if(missionUI.step==='offer'&&!missionPlace(goal))missionUI.step='place';
   const rec=missionUI.recId?missionList(goal).find(r=>r.id===missionUI.recId):null;
-  const box=studyBlock(goal,missionLabel(rec?rec.place:missionPlace(goal)));
+  // lote 3d 9: «Esto está mal» en una misión reporta la misión (no una lección): el tipo es «mission» y el texto, su instrucción.
+  const src=rec?rec.mission:missionUI.offer?.mission||null;
+  const act={kind:'mission',node_id:rec?rec.node_id:(missionUI.offer?.node_id||missionTopic(goal)?.id||null),excerpt:src?String(src.observe||''):''};
+  const box=studyBlock(goal,missionLabel(rec?rec.place:missionPlace(goal)),act);
   if(missionUI.step==='place'){missionPlaceScreen(box,goal);return}
   if(missionUI.step==='offer'){
     if(!missionUI.offer&&!missionUI.loading&&!missionUI.failed){missionUI.loading=true;missionLoadOffer(goal)}
@@ -173,4 +176,4 @@ function missionPage(){
   missionCompareScreen(box,goal,rec);
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionCopy,missionReportScreen,missionCompareScreen,missionUIForTests:()=>missionUI});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionCopy,missionReportScreen,missionCompareScreen,usageReport,studyReportButton,missionUIForTests:()=>missionUI});}

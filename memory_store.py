@@ -1282,7 +1282,7 @@ class DurableMemory:
         """Learner flag on generated content. It never creates or removes evidence."""
         profile_id = _profile_id(profile_id)
         goal_id = str(goal_id or "").strip()
-        if not goal_id or kind not in ("lesson", "question", "placement", "step"):
+        if not goal_id or kind not in ("lesson", "question", "placement", "step", "mission"):  # lote 3d 9: «Esto está mal» de una misión
             raise ValueError("El reporte de contenido está incompleto.")
         with self._lock, self._connect() as db:
             if not db.execute("SELECT 1 FROM profiles WHERE profile_id=?", (profile_id,)).fetchone():

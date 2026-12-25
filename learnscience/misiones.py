@@ -9,6 +9,7 @@ calendario de temas.
 """
 import hashlib
 import re
+import time
 import unicodedata
 
 from learnscience import comun, core
@@ -27,6 +28,7 @@ REPORT_MAX = 600        # «¿Qué viste?» del aprendiz
 WHY_MAX = 300
 MISSION_LOG_MAX = 200
 MISSION_STATUSES = ('open', 'done', 'closed')
+MISSION_EXPIRE_MS = 14 * 86400 * 1000  # una misión sin fecha de caducidad (importada) caduca a los 14 días de su creación
 WORKPLACE_TEXT = 'Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono. Anótalo al salir.'
 PREDICT_Q = '¿Qué crees que encontrarás?'
 MISSION_VERDICTS = ('as_expected', 'partly', 'different', 'not_done')
@@ -204,9 +206,13 @@ def _clean_record(item, allowed_nodes, names):
     verdict = item.get('verdict') if item.get('verdict') in MISSION_VERDICTS else None
     status = item.get('status') if item.get('status') in MISSION_STATUSES else 'open'
     identity = _identity_or_default(item.get('mission'), place, node_id, rec_id)
+    created = _num(item.get('created_at'))
+    expires = _num(item.get('expires_at'))
+    if expires is None:  # lote 3d 9: sin fecha, caduca 14 días después de su creación (o de la carga si falta)
+        expires = (created if created is not None else time.time() * 1000) + MISSION_EXPIRE_MS
     return {'id': rec_id, 'node_id': node_id, 'place': place, 'status': status,
             'mission': compose(identity, place, names.get(node_id)),
-            'created_at': _num(item.get('created_at')), 'expires_at': _num(item.get('expires_at')),
+            'created_at': created, 'expires_at': expires,
             'plan': _text(item.get('plan'), PLAN_MAX), 'predicted': _text(item.get('predicted'), PREDICT_MAX),
             'predicted_at': _num(item.get('predicted_at')),
             'observed': _text(item.get('observed'), REPORT_MAX), 'observed_at': _num(item.get('observed_at')),
