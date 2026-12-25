@@ -74,6 +74,12 @@ function clientClockScript(days) {
     window.Date = Shifted; })();`;
 }
 
+const SHOTS = process.env.SHOTS_DIR || null;
+async function shot(page, name) {
+  if (!SHOTS) return;
+  await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: false });
+}
+
 const escapeRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const btn = (page, name, exact = true) => page.getByRole('button', { name, exact });
 const optionWith = (page, text) => page.locator('button:not([disabled])', { hasText: text }).first();
@@ -141,6 +147,8 @@ async function lecciónDePasos(page) {
     await tap(btn(page, 'Siguiente'));
     await page.waitForTimeout(250);
   }
+  await waitVisible(btn(page, 'Ahora lo intento'), '«Ahora lo intento» al terminar los pasos', 20000);
+  await shot(page, '28_ahora_lo_intento');
 }
 
 // Sesión de hoy hasta el cierre: respuestas «bien» y «Siguiente»/«Continuar» hasta que aparece la pantalla de cierre.
@@ -179,7 +187,7 @@ async function main() {
 
     // --- Día 0: perfil, meta, diagnóstico, pasos, primer acierto y cierre con «Ahora no». ---
     {
-      const ctx = await browser.newContext({ viewport: VIEW });
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
       const page = await ctx.newPage();
       await page.goto(url);
       await page.getByRole('textbox').first().fill(PROFILE);
@@ -195,6 +203,8 @@ async function main() {
       await lecciónDePasos(page);
       await terminarSesion(page);
       assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en|Hoy trabajaste en/).count() >= 1, 'día 0: el cierre no dice qué se trabajó');
+      await waitVisible(page.getByText('¿A qué hora vuelves?'), 'día 0: pregunta de la hora en el cierre', 15000);
+      await shot(page, '23_elegir_hora');
       await tap(btn(page, 'Ahora no'));
       await waitVisible(page.getByText('Sin recordatorio por ahora.'), 'día 0: «Ahora no» deja el aviso apagado', 15000);
       assert.equal(await page.getByText('¿A qué hora vuelves?').count(), 0, 'día 0: tras «Ahora no» no debe volver la pregunta de la hora');
@@ -204,6 +214,9 @@ async function main() {
       await waitVisible(page.locator('textarea:visible:not([disabled])').first(), 'día 0: ronda 2 tras «Seguir otros 5 minutos»', 20000);
       await terminarSesion(page);
       await waitVisible(page.getByText('Sin recordatorio por ahora.'), 'día 0: tras la ronda 2 el aviso sigue apagado', 15000);
+      await tap(btn(page, 'Terminar'));
+      await waitVisible(page.getByText('Listo por hoy ✓', { exact: true }), 'día 0: Hoy con el día cumplido', 15000);
+      await shot(page, '25_hoy_cumplido');
       registro.push('día 0: «Seguir otros 5 minutos» vuelve al cierre');
       await ctx.close();
     }
@@ -212,7 +225,7 @@ async function main() {
     await stopAndWait();
     url = await startServer(['--resume', '--clock-days', '1']);
     {
-      const ctx = await browser.newContext({ viewport: VIEW });
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
       await ctx.addInitScript(clientClockScript(1));
       const page = await ctx.newPage();
       await page.goto(url);
@@ -232,7 +245,7 @@ async function main() {
     await stopAndWait();
     url = await startServer(['--resume', '--clock-days', '3']);
     {
-      const ctx = await browser.newContext({ viewport: VIEW });
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
       await ctx.addInitScript(clientClockScript(3));
       const page = await ctx.newPage();
       await page.goto(url);
@@ -249,7 +262,7 @@ async function main() {
     await stopAndWait();
     url = await startServer(['--resume', '--clock-days', '8']);
     {
-      const ctx = await browser.newContext({ viewport: VIEW });
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
       await ctx.addInitScript(clientClockScript(8));
       const page = await ctx.newPage();
       await page.goto(url);
