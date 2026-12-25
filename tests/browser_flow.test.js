@@ -714,14 +714,16 @@ async function main() {
       // Fallo: respuesta incompleta (PARTIAL). Cualquier fallo abre una reparación del concepto.
       await answerWhileWaiting(page, url, 'El desengrase quita el aceite de la pieza.');
       await waitVisible(page.getByText(/falta una parte/), 'retroalimentación del fallo', 25000);
+      // Se cuenta desde antes de abrirla: preparar una explicación son dos llamadas (crearla y verificarla), ni una más.
+      const directAntes = (await callsOf(url))['/api/teach/direct'] || 0;
       await tap(btn(page, 'Continuar'));
       // Lote 2 (reparación corta): el primer fallo de la idea abre una explicación directa con una comprobación local,
       // no la reparación completa (ni /api/context/create).
-      const directAntes = (await callsOf(url))['/api/teach/direct'] || 0;
+      await waitVisible(btn(page, 'Empezar'), 'explicación lista tras el primer fallo', 25000);
       await waitVisible(page.getByText('Vamos a construirlo'), 'enseñanza directa tras el primer fallo', 25000);
       await shot(page, '15_fallo_explicacion');
       assert.equal((await callsOf(url))['/api/context/create'] || 0, 0, 'el primer fallo abrió la reparación completa');
-      assert.ok(((await callsOf(url))['/api/teach/direct'] || 0) - directAntes <= 1, 'el primer fallo llamó más de una vez a la enseñanza directa');
+      assert.equal(((await callsOf(url))['/api/teach/direct'] || 0) - directAntes, 2, 'el primer fallo debe preparar una sola explicación (crear y verificar)');
       await recorrerEnseñanzaDirecta(page);
       // Lote 2b (1): tras la explicación corta y su comprobación no vuelve la pregunta fallada; sigue la etapa guiada.
       await waitVisible(page.getByText('Un lote sale con huecos en la pintura'), 'etapa por tu cuenta tras la explicación corta', 25000);
