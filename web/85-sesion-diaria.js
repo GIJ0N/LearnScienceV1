@@ -1,22 +1,26 @@
-const DAILY_VERSION='daily_session_v1',DAILY_MAX_REVIEWS=3,DAILY_QUOTA_MARGIN=4,DAILY_LABELS={resume_repair:'Continuar la reparación abierta',review:'Repaso guardado',mixed:'Práctica variada',produce:'Práctica de cálculo',learn:'Siguiente paso de la ruta',case_review:'Repasa tu caso'};
+const DAILY_VERSION='daily_session_v1',DAILY_MAX_REVIEWS=2,DAILY_LEARN_ANSWERS=3,DAILY_QUOTA_MARGIN=4,DAILY_LABELS={resume_repair:'Continuar la reparación abierta',review:'Repaso guardado',mixed:'Práctica variada',produce:'Práctica de cálculo',learn:'Siguiente paso de la ruta',case_review:'Repasa tu caso'};
 function dailyDate(at=now()){let d=new Date(at),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 function dailyDayNumber(at){let d=new Date(at);return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)}
 function dailyLowQuota(health){return Boolean(health)&&Number.isFinite(Number(health.daily_limit))&&Number.isFinite(Number(health.calls_today))&&Number(health.calls_today)>=Number(health.daily_limit)-DAILY_QUOTA_MARGIN}
 function backupStatusText(info){if(!info||info.has_backup!==true||info.recent!==true||typeof info.last_at!=='string')return 'Sin copia reciente';let d=new Date(info.last_at);if(!Number.isFinite(d.getTime()))return 'Sin copia reciente';let p=n=>String(n).padStart(2,'0');return 'Última copia: '+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+(info.verified===true?' · verificada':'')}
 function backupPanel(){const box=block('Copia de seguridad'),line=E('p','Cargando…');line.setAttribute?.('role','status');box.append(line,E('small','Se hace sola al iniciar el servidor, una vez al día, en una carpeta fuera del repositorio. Restaurar es un paso manual (docs/backup_v1.md).'));(async()=>{let info=null;try{let r=await fetch('/api/backup/status');info=r&&r.ok?await r.json():null}catch(e){info=null}line.textContent=backupStatusText(info)})()}
 async function fetchHealth(){try{let r=await fetch('/api/health');return r&&r.ok?await r.json():null}catch(e){return null}}
+// Lote 2b2 B: plan de unos 5 minutos. Hasta 2 repasos vencidos (los que sobran se dicen sin culpa, en extra_due);
+// un hueco para práctica (mixta o de cálculo en días pares, o el repaso de caso) solo si hay como máximo un repaso;
+// y siempre el avance del tema. Como máximo 3 bloques.
+function dailyDueReviews(goal,at=now()){const ids=new Set((goal.nodes||[]).map(n=>n.id));return reviewQueue(goal,at).offer.map(id=>(goal.reviews||[]).find(r=>r&&r.id===id)).filter(r=>r&&ids.has(r.id)&&r.due<=at)}
 function buildDailyPlan(goal,at=now(),opts={}){
  if((goal.contextStack||[]).length)return [{kind:'resume_repair',status:'pending'}];
- const plan=[],ids=new Set((goal.nodes||[]).map(n=>n.id)),due=reviewQueue(goal,at).offer.map(id=>(goal.reviews||[]).find(r=>r&&r.id===id)).filter(r=>r&&ids.has(r.id)&&r.due<=at).slice(0,DAILY_MAX_REVIEWS);
+ const plan=[],due=dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS);
  for(const r of due)plan.push({kind:'review',node_id:r.id,status:'pending'});
- if(!opts.lowQuota){
+ const caseDue=caseReviewDue(goal,at)[0];
+ if(caseDue&&due.length<=1)plan.push({kind:'case_review',case_id:caseDue.id,status:'pending'});// case_log_v1: ocupa el hueco de práctica; no llama al modelo
+ else if(!caseDue&&due.length<=1&&dailyDayNumber(at)%2===0&&!opts.lowQuota){
   let variant=null;
   if(dailyDayNumber(at)%3===0&&errorHuntAvailable(goal))variant='error_hunt';else if(compositionAvailable(goal))variant='composition';else if(mixedAvailable(goal))variant='discrimination';
   if(variant)plan.push({kind:'mixed',variant,status:'pending'});
-  if(productionAvailable(goal))plan.push({kind:'produce',node_id:mixedCandidates(goal,at)[0],status:'pending'});
+  else if(productionAvailable(goal))plan.push({kind:'produce',node_id:mixedCandidates(goal,at)[0],status:'pending'});
  }
- const caseDue=caseReviewDue(goal,at)[0];// case_log_v1: como máximo un repaso de caso por día; no llama al modelo, así que cabe con cuota baja
- if(caseDue)plan.push({kind:'case_review',case_id:caseDue.id,status:'pending'});
  plan.push({kind:'learn',status:'pending'});
  return plan
 }
@@ -24,7 +28,7 @@ function ensureDaily(goal,at=now(),opts={}){
  const date=dailyDate(at);if(goal.daily&&goal.daily.version===DAILY_VERSION&&goal.daily.date===date)return goal.daily;
  const plan=buildDailyPlan(goal,at,opts);goal.events=Array.isArray(goal.events)?goal.events:[];
  goal.events.push({type:'SESSION_PLAN',date,plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION});
- goal.daily={version:DAILY_VERSION,date,plan,index:0,low_quota:Boolean(opts.lowQuota),started_at:at};return goal.daily
+ goal.daily={version:DAILY_VERSION,date,plan,index:0,low_quota:Boolean(opts.lowQuota),started_at:at,round:1,extra_due:Math.max(0,dailyDueReviews(goal,at).length-plan.filter(b=>b.kind==='review').length)};return goal.daily
 }
 function dailyToday(goal,at=now()){return goal.daily&&goal.daily.version===DAILY_VERSION&&goal.daily.date===dailyDate(at)?goal.daily:null}
 function dailyCurrent(goal){let d=goal.daily;return d&&d.plan?d.plan[d.index]||null:null}
@@ -36,10 +40,19 @@ function dailySync(goal,at=now()){
  for(let guard=0;guard<d.plan.length;guard++){const b=dailyCurrent(goal);if(!b||b.status!=='pending')break;let done=false;
   if(b.kind==='review'){const r=(goal.reviews||[]).find(x=>x&&x.id===b.node_id);done=!r||r.due>at;if(r&&done&&(r.deferrals||[]).length&&(r.deferrals||[]).at(-1).to_due===r.due&&(r.deferrals||[]).some(x=>x&&x.at>=(d.started_at||0))&&!(r.answered_at>=(d.started_at||0))){b.status='skipped';b.note='deferred';dailyAdvance(d);changed=true;continue}}
   else if(b.kind==='case_review')done=caseReviewAnsweredToday(goal,b.case_id,at)||!caseReviewPending(goal,b.case_id,at)||caseReviewedToday(goal,at);
-  else if(b.kind==='learn'&&b.started_at)done=(goal.events||[]).some(e=>e&&e.type==='EVIDENCE'&&e.evidence_role==='learning'&&Number(e.timestamp)>=b.started_at);
+  else if(b.kind==='resume_repair')done=!topContext(goal);
+  else if(b.kind==='learn')done=Boolean(b.learn_end)||(Boolean(b.started_at)&&dailyLearnAnswers(goal,b)>=DAILY_LEARN_ANSWERS);
   if(!done)break;b.status='done';dailyAdvance(d);changed=true}
  return changed
 }
+// El bloque de aprendizaje termina por una señal guardada en el bloque: etapa por pasos terminada, tema cerrado,
+// «Dejar este tema» o «Seguir y volver otro día», o tres respuestas de aprendizaje del tema desde que empezó.
+function dailyLearnAnswers(goal,b){return (goal.events||[]).filter(e=>e&&e.type==='EVIDENCE'&&e.evidence_role==='learning'&&e.node_id===b.node_id&&Number(e.timestamp)>=b.started_at).length}
+function dailyLearnEnd(goal,reason){const b=dailyCurrent(goal);if(b&&b.kind==='learn'&&b.status==='pending'&&!b.learn_end)b.learn_end=reason;return Boolean(b&&b.learn_end)}
+// ¿Terminó el bloque en curso por sus señales? Si sí, devuelve true y el plan avanza (sin ejecutar nada).
+function dailyBlockEnded(goal,at=now()){const before=dailyCurrent(goal);if(!before)return false;dailySync(goal,at);return dailyCurrent(goal)!==before}
+// Lote 2b2 B: «Seguir otros 5 minutos» arma otra ronda corta el mismo día: hasta 2 repasos vencidos y el avance del tema.
+function dailyMore(goal,at=now()){const d=dailyToday(goal,at),round=(Number(d&&d.round)||1)+1;const plan=[...dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS).map(r=>({kind:'review',node_id:r.id,status:'pending'})),{kind:'learn',status:'pending'}];goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'SESSION_PLAN',date:dailyDate(at),plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION,round});goal.daily={version:DAILY_VERSION,date:dailyDate(at),plan,index:0,low_quota:Boolean(d&&d.low_quota),started_at:at,round,extra_due:Math.max(0,dailyDueReviews(goal,at).length-DAILY_MAX_REVIEWS)};save();return goal.daily}
 function dailySummary(goal,at=now()){
  const d=dailyToday(goal,at);if(!d)return null;const since=d.started_at||0,evs=goal.events||[];
  const correct=evs.filter(e=>e&&((e.type==='EVIDENCE'&&Number(e.timestamp)>=since)||(['COMPOSITION','CONFIRMATION'].includes(e.type)&&Number(e.at)>=since))&&resultStatus(e.result??e.status)==='CORRECT').length;
@@ -55,7 +68,7 @@ function dailyRun(goal){
  if(b.kind==='review'){if(!(goal.reviews||[]).some(r=>r&&r.id===b.node_id)){dailySync(goal);save();render();return false}goal.session.mode='REVIEW';goal.session.node=b.node_id;b.started_at=now();save();return go()}
  if(b.kind==='mixed'){const ok=b.variant==='error_hunt'?errorHuntAvailable(goal):b.variant==='composition'?compositionAvailable(goal):mixedAvailable(goal);if(!ok){note('Esta práctica ya no está disponible; la saltamos.',true);return false}startMixed(goal,b.variant==='discrimination'?'discrimination':b.variant);return go()}
  if(b.kind==='produce'){if(!productionAvailable(goal)){note('Esta práctica ya no está disponible; la saltamos.',true);return false}startProduction(goal);return go()}
- if(b.kind==='learn'){b.started_at=now();save();chooseNext(goal);return true}
+ if(b.kind==='learn'){b.started_at=now();save();chooseNext(goal);b.node_id=goal.session?.node||null;return true}
  return false
 }
 // Lote 2b2 A: un solo destino al terminar una actividad de la sesión de hoy. dailyTurn decide: si el bloque en curso
@@ -85,7 +98,7 @@ function dailyPanel(box,goal,opts={}){
  else if(!b){const sum=dailySummary(goal);box.append(E('p',`Sesión de hoy completa. Repasos hechos: ${sum.reviews_done}. Aciertos: ${sum.correct}.${sum.skipped?' Bloques saltados: '+sum.skipped+'.':''}${sum.next_review?' Próximo repaso: '+sum.next_review+'.':''}`));sessionCloseCard(box,goal)}
  return true
 }
-async function session(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);let s=goal.session;if(goal.placement?.summary_pending&&!topContext(goal)){placementSummaryView(goal);return}if(goal.placement&&PLACEMENT_ACTIVE_STATES.has(goal.placement.status)&&!topContext(goal)){await placementSession(goal);return}if(goal.challenge&&goal.challenge.status&&!topContext(goal)){await challengeSession(goal);return}if(goal.beto&&goal.beto.status&&!topContext(goal)){await betoSession(goal);return}if(goal.production&&goal.production.status&&!topContext(goal)){await productionSession(goal);return}if(goal.mixed&&goal.mixed.status&&!topContext(goal)){await mixedSession(goal);return}if(s.mode==='DIAGNOSTIC'&&(!s.tutor_decision||s.tutor_decision.node_id!==s.node)){chooseNext(goal,{reselect:true});return}app.replaceChildren();studyPut=null;setStudyMode(false);topicHintCard(goal);let b=E('section'),action=nextLearningAction(goal);b.className='box activity-panel study-panel';app.append(b);let studyMenuEl=studyMenu(goal);b.studyMenu=studyMenuEl;b.append(studyMenuEl);studyPut=studyMenuEl;setStudyMode(true);if((milestoneActive(goal)||closureActive(goal))&&!topContext(goal)){topicClosureScreen(b,goal);return}let why=E('details'),attachWhy=()=>{if(why.children.length>1&&!why.attached){why.attached=true;studyMenuEl.put(why)}};why.className='why';why.append(E('summary','Por qué esta actividad'));if(s.brief_mode)b.append(E('p','Sesión breve: '+(s.brief_reason||'continuar el punto pendiente de mayor prioridad.')),B('Pausar y volver a la ruta',()=>pauseBrief(goal),true));
+async function session(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);let s=goal.session;if(!topContext(goal)&&!milestoneActive(goal)&&!closureActive(goal)&&dailyBlockEnded(goal)){save();dailyNext(goal);return}if(goal.placement?.summary_pending&&!topContext(goal)){placementSummaryView(goal);return}if(goal.placement&&PLACEMENT_ACTIVE_STATES.has(goal.placement.status)&&!topContext(goal)){await placementSession(goal);return}if(goal.challenge&&goal.challenge.status&&!topContext(goal)){await challengeSession(goal);return}if(goal.beto&&goal.beto.status&&!topContext(goal)){await betoSession(goal);return}if(goal.production&&goal.production.status&&!topContext(goal)){await productionSession(goal);return}if(goal.mixed&&goal.mixed.status&&!topContext(goal)){await mixedSession(goal);return}if(s.mode==='DIAGNOSTIC'&&(!s.tutor_decision||s.tutor_decision.node_id!==s.node)){chooseNext(goal,{reselect:true});return}app.replaceChildren();studyPut=null;setStudyMode(false);topicHintCard(goal);let b=E('section'),action=nextLearningAction(goal);b.className='box activity-panel study-panel';app.append(b);let studyMenuEl=studyMenu(goal);b.studyMenu=studyMenuEl;b.append(studyMenuEl);studyPut=studyMenuEl;setStudyMode(true);if((milestoneActive(goal)||closureActive(goal))&&!topContext(goal)){topicClosureScreen(b,goal);return}let why=E('details'),attachWhy=()=>{if(why.children.length>1&&!why.attached){why.attached=true;studyMenuEl.put(why)}};why.className='why';why.append(E('summary','Por qué esta actividad'));if(s.brief_mode)b.append(E('p','Sesión breve: '+(s.brief_reason||'continuar el punto pendiente de mayor prioridad.')),B('Pausar y volver a la ruta',()=>pauseBrief(goal),true));
 if(pendingRepairDiagnosisPanel(b,goal))return;
 tutorExplanation(why,goal);
 if(s.mode==='DIAGNOSTIC'){let n=goal.nodes.find(n=>n.id===s.node)||nextNode(goal);if(!n){b.append(E('p','Por ahora recorrimos esta ruta. Las dimensiones pendientes siguen visibles: puedes comprobarlas desde la cobertura sin repetir todas las lecciones.'));return}s.node=n.id;save();lessonProgressView(b,goal,n);attachWhy();let p=b.appendChild(X('p',`Antes de avanzar, veamos si ya conoces «${n.name}». Si nunca lo has visto, te lo enseño.`));renderQuestion(b,n.probe,n.id,'DIAGNOSTIC','diagnostic_probe');b.append(B('No sé; enséñamelo',()=>{let activity=activityContract(n.probe,n.id,'diagnostic_probe');record(goal,n.id,'DIAGNOSTIC','No sé',{status:'UNKNOWN',error_type:'lack_of_exposure'},0,activity,newId('attempt'));startTeach(goal,n.id)},true));return}

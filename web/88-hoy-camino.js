@@ -13,7 +13,7 @@ function hoyInProgress(goal){if(dailyToday(goal))return true;if(!goal.session?.n
 function hoyBlockedByPractice(goal){return Boolean((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active')||(goal.challenge&&goal.challenge.status==='active'))}
 function hoyStart(goal){
  if(!dailyToday(goal)&&hoyInProgress(goal)){page='session';render();return}
- if(dailyToday(goal)){dailySync(goal);save();if(topContext(goal)||hoyBlockedByPractice(goal)){page='session';render();return}for(let guard=0;guard<10&&dailyCurrent(goal);guard++){const cur=dailyCurrent(goal);if(dailyRun(goal))return;if(dailyCurrent(goal)===cur&&cur.status==='pending'){dailySkip(goal);save()}}if(!dailyCurrent(goal)){page='session';chooseNext(goal);return}page='session';render();return}
+ if(dailyToday(goal)){dailySync(goal);save();if(topContext(goal)||hoyBlockedByPractice(goal)){page='session';render();return}for(let guard=0;guard<10&&dailyCurrent(goal);guard++){const cur=dailyCurrent(goal);if(dailyRun(goal))return;if(dailyCurrent(goal)===cur&&cur.status==='pending'){dailySkip(goal);save()}}if(!dailyCurrent(goal)){page='session_close';render();return}page='session';render();return}
  task('Preparando tu sesión…',async()=>{const health=await fetchHealth();ensureDaily(goal,now(),{lowQuota:dailyLowQuota(health)});dailySync(goal);save()}).then(()=>{if(goal!==g())return;if(dailyRun(goal))return;page='session';render()});
 }
 function dashboard(){

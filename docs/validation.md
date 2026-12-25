@@ -945,3 +945,11 @@ Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obli
 - Llamadas: repaso correcto, práctica mezclada y de cálculo al terminar, cierre de tema («Seguir»), «Continuar» tras las tres comprobaciones, «Seguir y volver otro día», «Seguir con otro tema» y el límite de intentos por tema.
 - `tests/daily_next.test.js` fija la regla pura (bloque hecho → cierre; bloque pendiente → sigue; bloque no ejecutable → se salta). Mutación comprobada: forzar la vuelta a la actividad hace fallar la prueba.
 - Nota: el primer día del recorrido de navegador no crea sesión de hoy (entra por el diagnóstico), así que su cierre de tema vuelve a Hoy. La comprobación de navegador del cierre se hace en el segundo día, desde «Empezar · unos 5 minutos».
+
+## Lote 2b2 B: plan de unos 5 minutos
+
+- `buildDailyPlan` (web/85): hasta 2 repasos; el hueco de práctica solo con ≤1 repaso y en días pares (o el repaso de caso); siempre el avance. `goal.daily.extra_due` cuenta los repasos que sobran.
+- Cambio de literales en `tests/daily_session.test.js`: con dos repasos vencidos el plan pasa de `[review, review, mixed, produce, learn]` a `[review, review, learn]` (regla nueva de B, no un debilitamiento). Los casos de práctica usan ahora un repaso y un día par, y las secuencias de `endMixed`/`endProduction` usan un plan manual.
+- El bloque de aprendizaje ya no termina con una respuesta: `learn_end` (`steps`, `closed`, `left`) o tres respuestas de aprendizaje del tema.
+- `tests/daily_session.test.js` y `tests/daily_next.test.js` cubren la regla. En `browser_flow` (día siguiente) la sesión se conduce hasta «Sesión de hoy: cerrada». Mutación comprobada: quitar la señal de «Dejar este tema» hace fallar el recorrido.
+- «Seguir otros 5 minutos» (`dailyMore`) crea la ronda 2 del día; cubierto en `tests/daily_session.test.js`.

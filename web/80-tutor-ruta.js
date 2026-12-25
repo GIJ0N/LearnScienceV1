@@ -79,7 +79,7 @@ function waitForDelayed(goal){goal.session.node=null;goal.session.mode='DIAGNOST
 function continuePending(goal){
  if(topContext(goal))return false;
  const id=goal.session.node;if(id){goal.events.push({type:'CURRICULUM_CONTINUED',node_id:id,pending_dimensions:pendingEvidenceDimensions(goal,id).map(d=>d.id),at:Date.now(),policy_version:TUTOR_POLICY_VERSION});schedule(goal,id)}
- goal.session.confirmation=null;goal.session.mode='DIAGNOSTIC';goal.session.node=null;goal.session.target_dimension=null;save();page='dashboard';render();return true
+ goal.session.confirmation=null;goal.session.mode='DIAGNOSTIC';goal.session.node=null;goal.session.target_dimension=null;dailyLearnEnd(goal,'left');save();if(dailyBlockEnded(goal)){dailyNext(goal);return true}page='dashboard';render();return true
 }
 function tutorExplanation(box,goal){const d=goal.session.tutor_decision;if(!d||d.node_id!==goal.session.node)return;box.append(E('p','Ahora te conviene: '+({CONFIRM:'comprobar',CHALLENGE:'un desafío',REVIEW:'recuperar lo aprendido',REPAIR:'reparar un error',PREREQUISITE:'reforzar un prerrequisito',SCAFFOLD:'practicar con apoyo gradual',TEACH:'aprender con un ejemplo',INTRODUCE:'explorar una habilidad',RESUME_REPAIR:'retomar la reparación',GUIDED:'practicar con apoyo',INDEPENDENT:'intentar sin ayuda',INTEGRATE:'integrar lo aprendido'}[d.action]||'continuar')+(d.target_dimension?' · '+humanLabel(d.target_dimension):'')),X('p','Por qué: '+humanReason(d.reason)),E('small',d.after))}
 

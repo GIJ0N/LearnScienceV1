@@ -31,6 +31,6 @@ function sessionCloseCard(box,goal,at=now()){
  sec.append(X('p',cans.length?'Lo que ya puedes hacer: '+cans.join('. ')+'.':'Hoy trabajaste en '+(focus?.name||goal.goal)+'.'),E('p',closeProof(goal,at)));
  sec.append(E('p',t?(t.prompt?'Mañana: '+t.prompt:'Mañana: '+t.topic):'Mañana: lo siguiente de tu ruta.'));
  const when=E('div');sec.append(when);closeWhenBlock(when,goal,at);
- sec.append(B('Hasta mañana',()=>{page='dashboard';render()}),B('Seguir otros 5 minutos',()=>{page='session';chooseNext(goal,{reselect:true});render()},true));
+ sec.append(B('Hasta mañana',()=>{page='dashboard';render()}),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));
  box.append(sec);return sec
 }

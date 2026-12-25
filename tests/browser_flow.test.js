@@ -757,6 +757,23 @@ async function main() {
       await waitVisible(next.getByText(/Bien|Correcto|Todavía|Vas bien|Falta|falta/).first(), 'resultado del repaso', 25000);
       const despues = (await callsOf(url))['/api/evaluate'] || 0;
       assert.ok(despues > antes, 'el repaso no llamó a /api/evaluate (antes ' + antes + ', después ' + despues + ')');
+      // Lote 2b2 A/B: la sesión de hoy avanza sola por sus bloques y termina en su cierre (no en Hoy).
+      const cerrada = next.getByText('Sesión de hoy: cerrada');
+      for (let k = 0; k < 25 && !(await cerrada.count()); k++) {
+        const sig = next.getByRole('button', { name: /^(Siguiente|Continuar)$/ });
+        if (await sig.count() && await sig.first().isVisible()) { await tap(sig.first()); await next.waitForTimeout(300); continue; }
+        const caja2 = next.locator('textarea:not([disabled])').first();
+        if (await caja2.count() && await btn(next, 'Responder').count()) { await tap(caja2); await caja2.fill('La carga del polvo atrae el polvo hacia la pieza conectada a tierra.'); await tap(btn(next, 'Responder')); await waitVisible(btn(next, 'Siguiente').or(btn(next, 'Continuar')).or(cerrada), 'resultado de la actividad del día', 25000); continue; }
+        const op2 = next.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).first();
+        if (await op2.count() && await btn(next, 'Responder').count()) { await tap(op2); await tap(btn(next, 'Responder')); await waitVisible(btn(next, 'Siguiente').or(btn(next, 'Continuar')).or(cerrada), 'resultado de la opción del día', 25000); continue; }
+        await tap(next.locator('.study-menu > summary'));
+        await tap(btn(next, 'Dejar este tema por ahora'));
+      }
+      await waitVisible(cerrada, 'Sesión de hoy: cerrada al terminar el plan', 25000);
+      await shot(next, '9_cierre_sesion_dia_siguiente');
+      assert.ok(await next.getByText(/Lo que ya puedes hacer|Hoy trabajaste en/).count() >= 1, 'el cierre no dice qué se trabajó');
+      assert.equal(await next.locator('.study-menu').count(), 0, 'el cierre de sesión no muestra el menú de estudio');
+      await tap(btn(next, 'Hasta mañana'));
     });
 
     // Mi camino y Más: todo lo que sale del inicio sigue alcanzable desde aquí.
