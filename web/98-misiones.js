@@ -94,9 +94,14 @@ function missionPredictScreen(box,goal,rec){
   const plan=E('textarea'),predict=E('textarea');
   plan.placeholder='Una frase, en tus palabras (obligatorio).';plan.maxLength=MISSION_MAX.plan;plan.value=rec.plan||'';
   predict.placeholder='Escribe lo que crees que pasará (obligatorio).';predict.maxLength=MISSION_MAX.predict;predict.value=rec.predicted||'';
-  box.append(E('p',rec.mission.observe));
-  if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
-  box.append(E('p',rec.mission.plan_q),plan,E('p',rec.mission.predict_q),predict);
+  // Lote 3d 1 y 4b: la instrucción completa y el aviso de trabajo van aquí; el espaciado y las cajas son lo justo para que quepa.
+  const para=t=>{const q=E('p',t);if(q.style){q.style.lineHeight='1.45';q.style.margin='8px 0'}return q};
+  const instr=[para(rec.mission.observe)];if(rec.place==='trabajo')instr.push(para(MISSION_WORKPLACE_TEXT));
+  // Las cajas empiezan con una fila y crecen con el texto (como el caso rápido): la pantalla cabe sin perder lo que se escribe.
+  const grow=ta=>{if(ta.style&&ta.scrollHeight){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}};
+  for(const ta of [plan,predict]){ta.rows=1;if(ta.style)ta.style.minHeight='64px';ta.addEventListener('input',()=>grow(ta))}
+  box.append(...instr,para(rec.mission.plan_q),plan,para(rec.mission.predict_q),predict);
+  for(const ta of [plan,predict])grow(ta);
   for(const ta of [plan,predict])ta.addEventListener('input',()=>{if(statusEl?.textContent?.startsWith('Escribe tu'))note('')});
   box.append(B('Guardar mi predicción',()=>{
     const p1=String(plan.value||'').trim(),p2=String(predict.value||'').trim();
@@ -106,7 +111,6 @@ function missionPredictScreen(box,goal,rec){
     missionEvent(goal,'MISSION_PREDICTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='do';save();render();
   }));
   box.append(B('Ahora no',()=>{missionSetVerdict(goal,rec,'not_done');page='dashboard';render()},true));
-  box.append(missionLeaveButton(goal,rec));
 }
 function missionDoScreen(box,goal,rec){
   box.append(E('h3',rec.mission.title));
@@ -114,7 +118,7 @@ function missionDoScreen(box,goal,rec){
   box.append(E('p',rec.mission.report));
   if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
-  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}),B('Volver a Hoy',()=>{page='dashboard';render()},true));box.append(fila,missionLeaveButton(goal,rec));
+  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}));const salida=E('div');salida.className='close-actions pair';salida.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));box.append(fila,salida);
 }
 function missionReportScreen(box,goal,rec){
   box.append(E('h3','¿Qué viste?'));
