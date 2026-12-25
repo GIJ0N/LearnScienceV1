@@ -4,15 +4,15 @@
 const CASE_QUICK_NOT_SURE='No sé todavía';
 let caseQuickUI=null;// {goalId, prefill: {what, why}, missionId}
 function caseQuickGoto(goalId,opts={}){caseQuickUI={goalId,prefill:opts.prefill||{},missionId:opts.missionId||null};page='caso_rapido';render()}
-function caseQuickFields(what,why){
+function caseQuickFields(what,why,origin=null){
   const unknown=why.trim()===CASE_QUICK_NOT_SURE;
-  return {title:what.trim().slice(0,80),symptom:what.trim(),root_cause:unknown?'':why.trim(),root_cause_unknown:unknown,node_ids:[]};
+  return {title:what.trim().slice(0,80),symptom:what.trim(),root_cause:unknown?'':why.trim(),root_cause_unknown:unknown,node_ids:[],origin:origin==='mission'?'mission':null};
 }
 function caseQuickView(){
   const goal=store.goals.find(x=>x&&x.id===caseQuickUI?.goalId);
   if(!goal){page='home';render();return}
   const box=studyBlock(goal,'Caso rápido');
-  box.append(E('small','No escribas nombres ni datos confidenciales. Se guarda solo en tu servidor.'));
+  box.append(E('small','No escribas nombres ni datos confidenciales. Se guarda en tu servidor. Solo se envía a la IA si después eliges «Profundizar con el tutor».'));
   const what=E('textarea'),why=E('textarea');
   what.maxLength=CASE_LOG_LIMITS.symptom;why.maxLength=CASE_LOG_LIMITS.root_cause;
   for(const ta of [what,why])if(ta.style)ta.style.minHeight='52px';
@@ -28,7 +28,7 @@ function caseQuickView(){
     const w=what.value.trim(),c=why.value.trim();
     if(!w){note('Escribe qué pasó para guardar el caso.',true);return null}
     if(!c){note('Escribe qué crees que lo causó, o «No sé todavía».',true);return null}
-    const fields=caseQuickFields(w,c);
+    const fields=caseQuickFields(w,c,caseQuickUI.missionId?'mission':null);
     const rec=caseLogAdd(goal,fields);
     if(caseQuickUI.missionId){
       const mission=missionList(goal).find(r=>r.id===caseQuickUI.missionId);
@@ -37,10 +37,10 @@ function caseQuickView(){
     return rec;
   };
   box.append(B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}}));
-  const row=E('div');row.className='close-actions';
+  const row=E('div');row.className='close-actions pair';
   row.append(B('Completar',()=>{
     const w=what.value.trim(),c=why.value.trim();
-    bitacoraUI={goalId:goal.id,caseId:null,prefill:{title:w.slice(0,80),symptom:w,root_cause:c===CASE_QUICK_NOT_SURE?'':c,root_cause_unknown:c===CASE_QUICK_NOT_SURE}};
+    bitacoraUI={goalId:goal.id,caseId:null,prefill:{title:w.slice(0,80),symptom:w,root_cause:c===CASE_QUICK_NOT_SURE?'':c,root_cause_unknown:c===CASE_QUICK_NOT_SURE,origin:caseQuickUI.missionId?'mission':null}};
     page='bitacora_form';render();
   },true),B('Cancelar',()=>{page='dashboard';render()},true));
   box.append(row);

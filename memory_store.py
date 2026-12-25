@@ -455,6 +455,8 @@ def _sanitize_case_log(goal, allowed_nodes):
     for event in events:
         if isinstance(event, dict) and str(event.get("type") or "").startswith("CASE_"):
             event["creates_evidence"] = False
+    # Lote 3d, punto 3: un caso nacido de una misión se marca con origin y también por su evento de misión; importar sin la marca no la quita.
+    mission_cases = {e.get("case_id") for e in events if isinstance(e, dict) and e.get("type") == "MISSION_CASE_SAVED" and isinstance(e.get("case_id"), str)}
     raw = goal.get("case_log")
     if raw is None:
         return
@@ -481,6 +483,7 @@ def _sanitize_case_log(goal, allowed_nodes):
         rec["node_ids"] = ids[:CASE_LOG_NODES_MAX]
         rec["debrief"] = _clean_case_debrief(item.get("debrief"))
         rec["review"] = _clean_case_review(item.get("review"))
+        rec["origin"] = "mission" if (item.get("origin") == "mission" or case_id in mission_cases) else None
         rec["archived"] = item.get("archived") is True
         archived_at = item.get("archived_at")
         rec["archived_at"] = archived_at if isinstance(archived_at, (int, float)) and not isinstance(archived_at, bool) else None

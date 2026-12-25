@@ -64,7 +64,7 @@ details.worked-example{margin:12px 0;padding:8px 14px;border:1px solid var(--lin
 /* lote 1b: resultado de opciones (color + símbolo), menú de estudio «⋯», inicio «Hoy», plegado de «Piensa en voz alta». */
 .option-card.is-right{border-color:var(--go);background:var(--good-bg);color:var(--ink);font-weight:700}.option-card.is-wrong{border-color:var(--bad);background:var(--bad-bg);color:var(--ink);font-weight:700}.option-card.is-answer{border-color:var(--go);color:var(--ink);font-weight:700}.option-card:disabled{opacity:1;cursor:default}.option-tag{display:block;margin-top:4px;font-size:.88rem;color:var(--ink)}
 details.think-aloud{margin:10px 0;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--unknown-bg)}details.think-aloud summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
-.study-panel{position:relative}.study-panel .activity-kicker{margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.study-menu{float:right;margin:0 0 6px 8px;z-index:4}.study-menu>summary{list-style:none;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:700;font-size:1.25rem}.study-menu>summary::-webkit-details-marker{display:none}.session-close{margin-top:12px;padding-top:0}.session-close h3{margin:0 0 6px}.session-close p,.session-close small{margin:3px 0;line-height:1.35}.session-close>p,.session-close>div{margin:0 0 14px}.session-close .close-group{margin:0 0 14px}.session-close .close-group>p{margin:0 0 4px}.session-close .close-item{margin:0 0 4px}.session-close .close-proof{margin:0}.session-close>:last-child{margin-bottom:0}.session-close .close-hours{display:flex;flex-wrap:wrap;gap:4px}.session-close .close-hours button{flex:1 1 auto;width:auto;margin:2px 0;white-space:nowrap}.session-close .close-actions{display:grid;gap:8px}.session-close .close-actions button{width:100%;margin:0}.session-close .link-quiet{width:auto;background:none;border:0;box-shadow:none;text-decoration:underline;min-height:44px;margin:0;padding:6px 4px}
+.study-panel{position:relative}.study-panel .activity-kicker{margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.study-menu{float:right;margin:0 0 6px 8px;z-index:4}.study-menu>summary{list-style:none;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:700;font-size:1.25rem}.study-menu>summary::-webkit-details-marker{display:none}.session-close{margin-top:12px;padding-top:0}.session-close h3{margin:0 0 6px}.session-close p,.session-close small{margin:3px 0;line-height:1.35}.session-close>p,.session-close>div{margin:0 0 14px}.session-close .close-group{margin:0 0 14px}.session-close .close-group>p{margin:0 0 4px}.session-close .close-item{margin:0 0 4px}.session-close .close-proof{margin:0}.session-close>:last-child{margin-bottom:0}.session-close .close-hours{display:flex;flex-wrap:wrap;gap:4px}.session-close .close-hours button{flex:1 1 auto;width:auto;margin:2px 0;white-space:nowrap}.session-close .close-actions{display:grid;gap:8px}.close-actions.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.session-close .close-actions button{width:100%;margin:0}.session-close .link-quiet{width:auto;background:none;border:0;box-shadow:none;text-decoration:underline;min-height:44px;margin:0;padding:6px 4px}
 .study-menu-extras{display:grid;gap:8px}.study-menu[open]{position:absolute;top:12px;right:12px;min-width:min(86vw,300px);padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}.study-menu[open] button{display:block;width:100%;margin:4px 0;text-align:left}
 .hoy{padding:22px}body.study-mode main>h1,body.study-mode main>p{display:none}body.study-mode #status{position:static}.hoy h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:clamp(1.35rem,4vw,1.8rem);margin:0 0 .35rem}.hoy>p:first-of-type{margin:.2rem 0 .9rem;color:var(--ink);font-size:1.05rem}.hoy>button{min-height:52px;font-size:1.08rem}.hoy-camino{margin:14px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--unknown-bg)}.hoy-camino p{margin:.2rem 0;max-width:68ch}.hoy-links{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.hoy-links button{margin:2px 0}
 /* lote 1b2: barra inferior fija de tres pestañas; cabecera mínima; lema solo al crear perfil; color de acierto ≤250 ms; espera discreta. */
@@ -3242,7 +3242,7 @@ const CASE_DEBRIEF_LIMITS=Object.freeze({question:200,answer:600,lesson:160});
 const CASE_REVIEW_OFFSETS=Object.freeze([3,10,30]),CASE_REVIEW_NO_DAYS=3;
 const CASE_REVIEW_RESULTS=Object.freeze({lo_recorde:'Lo recordé',parcial:'Parcial',no:'No'});
 const CASE_RECOMMENDED_PROFILES=Object.freeze(['engineering','science','conceptual']);
-const CASE_LOG_NOTICE='No escribas nombres de personas, clientes ni datos confidenciales. Tus casos se guardan solo en tu servidor.';
+const CASE_LOG_NOTICE='No escribas nombres de personas, clientes ni datos confidenciales. Se guarda en tu servidor. Solo se envía a la IA si después eliges «Profundizar con el tutor».';
 const CASE_FIELD_LABELS=Object.freeze([['title','Título del caso'],['symptom','Qué se observó (síntoma)'],['context','Contexto: línea, producto, condiciones'],['expected','Qué esperaba que pasara'],['hypotheses','Hipótesis que consideré'],['tests','Pruebas que hice y qué salió'],['root_cause','Causa raíz'],['action','Acción o solución'],['would_change','Qué haría distinto']]);
 let bitacoraUI=null;
 
@@ -3279,14 +3279,14 @@ function caseReviewStart(fields,at){return fields.root_cause?{registered:caseLog
 function caseLogAdd(goal,input,at=now()){
   if(caseLogActive(goal).length>=CASE_LOG_MAX)throw Error(`Esta meta ya tiene ${CASE_LOG_MAX} casos activos; usa «Archivar casos antiguos» o borra alguno antes de registrar otro.`);
   const fields=caseLogClean(input,goal);
-  const rec={id:newId('case'),created_at:at,updated_at:at,...fields,archived:false,archived_at:null,debrief:null,review:caseReviewStart(fields,at)};
+  const rec={id:newId('case'),created_at:at,updated_at:at,...fields,origin:input?.origin==='mission'?'mission':null,archived:false,archived_at:null,debrief:null,review:caseReviewStart(fields,at)};
   goal.case_log=[...caseLogList(goal),rec];
   caseLogEvent(goal,'CASE_LOGGED',{case_id:rec.id},at);
   return rec;
 }
 function caseLogEdit(goal,id,input,at=now()){
   const old=caseFind(goal,id),fields=caseLogClean(input,goal);
-  const rec={...old,...fields,updated_at:at,review:fields.root_cause?(old.review||caseReviewStart(fields,at)):null};
+  const rec={...old,...fields,origin:old.origin==='mission'?'mission':null,updated_at:at,review:fields.root_cause?(old.review||caseReviewStart(fields,at)):null};
   goal.case_log=caseLogList(goal).map(r=>r.id===id?rec:r);
   caseLogEvent(goal,'CASE_EDITED',{case_id:id},at);
   return rec;
@@ -3373,7 +3373,7 @@ function caseDebriefLessons(goal,id,lessons,at=now()){
 }
 // Peticiones al servidor. El caso viaja como dato; el servidor valida perfil, meta y cada respuesta del modelo.
 function caseLogPayload(goal,rec){
-  return {goal_id:goal.id,domain_profile:domainProfileOf(goal),case:{title:rec.title,symptom:rec.symptom,context:rec.context,expected:rec.expected,hypotheses:rec.hypotheses,tests:rec.tests,root_cause:rec.root_cause,action:rec.action,would_change:rec.would_change,node_ids:[...(rec.node_ids||[])]}};
+  return {goal_id:goal.id,domain_profile:domainProfileOf(goal),case:{id:rec.id,origin:rec.origin==='mission'?'mission':null,title:rec.title,symptom:rec.symptom,context:rec.context,expected:rec.expected,hypotheses:rec.hypotheses,tests:rec.tests,root_cause:rec.root_cause,action:rec.action,would_change:rec.would_change,node_ids:[...(rec.node_ids||[])]}};
 }
 async function caseDebriefRequest(goal,rec){let d=await api('/api/case-log/debrief',caseLogPayload(goal,rec));if(!Array.isArray(d?.questions))throw Error('El tutor no devolvió preguntas.');return d.questions}
 async function caseCloseRequest(goal,rec,questions,answers){let d=await api('/api/case-log/close',{...caseLogPayload(goal,rec),questions:[...questions],answers:[...answers]});if(!Array.isArray(d?.lessons))throw Error('El tutor no devolvió lecciones.');return d.lessons}
@@ -3446,16 +3446,29 @@ function bitacoraFormView(){
     try{
       let input={node_ids:picks.filter(c=>c.checked).map(c=>c.value),root_cause_unknown:unknown.checked};
       for(let key of Object.keys(CASE_LOG_LIMITS))input[key]=fields[key].value;
+      input.origin=ui.prefill?.origin==='mission'?'mission':null;
       let rec=existing?caseLogEdit(goal,existing.id,input):caseLogAdd(goal,input);
       save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id});
     }catch(e){note(e.message||String(e),true)}
   }),B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
 }
+// Confirmación propia antes de enviar: muestra qué texto del caso sale a Gemini. Nada sale hasta «Enviar al tutor».
+function caseDebriefConfirm(goal,rec){
+  const panel=E('div');panel.className='close-actions';
+  panel.append(E('p','Esto envía el texto de tu caso a Gemini (Google).'),E('p','Se enviará exactamente esto:'));
+  for(const [key,label] of CASE_FIELD_LABELS)if(rec[key])panel.append(E('small',label+': '+rec[key]));
+  const temas=(rec.node_ids||[]).map(id=>(goal.nodes||[]).find(n=>n.id===id)?.name).filter(Boolean);
+  if(temas.length)panel.append(E('small','Temas relacionados: '+temas.join('; ')));
+  panel.append(B('Enviar al tutor',async()=>{try{let qs=await caseDebriefRequest(goal,rec);caseDebriefQuestions(goal,rec.id,qs,now());save();render()}catch(e){note(e.message||String(e),true)}}),B('Cancelar',()=>render(),true));
+  return panel;
+}
 function caseDebriefPanel(box,goal,rec){
   let d=rec.debrief;
   if(!d){
+    if(rec.origin==='mission'){box.append(E('small','Este caso viene de una misión: no se envía a la IA.'));return}
     box.append(E('small','El tutor hace 2 o 3 preguntas sobre el caso. Tu caso ya está guardado aunque esto falle.'));
-    box.append(B('Profundizar con el tutor',async()=>{try{let qs=await caseDebriefRequest(goal,rec);caseDebriefQuestions(goal,rec.id,qs,now());save();render()}catch(e){note(e.message||String(e),true)}}),E('p','Esto envía el texto de tu caso a Gemini (Google).'));
+    const go=B('Profundizar con el tutor',()=>{go.remove();box.append(caseDebriefConfirm(goal,rec))});
+    box.append(go);
     return;
   }
   box.append(E('p','Debrief'));
@@ -3512,7 +3525,7 @@ function caseReviewView(){
 }
 
 function setBitacoraUIForTests(value){bitacoraUI=value;return bitacoraUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{CASE_LOG_VERSION,CASE_LOG_MAX,CASE_LOG_LIMITS,CASE_DEBRIEF_LIMITS,CASE_REVIEW_OFFSETS,CASE_REVIEW_RESULTS,caseLogList,caseLogActive,caseLogArchived,caseLogArchiveOld,caseLogRestore,caseLogClean,caseLogAdd,caseLogEdit,caseLogDelete,caseRelatedCount,caseReviewDue,caseReviewAnswer,caseReviewedToday,caseReviewAnsweredToday,caseReviewPending,caseDebriefQuestions,caseDebriefAnswers,caseDebriefLessons,caseDebriefRequest,caseCloseRequest,caseLogPayload,caseLogCard,caseRelatedLine,buildDailyPlan,ensureDaily,dailySync,dailyRun,dailyDate,bitacoraView,bitacoraFormView,bitacoraDetailView,caseReviewView,setBitacoraUIForTests});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{caseDebriefPanel,CASE_LOG_VERSION,CASE_LOG_MAX,CASE_LOG_LIMITS,CASE_DEBRIEF_LIMITS,CASE_REVIEW_OFFSETS,CASE_REVIEW_RESULTS,caseLogList,caseLogActive,caseLogArchived,caseLogArchiveOld,caseLogRestore,caseLogClean,caseLogAdd,caseLogEdit,caseLogDelete,caseRelatedCount,caseReviewDue,caseReviewAnswer,caseReviewedToday,caseReviewAnsweredToday,caseReviewPending,caseDebriefQuestions,caseDebriefAnswers,caseDebriefLessons,caseDebriefRequest,caseCloseRequest,caseLogPayload,caseLogCard,caseRelatedLine,buildDailyPlan,ensureDaily,dailySync,dailyRun,dailyDate,bitacoraView,bitacoraFormView,bitacoraDetailView,caseReviewView,setBitacoraUIForTests});}
 // system_model_v1 (cliente): modelo causal del sistema por meta y preguntas «¿qué pasa si…?».
 // El modelo lo propone el tutor, pero su clave es «del modelo»: nada de esto crea EVIDENCE, cobertura, repasos ni calendario.
 // Las predicciones son comprensión del sistema (práctica): se registran como SYSTEM_PREDICTION con creates_evidence:false.
@@ -4537,7 +4550,7 @@ const MISSION_VERSION='field_mission_v1',MISSION_PLACES=['trabajo','casa','ningu
 const MISSION_PLACE_LABELS={trabajo:'En mi trabajo',casa:'En casa o en la calle',ninguno:'Todavía en ningún lado'};
 const MISSION_PLACE_QUESTION='¿Dónde usarás esto?';
 const MISSION_WORKPLACE_TEXT='Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono.';
-const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes se queda en tu PC.';
+const MISSION_PHONE_TEXT='Puedes contarlo al salir.',MISSION_NO_NAMES='No escribas nombres ni datos confidenciales. Lo que escribes no se envía a la IA.';
 const MISSION_VERDICT_LABELS={as_expected:'Pasó lo que esperaba',partly:'En parte',different:'Fue distinto',not_done:'No pude hacerla'};
 const MISSION_DAY_MS=86400000,MISSION_EXPIRE_MS=14*MISSION_DAY_MS,MISSION_OFFER_GAP_MS=3*MISSION_DAY_MS,MISSION_MAX={plan:120,predict:400,report:600,why:300};
 let missionUI=null;// {goalId, recId, step: place|offer|predict|do|report|compare, offer: {node_id,place,mission,changes}|null}
@@ -4690,15 +4703,15 @@ if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{mi
 const CASE_QUICK_NOT_SURE='No sé todavía';
 let caseQuickUI=null;// {goalId, prefill: {what, why}, missionId}
 function caseQuickGoto(goalId,opts={}){caseQuickUI={goalId,prefill:opts.prefill||{},missionId:opts.missionId||null};page='caso_rapido';render()}
-function caseQuickFields(what,why){
+function caseQuickFields(what,why,origin=null){
   const unknown=why.trim()===CASE_QUICK_NOT_SURE;
-  return {title:what.trim().slice(0,80),symptom:what.trim(),root_cause:unknown?'':why.trim(),root_cause_unknown:unknown,node_ids:[]};
+  return {title:what.trim().slice(0,80),symptom:what.trim(),root_cause:unknown?'':why.trim(),root_cause_unknown:unknown,node_ids:[],origin:origin==='mission'?'mission':null};
 }
 function caseQuickView(){
   const goal=store.goals.find(x=>x&&x.id===caseQuickUI?.goalId);
   if(!goal){page='home';render();return}
   const box=studyBlock(goal,'Caso rápido');
-  box.append(E('small','No escribas nombres ni datos confidenciales. Se guarda solo en tu servidor.'));
+  box.append(E('small','No escribas nombres ni datos confidenciales. Se guarda en tu servidor. Solo se envía a la IA si después eliges «Profundizar con el tutor».'));
   const what=E('textarea'),why=E('textarea');
   what.maxLength=CASE_LOG_LIMITS.symptom;why.maxLength=CASE_LOG_LIMITS.root_cause;
   for(const ta of [what,why])if(ta.style)ta.style.minHeight='52px';
@@ -4714,7 +4727,7 @@ function caseQuickView(){
     const w=what.value.trim(),c=why.value.trim();
     if(!w){note('Escribe qué pasó para guardar el caso.',true);return null}
     if(!c){note('Escribe qué crees que lo causó, o «No sé todavía».',true);return null}
-    const fields=caseQuickFields(w,c);
+    const fields=caseQuickFields(w,c,caseQuickUI.missionId?'mission':null);
     const rec=caseLogAdd(goal,fields);
     if(caseQuickUI.missionId){
       const mission=missionList(goal).find(r=>r.id===caseQuickUI.missionId);
@@ -4723,10 +4736,10 @@ function caseQuickView(){
     return rec;
   };
   box.append(B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}}));
-  const row=E('div');row.className='close-actions';
+  const row=E('div');row.className='close-actions pair';
   row.append(B('Completar',()=>{
     const w=what.value.trim(),c=why.value.trim();
-    bitacoraUI={goalId:goal.id,caseId:null,prefill:{title:w.slice(0,80),symptom:w,root_cause:c===CASE_QUICK_NOT_SURE?'':c,root_cause_unknown:c===CASE_QUICK_NOT_SURE}};
+    bitacoraUI={goalId:goal.id,caseId:null,prefill:{title:w.slice(0,80),symptom:w,root_cause:c===CASE_QUICK_NOT_SURE?'':c,root_cause_unknown:c===CASE_QUICK_NOT_SURE,origin:caseQuickUI.missionId?'mission':null}};
     page='bitacora_form';render();
   },true),B('Cancelar',()=>{page='dashboard';render()},true));
   box.append(row);

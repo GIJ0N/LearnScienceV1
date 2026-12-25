@@ -129,6 +129,34 @@ async function main() {
     assert.equal(g.missions[0].verdict, null, 'no es un veredicto');
   });
 
+  const CASE_FIELDS = { title: 'Aceite en la pieza', symptom: 'Mancha en la pieza 4', context: '', expected: '', hypotheses: '', tests: '', root_cause: '', action: '', would_change: '', node_ids: ['n1'], archived: false };
+  await check('un caso nacido de una misión no ofrece «Profundizar» y lo dice', () => {
+    requests = [];
+    const box = sec();
+    policy.caseDebriefPanel(box, goal(), { id: 'cm1', origin: 'mission', ...CASE_FIELDS, debrief: null });
+    const t = allText(box);
+    assert.ok(t.includes('Este caso viene de una misión: no se envía a la IA.'));
+    assert.equal(t.includes('Profundizar con el tutor'), false, 'sin botón de envío');
+    assert.equal(requests.length, 0);
+  });
+  await check('un caso normal pide confirmación, con el texto que saldrá, antes de enviar nada', () => {
+    requests = [];
+    const box = sec();
+    policy.caseDebriefPanel(box, goal(), { id: 'cn1', ...CASE_FIELDS, debrief: null });
+    const deepen = box.children.find(c => c.textContent === 'Profundizar con el tutor');
+    assert.ok(deepen, 'el botón existe');
+    deepen.onclick();
+    const t = allText(box);
+    assert.ok(t.includes('Esto envía el texto de tu caso a Gemini (Google).'), 'aviso de envío');
+    assert.ok(t.includes('Aceite en la pieza') && t.includes('Mancha en la pieza 4'), 'se ve el texto que sale');
+    assert.ok(t.includes('Enviar al tutor'), 'confirmación propia');
+    assert.equal(requests.length, 0, 'nada sale hasta confirmar');
+  });
+  await check('el caso rápido de una misión se marca como nacido de la misión', () => {
+    assert.equal(policy.caseQuickFields('Algo', 'Otra cosa', 'mission').origin, 'mission');
+    assert.notEqual(policy.caseQuickFields('Algo', 'Otra cosa').origin, 'mission', 'un caso rápido normal no lleva la marca');
+  });
+
   await check('aceptar la misión crea un registro abierto y solo eventos MISSION_* sin evidencia', () => {
     const g = goal();
     const before = footprint(g);

@@ -14,6 +14,17 @@ CASE_LABELS = (('title', 'Título'), ('symptom', 'Qué se observó'), ('context'
                ('action', 'Acción o solución'), ('would_change', 'Qué haría distinto'))
 
 
+MISSION_CASE_REFUSED = 'Este caso viene de una misión: no se envía a la IA.'
+
+
+def _from_mission(raw, goal):
+    """Lote 3d, punto 3: la marca del servidor manda. Un cliente que omite origin no la quita: se mira el caso guardado."""
+    if raw.get('origin') == 'mission':
+        return True
+    stored = [c for c in goal.get('case_log') or [] if isinstance(c, dict) and c.get('id') == raw.get('id')]
+    return any(c.get('origin') == 'mission' for c in stored)
+
+
 def _context(data):
     profile_id = core.compact(data.get('profile_id'), 80)
     goal_id = core.compact(data.get('goal_id'), 100)
@@ -23,6 +34,8 @@ def _context(data):
     raw = data.get('case')
     if not isinstance(raw, dict):
         raise ValueError('El caso llegó incompleto.')
+    if _from_mission(raw, goal):
+        raise ValueError(MISSION_CASE_REFUSED)  # antes de cualquier llamada al modelo
     fields = {key: core.compact(raw.get(key), limit) for key, limit in CASE_LOG_LIMITS.items()}
     if not fields['title'] or not fields['symptom']:
         raise ValueError('El caso necesita título y síntoma para pedir el debrief.')

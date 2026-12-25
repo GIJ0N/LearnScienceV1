@@ -345,5 +345,53 @@ class StoreRules(Base):
         self.assertIn('case_log', exported)
 
 
+
+
+class MissionPrivacy(Base):
+    """Lote 3d, punto 3: un caso nacido de una misión no sale a la IA. La garantía está en el servidor."""
+
+    def _save_goal(self, cases=(), events=()):
+        self.mem.save(self.pid, {'goals': [{
+            'id': 'g1', 'profile_id': self.pid, 'goal': GOAL, 'context': '', 'depth': 'solido', 'domain_profile': 'engineering',
+            'nodes': [{'id': 'n1', 'name': 'Gas de protección', 'outcome': 'Diagnosticar gas', 'level': 0,
+                       'prerequisites': [], 'kind': 'concept', 'probe': {'prompt': 'p', 'reference': 'r', 'kind': 'explanation'}}],
+            'coverage': [], 'learner': {}, 'lessons': {}, 'reviews': [], 'events': list(events), 'case_log': list(cases)}]})
+
+    def stored(self):
+        return self.mem.load(self.pid)['store']['goals'][0]['case_log']
+
+    def test_debrief_refuses_a_mission_case_without_calling_the_model(self):
+        with patch.object(app, 'gemini', side_effect=AssertionError('no debe llamarse')) as g:
+            with self.assertRaisesRegex(ValueError, 'no se envía a la IA'):
+                bitacora.case_debrief(self.payload(case=case(origin='mission')))
+        self.assertEqual(g.call_count, 0)
+
+    def test_close_refuses_a_mission_case_without_calling_the_model(self):
+        with patch.object(app, 'gemini', side_effect=AssertionError('no debe llamarse')) as g:
+            with self.assertRaisesRegex(ValueError, 'no se envía a la IA'):
+                bitacora.case_close(self.payload(case=case(origin='mission'), questions=['¿Qué viste primero?'], answers=['Nada.']))
+        self.assertEqual(g.call_count, 0)
+
+    def test_stored_mission_mark_wins_over_a_client_that_omits_it(self):
+        self._save_goal(cases=[{**case(id='cm'), 'origin': 'mission', 'archived': False}])
+        with patch.object(app, 'gemini', side_effect=AssertionError('no debe llamarse')) as g:
+            with self.assertRaisesRegex(ValueError, 'no se envía a la IA'):
+                bitacora.case_debrief(self.payload(case=case(id='cm')))  # el cliente no manda origin
+        self.assertEqual(g.call_count, 0)
+
+    def test_the_mark_survives_save_and_reload(self):
+        self._save_goal(cases=[{**case(id='c1'), 'origin': 'mission', 'archived': False}])
+        self.assertEqual(self.stored()[0]['origin'], 'mission')
+
+    def test_importing_without_the_mark_does_not_remove_it_when_the_mission_recorded_the_case(self):
+        event = {'type': 'MISSION_CASE_SAVED', 'node_id': 'n1', 'mission_id': 'm1', 'case_id': 'c2', 'creates_evidence': False, 'at': 1}
+        self._save_goal(cases=[{**case(id='c2'), 'archived': False}], events=[event])
+        self.assertEqual(self.stored()[0]['origin'], 'mission')
+
+    def test_a_normal_case_is_not_marked(self):
+        self._save_goal(cases=[{**case(id='c3'), 'archived': False}])
+        self.assertIn(self.stored()[0].get('origin'), (None, ''))
+
+
 if __name__ == '__main__':
     unittest.main()

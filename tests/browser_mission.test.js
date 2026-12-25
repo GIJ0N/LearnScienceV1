@@ -206,6 +206,8 @@ async function main() {
     const hecha = await visibleTexts(page);
     assert.ok(hecha.some(t => t.includes(WORK_TEXT)), 'en el lugar de trabajo siempre se ve el texto fijo de seguridad');
     assert.ok(hecha.some(t => t.includes('Puedes contarlo al salir.')), 'se dice que el teléfono no hace falta en el lugar');
+    // Lote 3d, punto 3: el texto de la misión dice que lo escrito no sale a la IA.
+    assert.ok(hecha.some(t => t.includes('Lo que escribes no se envía a la IA.')), 'la misión dice que lo escrito no se envía a la IA');
     report.push(['misión', await shot(page, '5_mision')]);
 
     // 7. El día 1 no se reporta: la misión queda abierta y vuelve el día siguiente
@@ -268,6 +270,7 @@ async function main() {
     await waitVisible(next.getByText('¿Qué pasó?', { exact: true }), 'caso rápido');
     const caso = await visibleTexts(next);
     assert.ok(caso.includes('¿Qué pasó?') && caso.includes('¿Qué crees que lo causó?'), 'dos campos: qué pasó y qué lo causó');
+    assert.ok(caso.some(t => t.includes('Se guarda en tu servidor.') && t.includes('Solo se envía a la IA si después eliges «Profundizar con el tutor».')), 'el caso rápido dice qué sale y cuándo');
     const cajas = await next.evaluate(() => [...document.querySelectorAll('textarea')].filter(t => t.getClientRects().length).map(t => ({ sh: t.scrollHeight, ch: t.clientHeight })));
     assert.ok(cajas.length >= 2 && cajas.every(c => c.sh <= c.ch + 2), 'las cajas del caso rápido crecen con el texto prellenado: ' + JSON.stringify(cajas));
     report.push(['caso rápido', await shot(next, '8_caso_rapido')]);
@@ -275,6 +278,27 @@ async function main() {
     await btn(next, 'Guardar caso').click();
     await waitVisible(next.getByText('Esperaba: Creo que', { exact: false }).first(), 'caso guardado');
     await next.waitForTimeout(800);
+    // Lote 3d, punto 3: un caso nacido de una misión no tiene botón de envío a la IA, y el servidor lo rechazaría.
+    const casoMision = await visibleTexts(next);
+    assert.ok(casoMision.includes('Este caso viene de una misión: no se envía a la IA.'), 'el caso de misión lo dice');
+    assert.equal(casoMision.includes('Profundizar con el tutor'), false, 'el caso de misión no ofrece Profundizar');
+    // Un caso normal: «Profundizar» pide confirmación con el texto que saldrá, y cancelar no envía nada.
+    await btn(next, 'Volver a mis casos').click();
+    await btn(next, 'Registrar un caso real').click();
+    await waitVisible(next.locator('textarea').first(), 'formulario de caso normal');
+    await next.locator('input').first().fill('Caso normal de prueba');
+    await next.locator('textarea').nth(0).fill('Caso normal de prueba: pieza mal cubierta.');
+    await btn(next, 'Guardar caso').click();
+    await waitVisible(btn(next, 'Profundizar con el tutor'), 'Profundizar en un caso normal');
+    const antesDeProfundizar = (await modelCalls(url)).total;
+    await btn(next, 'Profundizar con el tutor').click();
+    await waitVisible(btn(next, 'Enviar al tutor'), 'confirmación antes de enviar');
+    const confirmacion = await visibleTexts(next);
+    assert.ok(confirmacion.includes('Esto envía el texto de tu caso a Gemini (Google).'), 'la confirmación dice que se envía a Gemini');
+    assert.ok(confirmacion.some(t => t.includes('Caso normal de prueba: pieza mal cubierta.')), 'la confirmación muestra el texto que sale');
+    await btn(next, 'Cancelar').click();
+    await waitVisible(btn(next, 'Profundizar con el tutor'), 'Cancelar devuelve al botón');
+    assert.equal((await modelCalls(url)).total, antesDeProfundizar, 'cancelar no llama al modelo');
     await next.getByRole('button', { name: /Mi camino/ }).click().catch(() => {});
     await next.waitForTimeout(800);
     const camino = await visibleTexts(next);

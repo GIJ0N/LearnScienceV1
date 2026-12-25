@@ -7,7 +7,7 @@ const CASE_DEBRIEF_LIMITS=Object.freeze({question:200,answer:600,lesson:160});
 const CASE_REVIEW_OFFSETS=Object.freeze([3,10,30]),CASE_REVIEW_NO_DAYS=3;
 const CASE_REVIEW_RESULTS=Object.freeze({lo_recorde:'Lo recordé',parcial:'Parcial',no:'No'});
 const CASE_RECOMMENDED_PROFILES=Object.freeze(['engineering','science','conceptual']);
-const CASE_LOG_NOTICE='No escribas nombres de personas, clientes ni datos confidenciales. Tus casos se guardan solo en tu servidor.';
+const CASE_LOG_NOTICE='No escribas nombres de personas, clientes ni datos confidenciales. Se guarda en tu servidor. Solo se envía a la IA si después eliges «Profundizar con el tutor».';
 const CASE_FIELD_LABELS=Object.freeze([['title','Título del caso'],['symptom','Qué se observó (síntoma)'],['context','Contexto: línea, producto, condiciones'],['expected','Qué esperaba que pasara'],['hypotheses','Hipótesis que consideré'],['tests','Pruebas que hice y qué salió'],['root_cause','Causa raíz'],['action','Acción o solución'],['would_change','Qué haría distinto']]);
 let bitacoraUI=null;
 
@@ -44,14 +44,14 @@ function caseReviewStart(fields,at){return fields.root_cause?{registered:caseLog
 function caseLogAdd(goal,input,at=now()){
   if(caseLogActive(goal).length>=CASE_LOG_MAX)throw Error(`Esta meta ya tiene ${CASE_LOG_MAX} casos activos; usa «Archivar casos antiguos» o borra alguno antes de registrar otro.`);
   const fields=caseLogClean(input,goal);
-  const rec={id:newId('case'),created_at:at,updated_at:at,...fields,archived:false,archived_at:null,debrief:null,review:caseReviewStart(fields,at)};
+  const rec={id:newId('case'),created_at:at,updated_at:at,...fields,origin:input?.origin==='mission'?'mission':null,archived:false,archived_at:null,debrief:null,review:caseReviewStart(fields,at)};
   goal.case_log=[...caseLogList(goal),rec];
   caseLogEvent(goal,'CASE_LOGGED',{case_id:rec.id},at);
   return rec;
 }
 function caseLogEdit(goal,id,input,at=now()){
   const old=caseFind(goal,id),fields=caseLogClean(input,goal);
-  const rec={...old,...fields,updated_at:at,review:fields.root_cause?(old.review||caseReviewStart(fields,at)):null};
+  const rec={...old,...fields,origin:old.origin==='mission'?'mission':null,updated_at:at,review:fields.root_cause?(old.review||caseReviewStart(fields,at)):null};
   goal.case_log=caseLogList(goal).map(r=>r.id===id?rec:r);
   caseLogEvent(goal,'CASE_EDITED',{case_id:id},at);
   return rec;
@@ -138,7 +138,7 @@ function caseDebriefLessons(goal,id,lessons,at=now()){
 }
 // Peticiones al servidor. El caso viaja como dato; el servidor valida perfil, meta y cada respuesta del modelo.
 function caseLogPayload(goal,rec){
-  return {goal_id:goal.id,domain_profile:domainProfileOf(goal),case:{title:rec.title,symptom:rec.symptom,context:rec.context,expected:rec.expected,hypotheses:rec.hypotheses,tests:rec.tests,root_cause:rec.root_cause,action:rec.action,would_change:rec.would_change,node_ids:[...(rec.node_ids||[])]}};
+  return {goal_id:goal.id,domain_profile:domainProfileOf(goal),case:{id:rec.id,origin:rec.origin==='mission'?'mission':null,title:rec.title,symptom:rec.symptom,context:rec.context,expected:rec.expected,hypotheses:rec.hypotheses,tests:rec.tests,root_cause:rec.root_cause,action:rec.action,would_change:rec.would_change,node_ids:[...(rec.node_ids||[])]}};
 }
 async function caseDebriefRequest(goal,rec){let d=await api('/api/case-log/debrief',caseLogPayload(goal,rec));if(!Array.isArray(d?.questions))throw Error('El tutor no devolvió preguntas.');return d.questions}
 async function caseCloseRequest(goal,rec,questions,answers){let d=await api('/api/case-log/close',{...caseLogPayload(goal,rec),questions:[...questions],answers:[...answers]});if(!Array.isArray(d?.lessons))throw Error('El tutor no devolvió lecciones.');return d.lessons}
@@ -211,16 +211,29 @@ function bitacoraFormView(){
     try{
       let input={node_ids:picks.filter(c=>c.checked).map(c=>c.value),root_cause_unknown:unknown.checked};
       for(let key of Object.keys(CASE_LOG_LIMITS))input[key]=fields[key].value;
+      input.origin=ui.prefill?.origin==='mission'?'mission':null;
       let rec=existing?caseLogEdit(goal,existing.id,input):caseLogAdd(goal,input);
       save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id});
     }catch(e){note(e.message||String(e),true)}
   }),B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
 }
+// Confirmación propia antes de enviar: muestra qué texto del caso sale a Gemini. Nada sale hasta «Enviar al tutor».
+function caseDebriefConfirm(goal,rec){
+  const panel=E('div');panel.className='close-actions';
+  panel.append(E('p','Esto envía el texto de tu caso a Gemini (Google).'),E('p','Se enviará exactamente esto:'));
+  for(const [key,label] of CASE_FIELD_LABELS)if(rec[key])panel.append(E('small',label+': '+rec[key]));
+  const temas=(rec.node_ids||[]).map(id=>(goal.nodes||[]).find(n=>n.id===id)?.name).filter(Boolean);
+  if(temas.length)panel.append(E('small','Temas relacionados: '+temas.join('; ')));
+  panel.append(B('Enviar al tutor',async()=>{try{let qs=await caseDebriefRequest(goal,rec);caseDebriefQuestions(goal,rec.id,qs,now());save();render()}catch(e){note(e.message||String(e),true)}}),B('Cancelar',()=>render(),true));
+  return panel;
+}
 function caseDebriefPanel(box,goal,rec){
   let d=rec.debrief;
   if(!d){
+    if(rec.origin==='mission'){box.append(E('small','Este caso viene de una misión: no se envía a la IA.'));return}
     box.append(E('small','El tutor hace 2 o 3 preguntas sobre el caso. Tu caso ya está guardado aunque esto falle.'));
-    box.append(B('Profundizar con el tutor',async()=>{try{let qs=await caseDebriefRequest(goal,rec);caseDebriefQuestions(goal,rec.id,qs,now());save();render()}catch(e){note(e.message||String(e),true)}}),E('p','Esto envía el texto de tu caso a Gemini (Google).'));
+    const go=B('Profundizar con el tutor',()=>{go.remove();box.append(caseDebriefConfirm(goal,rec))});
+    box.append(go);
     return;
   }
   box.append(E('p','Debrief'));
@@ -277,4 +290,4 @@ function caseReviewView(){
 }
 
 function setBitacoraUIForTests(value){bitacoraUI=value;return bitacoraUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{CASE_LOG_VERSION,CASE_LOG_MAX,CASE_LOG_LIMITS,CASE_DEBRIEF_LIMITS,CASE_REVIEW_OFFSETS,CASE_REVIEW_RESULTS,caseLogList,caseLogActive,caseLogArchived,caseLogArchiveOld,caseLogRestore,caseLogClean,caseLogAdd,caseLogEdit,caseLogDelete,caseRelatedCount,caseReviewDue,caseReviewAnswer,caseReviewedToday,caseReviewAnsweredToday,caseReviewPending,caseDebriefQuestions,caseDebriefAnswers,caseDebriefLessons,caseDebriefRequest,caseCloseRequest,caseLogPayload,caseLogCard,caseRelatedLine,buildDailyPlan,ensureDaily,dailySync,dailyRun,dailyDate,bitacoraView,bitacoraFormView,bitacoraDetailView,caseReviewView,setBitacoraUIForTests});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{caseDebriefPanel,CASE_LOG_VERSION,CASE_LOG_MAX,CASE_LOG_LIMITS,CASE_DEBRIEF_LIMITS,CASE_REVIEW_OFFSETS,CASE_REVIEW_RESULTS,caseLogList,caseLogActive,caseLogArchived,caseLogArchiveOld,caseLogRestore,caseLogClean,caseLogAdd,caseLogEdit,caseLogDelete,caseRelatedCount,caseReviewDue,caseReviewAnswer,caseReviewedToday,caseReviewAnsweredToday,caseReviewPending,caseDebriefQuestions,caseDebriefAnswers,caseDebriefLessons,caseDebriefRequest,caseCloseRequest,caseLogPayload,caseLogCard,caseRelatedLine,buildDailyPlan,ensureDaily,dailySync,dailyRun,dailyDate,bitacoraView,bitacoraFormView,bitacoraDetailView,caseReviewView,setBitacoraUIForTests});}
