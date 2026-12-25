@@ -277,6 +277,7 @@ async function responderRapida(page, veredictos) {
     veredictos.push(texto);
     if (texto === 'No coincide.') {
       await waitVisible(page.getByText(/^Idea a revisar: /), '«Idea a revisar» tras una respuesta incorrecta', 5000);
+      await shot(page, '2c_respuesta_rapida_fallada');
     }
     await shot(page, '2c_respuesta_rapida');
     await btn(page, 'Siguiente').or(btn(page, 'Ver el cierre')).first().click();

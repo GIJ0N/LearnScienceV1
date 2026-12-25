@@ -1134,3 +1134,21 @@ Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido
 - Causa: `tools/serve_flow_demo.py` servía siempre la misma comprobación por tema. La app rechaza una comprobación repetida (`REPEATED_CONFIRMATION`) y la recarga de «Tengo prisa» descarta enunciados repetidos (punto 13). El producto hacía lo correcto; el simulador no ofrecía otro ángulo.
 - Corrección en el simulador: (a) `_review` sirve otra pregunta del tema si la del tema ya figura en la lista de preguntas previas del prompt, y un último respaldo distinto por intento; (b) `_placement` en peticiones de «Tengo prisa» da «Caso distinto: …» cuando el enunciado ya está en «No repitas estos enunciados», con incorrectas tan largas como la correcta (la validación de calidad no la delata). Comprobado con los 12 temas del simulador.
 - No cambia ninguna aserción de `browser_prisa`: la reserva sigue esperando tres preguntas tras tres días.
+
+### Lote 2e: estado final
+
+| Bloque | Estado | Prueba |
+|---|---|---|
+| A 11 (mutaciones) | hecho: 8 mutaciones, todas detectadas y restauradas | `tests/lote2e_guards.test.js`; tabla arriba |
+| A 12 (fallos en días) | parcial: fallo el primer día hecho; día normal (+3) y repaso con otro vencido (+9) pendientes | `tests/browser_days.test.js` |
+| A 13 («Tengo prisa» con tres) | hecho | `tests/brief_quick_backend.test.py`, `tests/brief_quick.test.js` |
+| A 14 (repaso hecho en tema saltado) | parcial: prueba de Node; recorrido de navegador pendiente | `tests/lote2e_guards.test.js` |
+| A 15 (detalles 2c) | hecho | `tests/brief_quick.test.js`, `tests/lote2e_guards.test.js` |
+| B (evidencia de navegador 4 y 9) | pendiente: no hay recorrido de espera de confirmación ni de caso práctico con «⋯» | — |
+| B (fallo previo de browser_prisa) | arreglado en el simulador (ver arriba) | `tests/browser_prisa.test.js` |
+| C (detalles de las capturas 2d) | hecho | `tests/lote2e_guards.test.js` |
+| D (capturas) | parcial: 2c (pregunta, respuesta acertada y fallada, cierre rápido, Hoy sin cuota con y sin reserva; claro y oscuro donde se tomó). Pendientes: práctica con «⋯» abierto, espera de confirmación, cierre rápido y Hoy sin cuota en oscuro sin reserva | `SHOTS_DIR=/home/claude/lotes/shots_2d` |
+| E (CI y repeticiones) | hecho: `run_ci` 212/212 antes del último cambio de captura; `browser_flow`, `browser_days` y `browser_prisa` cinco veces cada uno, todas en código 0 | ver commit final |
+
+- Tests existentes cambiados: `tests/daily_target.test.js` (quitada la aserción de `dailyGoalPanel`, función borrada); `tests/brief_quick.test.js` y `tests/browser_prisa.test.js` (literales de 2c: «Pregunta N de M», «límite gratis de la IA»). No se debilitó ninguna aserción de evidencia.
+- Un cambio de texto de prueba del simulador (`tools/serve_flow_demo.py`) para que las comprobaciones y las recargas den otro ángulo cuando la app repite (ver «fallo previo de browser_prisa»).
