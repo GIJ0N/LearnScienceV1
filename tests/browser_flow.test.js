@@ -736,7 +736,6 @@ async function main() {
       }
       await waitVisible(cierre, 'cierre con aciertos: «Listo por hoy ✓»', 15000);
       assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en/).count() >= 1, 'el cierre con aciertos no dice qué se acertó');
-      await shot(page, '21_cierre_con_aciertos');
       await tap(btn(page, 'Terminar'));
       await waitVisible(page.getByText('Listo por hoy ✓'), 'Hoy con el día listo tras el cierre con aciertos', 15000);
     });
@@ -817,7 +816,9 @@ async function main() {
         } catch (e) { /* la pantalla cambió entre la comprobación y el clic: se vuelve a mirar */ }
       }
       await waitVisible(cerrada, 'Listo por hoy ✓ al terminar el plan', 25000);
-      await shot(next, '9_cierre_sesion_dia_siguiente');
+      // Lote 2b4 5: captura 21 = cierre con al menos un acierto sin ayuda (día siguiente).
+      assert.ok(await next.getByText(/sin ayuda$/).count() >= 1, 'el cierre con aciertos debe mostrar un logro sin ayuda');
+      await shot(next, '21_cierre_con_aciertos');
       // Lote 2b2 C: «¿Cuándo?» en dos toques (hora) o el aviso ya configurado; luego Hoy dice que el día está listo.
       const cuando = next.getByText('¿A qué hora vuelves?');
       if (await cuando.count()) await tap(btn(next, '20:00'));
