@@ -36,7 +36,7 @@ os.environ.setdefault('DAILY_CALL_LIMIT', '500')
 
 import app_legacy as app  # noqa: E402
 from memory_store import DurableMemory, LocalDatabaseServerLock  # noqa: E402
-from learnscience import autentico, comun, core, diagnostico, ejemplos, mapa, misiones, practica, reparacion  # noqa: E402
+from learnscience import autentico, comun, core, diagnostico, ejemplos, mapa, practica, reparacion  # noqa: E402
 
 TOPIC = 'Pintura electrostática en polvo'
 CALLS = {}
@@ -505,17 +505,6 @@ def _repair_teaching(prompt):
 
 
 
-# field_mission_v1: respuesta simulada del modelo (solo mode, thing y detail). Cada llamada alterna los huecos para que «Otra» cambie.
-_MISSION_TURN = [0]
-
-
-def _mission(prompt=''):
-    _MISSION_TURN[0] += 1
-    if _MISSION_TURN[0] % 2:
-        return {'mode': 'observar', 'thing': 'las esquinas de la pieza', 'detail': 'el espesor del polvo'}
-    return {'mode': 'preguntar', 'thing': 'el curado del horno', 'detail': 'la temperatura final'}
-
-
 def _lesson_polvo():
     return {
         'explanation': 'En la pintura electrostática el polvo lleva carga eléctrica y la pieza, conectada a tierra, la atrae. '
@@ -853,8 +842,6 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
         return _production_judge(prompt)
     if schema is practica.PROD_SCHEMA:
         return _numeric_problem()
-    if schema is misiones.MISSION_SCHEMA:
-        return _mission(prompt)
     if schema is reparacion.BETO_START_SCHEMA:
         return _beto_start()
     if schema is reparacion.BETO_TURN_SCHEMA:
