@@ -103,16 +103,18 @@ class BriefQuick(unittest.TestCase):
 
     # 5. Un ítem visto no se repite en 7 días; a partir del día 8 vuelve a estar disponible.
     def test_seen_items_do_not_repeat_for_seven_days(self):
+        # Lote 2f 5: una pregunta sin responder se vuelve a mostrar hasta responderla; una respondida no vuelve.
         self.refill()
         first = [i['item_id'] for i in rapida.brief_next(self.payload())['items']]
         again = [i['item_id'] for i in rapida.brief_next(self.payload())['items']]
-        self.assertEqual(again, [], 'las tres vistas no se repiten en el mismo periodo')
+        self.assertEqual(again, first, 'sin responder, las mismas preguntas siguen en la reserva')
+        for item in rapida.brief_next(self.payload())['items']:
+            key, _ = self.key_and_wrong(item)
+            rapida.brief_answer(self.payload(item_id=item['item_id'], selected_option_id=key))
         now = _time.time_ns()
-        with patch('learnscience.rapida.time.time_ns', return_value=now + 6 * DAY_NS):
-            self.assertEqual(rapida.brief_next(self.payload())['items'], [], 'a los 6 días sigue sin repetirse')
         with patch('learnscience.rapida.time.time_ns', return_value=now + 8 * DAY_NS):
-            back = [i['item_id'] for i in rapida.brief_next(self.payload())['items']]
-        self.assertEqual(sorted(back), sorted(first), 'a los 8 días vuelven')
+            back = [i['item_id'] for i in rapida.brief_next(self.payload())['items'] if i['item_id'] in first]
+        self.assertEqual(back, [], 'una pregunta respondida no vuelve, ni a los 8 días')
 
     # 6. Responder: acierto, fallo con su porqué; sin escritura de evidencia.
     def test_answer_grades_with_key_and_writes_no_evidence(self):
@@ -126,6 +128,38 @@ class BriefQuick(unittest.TestCase):
         self.assertEqual(self.events_snapshot(), before, 'la sesión rápida no escribe intentos ni respuestas de diagnóstico')
         again = rapida.brief_answer(self.payload(item_id=item['item_id'], selected_option_id=wrong))
         self.assertEqual(again['status'], 'CORRECT', 'un reintento devuelve el mismo resultado (idempotente)')
+
+    # Lote 2f 3 (reescrito en 2f 5): una pregunta respondida no vuelve a servirse, así que no puede calificarse con
+    # una respuesta vieja. Un reintento de la misma respuesta devuelve el resultado guardado.
+    def test_answered_item_is_not_served_again_and_keeps_its_result(self):
+        self.refill()
+        now = _time.time_ns()
+        first = rapida.brief_next(self.payload())['items'][0]
+        key, wrong = self.key_and_wrong(first)
+        ok = rapida.brief_answer(self.payload(item_id=first['item_id'], selected_option_id=key))
+        self.assertEqual(ok['status'], 'CORRECT')
+        with patch('learnscience.rapida.time.time_ns', return_value=now + 8 * DAY_NS):
+            served = [i for i in rapida.brief_next(self.payload())['items'] if i['item_id'] == first['item_id']]
+            self.assertEqual(served, [], 'una pregunta respondida no vuelve a servirse')
+            again = rapida.brief_answer(self.payload(item_id=first['item_id'], selected_option_id=wrong))
+        self.assertEqual(again['status'], 'CORRECT', 'un reintento devuelve el resultado guardado (idempotente)')
+
+    # Lote 2f 5: la reserva no se congela. Las preguntas ya respondidas se retiran al rellenar, así que tras
+    # contestar la reserva vuelve a llenarse (antes, 12 preguntas guardadas bloqueaban el relleno para siempre).
+    def test_refill_is_not_frozen_by_answered_items(self):
+        self.model_items = [raw_item('a', prompt='Pregunta uno (a)'), raw_item('b', prompt='Pregunta dos (b)'), raw_item('c', prompt='Pregunta tres (c)'), raw_item('a', prompt='Pregunta cuatro (a)'), raw_item('b', prompt='Pregunta cinco (b)'), raw_item('c', prompt='Pregunta seis (c)')]
+        self.assertEqual(self.refill()['added'], 6)
+        for ronda in range(3):
+            while True:  # responde todo lo que se sirva hasta que no quede nada que servir
+                served = rapida.brief_next(self.payload())['items']
+                if not served:
+                    break
+                for item in served:
+                    key, _ = self.key_and_wrong(item)
+                    rapida.brief_answer(self.payload(item_id=item['item_id'], selected_option_id=key))
+            self.model_items = [raw_item('a', prompt=f'Ronda {ronda} nueva a'), raw_item('b', prompt=f'Ronda {ronda} nueva b'), raw_item('c', prompt=f'Ronda {ronda} nueva c'), raw_item('a', prompt=f'Ronda {ronda} nueva d'), raw_item('b', prompt=f'Ronda {ronda} nueva e'), raw_item('c', prompt=f'Ronda {ronda} nueva f')]
+            result = self.refill()
+            self.assertEqual(result.get('added'), 6, f'tras responder la reserva debe volver a llenarse (ronda {ronda}): {result}')
 
     def test_wrong_answer_shows_saved_why(self):
         self.refill()
@@ -163,13 +197,16 @@ class BriefQuick(unittest.TestCase):
 
     # 9. La reserva nunca pasa de BRIEF_MAX: con preguntas vistas se rellena hasta el tope y luego se para.
     def test_reserve_never_exceeds_limit(self):
+        # Lote 2f 5: la reserva cuenta solo las preguntas sin responder; las respondidas se retiran al rellenar.
         for i in range(6):
             self.model_items = [raw_item(n, prompt='Pregunta ' + str(i) + n + ' sobre el tema ' + n) for n in 'abc']
             self.refill()
-            rapida.brief_next(self.payload())  # las vistas dejan de contar como reserva durante 7 días
-        stored = self.memory.load_brief_items(self.profile, self.goal)
-        self.assertLessEqual(len(stored), rapida.BRIEF_MAX)
-        self.assertEqual(len(stored), rapida.BRIEF_MAX, 'con reserva agotada se llega al tope')
+            for item in rapida.brief_next(self.payload())['items']:
+                key, _ = self.key_and_wrong(item)
+                rapida.brief_answer(self.payload(item_id=item['item_id'], selected_option_id=key))
+            open_items = [i for i in self.memory.load_brief_items(self.profile, self.goal) if i['result'] is None]
+            self.assertLessEqual(len(open_items), rapida.BRIEF_MAX)
+        self.assertEqual(len(open_items), 0, 'tras responder todo no quedan preguntas abiertas')
 
 
     # Lote 2e 13: una llamada pide hasta seis preguntas, con varios ángulos por tema y sin repetir enunciados.

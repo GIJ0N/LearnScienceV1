@@ -43,14 +43,15 @@ function teachingOpen(goal){
  const s=goal&&goal.session;if(!s)return false;
  const ids=new Set((goal.nodes||[]).map(n=>n.id)),gone=id=>Boolean(id)&&!ids.has(id);let changed=false;
  const drop=key=>{s[key]=null;changed=true};
- if(s.direct&&(gone(s.direct.node_id)||s.direct.status==='repeat'||!String(s.direct.question?.prompt||'').trim()))drop('direct');
- if(s.short_offer&&gone(s.short_offer.node_id))drop('short_offer');
- if(s.visit_close&&gone(s.visit_close.node_id))drop('visit_close');
- if(s.stuck&&gone(s.stuck.node_id))drop('stuck');
+ // Lote 2f 1: un objeto de enseñanza es obsoleto solo si su nodo no existe o ya no es el de la sesión (s.node).
+ // Nunca se compara con el bloque del plan: el tema que se retoma desde Mi camino puede no ser el bloque de hoy.
+ const stale=o=>Boolean(o)&&(gone(o.node_id)||o.node_id!==s.node);
+ if(s.direct&&(stale(s.direct)||s.direct.status==='repeat'||!String(s.direct.question?.prompt||'').trim()))drop('direct');
+ if(s.short_offer&&stale(s.short_offer))drop('short_offer');
+ if(s.visit_close&&stale(s.visit_close))drop('visit_close');
+ if(s.stuck&&stale(s.stuck))drop('stuck');
  if(s.mode==='CONFIRMATION'&&s.confirmation&&gone(s.confirmation.node_id)){s.confirmation=null;s.mode='DIAGNOSTIC';changed=true}
- const cur=dailyCurrent(goal);
- if(s.direct&&cur&&(cur.kind==='learn'||cur.kind==='review')&&cur.node_id&&s.direct.node_id!==cur.node_id)drop('direct');
- if(changed)save();
+  if(changed)save();
  if((goal.contextStack||[]).at(-1))return true;// sin efectos: topContext crearía la pila
  if(s.direct||(s.short_offer&&s.short_offer.offer)||s.visit_close||(s.stuck&&s.stuck.phase===s.mode))return true;
  if(s.mode==='CONFIRMATION'&&s.confirmation)return true;
@@ -113,8 +114,11 @@ function dailyNext(goal,at=now()){
  }
  page='session_close';save();render();return true
 }
+// Lote 2f 8: una sesión empezada antes de medianoche (dentro de su ventana) termina en su cierre; su respuesta de después
+// de medianoche no abre otro tema ni crea un plan nuevo.
+function dailyEndedAtMidnight(goal,at=now()){const d=goal.daily;return Boolean(d)&&d.version===DAILY_VERSION&&d.date!==dailyDate(at)&&Number(d.started_at)>0&&at-Number(d.started_at)<=CLOSE_SESSION_WINDOW_MS}
 function dailyTurn(goal,fallback,was=dailyCurrent(goal)){
- if(!dailyToday(goal))return fallback();
+ if(!dailyToday(goal)){if(!teachingOpen(goal)&&dailyEndedAtMidnight(goal)){page='session_close';save();render();return true}return fallback()}
  if(teachingOpen(goal))return fallback();
  dailySync(goal);
  if(was&&dailyCurrent(goal)!==was)return dailyNext(goal);
@@ -130,7 +134,10 @@ function dailyPanel(box,goal,opts={}){
  else if(!b){hoyDayDone(box,goal)}
  return true
 }
-async function session(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);let s=goal.session;if(!topContext(goal)&&!milestoneActive(goal)&&!closureActive(goal)&&dailyBlockEnded(goal)){save();dailyNext(goal);return}if(goal.placement?.summary_pending&&!topContext(goal)){placementSummaryView(goal);return}if(goal.placement&&PLACEMENT_ACTIVE_STATES.has(goal.placement.status)&&!topContext(goal)){await placementSession(goal);return}if(goal.challenge&&goal.challenge.status&&!topContext(goal)){await challengeSession(goal);return}if(goal.beto&&goal.beto.status&&!topContext(goal)){await betoSession(goal);return}if(goal.production&&goal.production.status&&!topContext(goal)){await productionSession(goal);return}if(goal.mixed&&goal.mixed.status&&!topContext(goal)){await mixedSession(goal);return}if(s.mode==='DIAGNOSTIC'&&(!s.tutor_decision||s.tutor_decision.node_id!==s.node)){chooseNext(goal,{reselect:true});return}app.replaceChildren();studyPut=null;setStudyMode(false);topicHintCard(goal);let b=E('section'),action=nextLearningAction(goal);b.className='box activity-panel study-panel';app.append(b);let studyMenuEl=studyMenu(goal);b.studyMenu=studyMenuEl;b.append(studyMenuEl);studyPut=studyMenuEl;setStudyMode(true);if((milestoneActive(goal)||closureActive(goal))&&!topContext(goal)){topicClosureScreen(b,goal);return}let why=E('details'),attachWhy=()=>{if(why.children.length>1&&!why.attached){why.attached=true;studyMenuEl.put(why)}};why.className='why';why.append(E('summary','Por qué esta actividad'));if(s.brief_mode)b.append(E('p','Sesión breve: '+(s.brief_reason||'continuar el punto pendiente de mayor prioridad.')),B('Pausar y volver a la ruta',()=>pauseBrief(goal),true));
+async function session(){let goal=g();if(!goal){page='home';render();return}maybeExpandArea(goal);let s=goal.session;
+// Lote 2f 13: el modo CRITERIA (práctica por criterios) solo vive en su página. Si la persona sale de ella, la sesión
+// vuelve a enseñanza; nunca pinta una pregunta con esa fase (antes: «La fase no corresponde al contrato de la actividad»).
+if(s.mode==='CRITERIA'){s.mode='TEACH';save()}if(!topContext(goal)&&!milestoneActive(goal)&&!closureActive(goal)&&dailyBlockEnded(goal)){save();dailyNext(goal);return}if(goal.placement?.summary_pending&&!topContext(goal)){placementSummaryView(goal);return}if(goal.placement&&PLACEMENT_ACTIVE_STATES.has(goal.placement.status)&&!topContext(goal)){await placementSession(goal);return}if(goal.challenge&&goal.challenge.status&&!topContext(goal)){await challengeSession(goal);return}if(goal.beto&&goal.beto.status&&!topContext(goal)){await betoSession(goal);return}if(goal.production&&goal.production.status&&!topContext(goal)){await productionSession(goal);return}if(goal.mixed&&goal.mixed.status&&!topContext(goal)){await mixedSession(goal);return}if(s.mode==='DIAGNOSTIC'&&(!s.tutor_decision||s.tutor_decision.node_id!==s.node)){chooseNext(goal,{reselect:true});return}app.replaceChildren();studyPut=null;setStudyMode(false);topicHintCard(goal);let b=E('section'),action=nextLearningAction(goal);b.className='box activity-panel study-panel';app.append(b);let studyMenuEl=studyMenu(goal);b.studyMenu=studyMenuEl;b.append(studyMenuEl);studyPut=studyMenuEl;setStudyMode(true);if((milestoneActive(goal)||closureActive(goal))&&!topContext(goal)){topicClosureScreen(b,goal);return}let why=E('details'),attachWhy=()=>{if(why.children.length>1&&!why.attached){why.attached=true;studyMenuEl.put(why)}};why.className='why';why.append(E('summary','Por qué esta actividad'));if(s.brief_mode)b.append(E('p','Sesión breve: '+(s.brief_reason||'continuar el punto pendiente de mayor prioridad.')),B('Pausar y volver a la ruta',()=>pauseBrief(goal),true));
 if(pendingRepairDiagnosisPanel(b,goal))return;
 tutorExplanation(why,goal);
 if(s.mode==='DIAGNOSTIC'){let n=goal.nodes.find(n=>n.id===s.node)||nextNode(goal);if(!n){b.append(E('p','Por ahora recorrimos esta ruta. Las dimensiones pendientes siguen visibles: puedes comprobarlas desde la cobertura sin repetir todas las lecciones.'));return}s.node=n.id;save();lessonProgressView(b,goal,n);attachWhy();let p=b.appendChild(X('p',`Antes de avanzar, veamos si ya conoces «${n.name}». Si nunca lo has visto, te lo enseño.`));renderQuestion(b,n.probe,n.id,'DIAGNOSTIC','diagnostic_probe');b.append(B('No sé; enséñamelo',()=>{let activity=activityContract(n.probe,n.id,'diagnostic_probe');record(goal,n.id,'DIAGNOSTIC','No sé',{status:'UNKNOWN',error_type:'lack_of_exposure'},0,activity,newId('attempt'));startTeach(goal,n.id)},true));return}

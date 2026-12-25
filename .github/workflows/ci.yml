@@ -73,6 +73,7 @@ jobs:
           node tests/expert_staleness.test.js
           node tests/selector_confidence.test.js
           python tests/local_production_backend.test.py
+          python tests/delayed_confirm_backend.test.py
           node tests/local_production.test.js
           python tests/faded_examples_backend.test.py
           node tests/faded_examples.test.js
@@ -92,6 +93,15 @@ jobs:
           node tests/draft_reasoning_confidence.test.js
           node tests/case_study_screen.test.js
           node tests/daily_start_guard.test.js
+          node tests/lote2f_start_double_tap.test.js
+          node tests/lote2f_cierre.test.js
+          node tests/lote2f_no_se.test.js
+          node tests/lote2f_repaso.test.js
+          node tests/lote2f_trabajar_fondo.test.js
+          node tests/lote2f_tiempo.test.js
+          node tests/lote2f_leccion_borrada.test.js
+          node tests/lote2f_confirmar_otro_dia.test.js
+          node tests/lote2f_saltar_comprobacion.test.js
           node tests/daily_target.test.js
           node tests/discrimination_daily.test.js
           python tests/expert_profile_backend.test.py
@@ -110,6 +120,7 @@ jobs:
           node tests/brief_quick.test.js
           node tests/placement_review_text.test.js
           node tests/daily_turn_callers.test.js
+          node tests/lote2f_teaching.test.js
           node tests/lote2e_guards.test.js
           node tests/day_closed.test.js
           node tests/stuck_exits.test.js
@@ -286,6 +297,12 @@ jobs:
 
       - name: Test field missions in a real browser (simulated provider)
         run: node tests/browser_mission.test.js
+
+      - name: Test the dead ends of the walkthrough in a real browser (simulated provider)
+        run: node tests/browser_callejones.test.js
+
+      - name: Walk through the app with a seeded unpredictable persona in a real browser (simulated provider)
+        run: node tests/browser_walk.test.js
 
       - name: Check that app.js is built from web parts
         run: |

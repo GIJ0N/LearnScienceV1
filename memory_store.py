@@ -1459,9 +1459,10 @@ class DurableMemory:
                 db.execute("UPDATE brief_items SET seen_at=? WHERE profile_id=? AND item_id=?", (int(at), profile_id, str(item_id)))
 
     def save_brief_result(self, profile_id, item_id, result):
+        # Lote 2f 5: la pregunta se marca vista al responder (no al servirla) y su resultado se guarda una sola vez.
         profile_id = _profile_id(profile_id)
         with self._lock, self._connect() as db:
-            db.execute("UPDATE brief_items SET result_json=? WHERE profile_id=? AND item_id=? AND result_json IS NULL", (_json(result), profile_id, str(item_id)))
+            db.execute("UPDATE brief_items SET result_json=?, seen_at=? WHERE profile_id=? AND item_id=? AND result_json IS NULL", (_json(result), time.time_ns(), profile_id, str(item_id)))
 
     def load_choice_answer(self, profile_id, goal_id, item_id, attempt_id):
         """Return the stored grading result of an answered private-key question, or None."""

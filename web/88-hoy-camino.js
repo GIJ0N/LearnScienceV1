@@ -14,7 +14,7 @@ function hoyBlockedByPractice(goal){return Boolean((goal.mixed&&goal.mixed.statu
 function hoyStart(goal){
  if(!dailyToday(goal)&&hoyInProgress(goal)){page='session';render();return}
  if(dailyToday(goal)){dailySync(goal);save();if(topContext(goal)||hoyBlockedByPractice(goal)){page='session';render();return}for(let guard=0;guard<10&&dailyCurrent(goal);guard++){const cur=dailyCurrent(goal);if(dailyRun(goal))return;if(dailyCurrent(goal)===cur&&cur.status==='pending'){dailySkip(goal);save()}}if(!dailyCurrent(goal)){page='session_close';render();return}page='session';render();return}
- task('Preparando tu sesión…',async()=>{const health=await fetchHealth();ensureDaily(goal,now(),{lowQuota:dailyLowQuota(health)});dailySync(goal);save()}).then(()=>{if(goal!==g())return;if(dailyRun(goal))return;page='session';render()});
+ task('Preparando tu sesión…',async()=>{const health=await fetchHealth();ensureDaily(goal,now(),{lowQuota:dailyLowQuota(health)});dailySync(goal);save()}).then(ok=>{if(!ok)return;if(goal!==g())return;if(dailyRun(goal))return;page='session';render()});
 }
 function dashboard(){
  let goal=g();if(!goal){page='home';render();return}
@@ -74,7 +74,7 @@ function caminoView(){
  if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);
  renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);
  let list=block('Cobertura del objetivo');
- for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}
+ for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>focusTopic(goal,n.id),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}
  if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);
  if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);
  {const prog=block('Progreso');prog.append(E('p','Tu nivel y el informe de lo que has demostrado, cada uno en su pantalla.'),B('Nivel experto',()=>{page='expert';render()},true),B('Informe',()=>{page='report';render()},true));

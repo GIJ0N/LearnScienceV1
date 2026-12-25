@@ -34,8 +34,13 @@ function studyPlan(goal,at){
 const planNames=list=>list.map(x=>x.name).join(', ');
 function planCanStart(goal){let blocker=blockingRepairGoal();return !(blocker&&blocker.id!==goal.id)}
 // Lote 2d 8: elegir un tema a mano lo vuelve el bloque de aprendizaje de hoy (node_id y started_at; sin steps_done_at anterior).
-function setTodayLearnTopic(goal,id){const d=dailyToday(goal);if(!d)return false;const b=(d.plan||[]).find(x=>x&&x.kind==='learn'&&x.status==='pending');if(!b)return false;b.node_id=id;b.started_at=now();delete b.steps_done_at;delete b.learn_end;save();return true}
-function focusTopic(goal,id){setTodayLearnTopic(goal,id);chooseNext(goal,{focus:id,reselect:true,newVisit:true})}
+// Lote 2f 2: el tema elegido a mano (Mi camino) pasa a ser el bloque learn de hoy. Si el bloque ya terminó
+// («Dejar este tema»), vuelve a estar pendiente, siempre que no haya un bloque pendiente anterior que saltar.
+function setTodayLearnTopic(goal,id){const d=dailyToday(goal);if(!d||!Array.isArray(d.plan))return false;const plan=d.plan;let i=plan.findIndex(x=>x&&x.kind==='learn'&&x.status==='pending');
+ if(i<0){for(let k=plan.length-1;k>=0;k--)if(plan[k]&&plan[k].kind==='learn'){i=k;break}if(i<0)return false;if(plan.slice(0,i).some(x=>x&&x.status==='pending'))return false;plan[i].status='pending';d.index=i}
+ const b=plan[i];b.node_id=id;b.started_at=now();delete b.steps_done_at;delete b.learn_end;save();return true}
+// Lote 2f 2: «Retomar habilidad» limpia la enseñanza pendiente del tema que se deja y pasa el tema elegido a ser el de hoy.
+function focusTopic(goal,id){clearTeachingFor(goal,goal.session?.node);setTodayLearnTopic(goal,id);chooseNext(goal,{focus:id,reselect:true,newVisit:true})}
 function planOverride(goal,t){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'PLAN_OVERRIDE',node_id:t.node_id,missing:t.missing.map(x=>x.id),at:now()});focusTopic(goal,t.node_id)}
 function planHeader(box,goal,plan,canStart=true,primary=true){
  const t=plan.next&&plan.groups.flatMap(x=>x.topics).find(x=>x.node_id===plan.next.node_id);
