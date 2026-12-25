@@ -10,11 +10,13 @@ function briefLoadInfo(goal){
  api('/api/brief/status',{goal_id:goal.id}).then(d=>{briefInfo[goal.id]={reserve:Number(d.reserve)||0,calls_left:Number(d.calls_left),can_refill:d.can_refill===true,at:now()};if(page==='dashboard')render()}).catch(()=>{briefInfo[goal.id]={reserve:0,calls_left:null,can_refill:false,at:now(),failed:true}});
 }
 // Hoy: sin llamadas de hoy, el botón principal ofrece las preguntas rápidas o dice que vuelva mañana. Nunca muestra un error.
+// Lote 2e 13: el botón dice cuántas preguntas hay de verdad («1 pregunta rápida» si solo hay una).
+function briefLabel(n){return (n===1?'1 pregunta rápida':n+' preguntas rápidas')+' (sin gastar llamadas)'}
 function briefQuotaView(goal){
  const info=briefInfo[goal.id];
  if(info===undefined){briefInfo[goal.id]=null;briefLoadInfo(goal);return {}}
  if(!info||info.failed||!(info.calls_left===0))return {};
- if(info.reserve>=BRIEF_PICK_UI)return {primary:B('3 preguntas rápidas (sin gastar llamadas)',()=>briefStart(goal)),line:'Hoy ya se usaron las llamadas del modelo; mañana se renuevan.',hidePrimary:false};
+ if(info.reserve>=1)return {primary:B(briefLabel(Math.min(info.reserve,BRIEF_PICK_UI)),()=>briefStart(goal)),line:'Hoy ya se usaron las llamadas del modelo; mañana se renuevan.',hidePrimary:false};
  return {line:'Por hoy ya no hay llamadas; vuelve mañana.',hidePrimary:true};
 }
 // Al cerrar una sesión normal: una sola petición al día y solo si hace falta reserva. Sin espera ni error visible.

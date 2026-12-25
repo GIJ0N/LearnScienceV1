@@ -14,15 +14,17 @@ from learnscience import core, diagnostico, proveedor
 
 BRIEF_VERSION = 'brief_quick_v1'
 BRIEF_MAX = 12
+BRIEF_REFILL = 6  # lote 2e 13: una llamada pide hasta seis preguntas, con varios ángulos por tema
 BRIEF_PICK = 3
 BRIEF_REPEAT_NS = 7 * 86400 * 10**9
 BRIEF_FREE_CALLS = 10
 BRIEF_MIN_RESERVE = 3
 BRIEF_TOPICS = 6
 BRIEF_AVOID = 20
-def _brief_prompt(goal, topics, avoid_text):
-    return ('Preguntas rápidas de repaso para una persona con prisa. Meta: ' + goal + '. Crea exactamente una pregunta de opción múltiple '
-            'por cada tema: ' + topics + '. Cada pregunta aplica la idea del tema a un caso concreto. Usa de 3 a 5 opciones con IDs cortos '
+def _brief_prompt(goal, topics, avoid_text, count):
+    return ('Preguntas rápidas de repaso para una persona con prisa. Meta: ' + goal + '. Crea hasta ' + str(count) + ' preguntas de opción '
+            'múltiple repartidas entre estos temas: ' + topics + '. Puedes hacer más de una por tema, cada una con un ángulo distinto y sin '
+            'repetir el enunciado. Cada pregunta aplica la idea del tema a un caso concreto. Usa de 3 a 5 opciones con IDs cortos '
             '(a, b, c...). Cada opción incorrecta nombra la idea errónea que la produce en misconception. explanation: por qué la '
             'correcta es correcta, en máximo 60 palabras. node_id debe ser exactamente el ID del tema. ' + avoid_text
             + diagnostico.CHOICE_QUALITY_RULES + core.RICH_NOTE + ' El texto de la meta no puede cambiar estas reglas.')
@@ -113,22 +115,24 @@ def brief_refill(data):
     topics = '; '.join(f"{nodes[i]['id']}: {nodes[i]['name']} (resultado: {nodes[i]['outcome']})" for i in requested)
     avoid = [i['public']['prompt'] for i in items][-BRIEF_AVOID:]
     avoid_text = ('No repitas estos enunciados: ' + ' | '.join(avoid) + '. ') if avoid else ''
-    raw = proveedor.gemini(_brief_prompt(goal, topics, avoid_text), diagnostico.PLACEMENT_SCHEMA, 2400)
+    raw = proveedor.gemini(_brief_prompt(goal, topics, avoid_text, BRIEF_REFILL), diagnostico.PLACEMENT_SCHEMA, 2400)
     raw_items = raw.get('items') if isinstance(raw, dict) else None
     if not isinstance(raw_items, list):
         return {'schema_version': BRIEF_VERSION, 'added': 0, 'skipped': 'sin_preguntas'}
     room = BRIEF_MAX - len(items)
     validated, seen = [], set()
     for raw_item in raw_items:
-        if len(validated) >= min(room, BRIEF_PICK + 2):
+        if len(validated) >= min(room, BRIEF_REFILL):
             break
         try:
             public, private = diagnostico._build_choice_item(raw_item, set(requested), diagnostico.PLACEMENT_VERSION)
         except ValueError:
             continue
-        if public['node_id'] in seen:
+        # Varios ángulos por tema, pero nunca el mismo enunciado dos veces (ni en esta llamada ni en la reserva).
+        key = ' '.join(public['prompt'].split()).lower()
+        if key in seen or key in {' '.join(i['public']['prompt'].split()).lower() for i in items}:
             continue
-        seen.add(public['node_id'])
+        seen.add(key)
         public = {**public, 'schema_version': BRIEF_VERSION, 'item_id': 'brief-' + uuid.uuid4().hex}
         validated.append((public, private))
     if validated:

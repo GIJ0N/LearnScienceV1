@@ -172,5 +172,40 @@ class BriefQuick(unittest.TestCase):
         self.assertEqual(len(stored), rapida.BRIEF_MAX, 'con reserva agotada se llega al tope')
 
 
+    # Lote 2e 13: una llamada pide hasta seis preguntas, con varios ángulos por tema y sin repetir enunciados.
+    def test_refill_asks_up_to_six_with_several_angles(self):
+        self.model_items = [raw_item(n, prompt=f'Tema {n}, ángulo {k}: ¿qué pasa con la pieza en el caso {k}?') for k in range(2) for n in 'abc']
+        self.model_items.append(raw_item('a', prompt='Tema a, ángulo extra: ¿qué cambia si la base es mayor?'))
+        self.model_items.append(raw_item('b', prompt='Tema b, ángulo extra: ¿qué cambia si el tiempo es menor?'))
+        out = self.refill()
+        self.assertEqual(len(self.model_calls), 1, 'una sola llamada al modelo')
+        self.assertIn('hasta ' + str(rapida.BRIEF_REFILL) + ' preguntas', self.model_calls[0], 'la petición pide hasta seis')
+        self.assertEqual(out['added'], 6, 'se guardan seis preguntas de una llamada')
+        stored = self.memory.load_brief_items(self.profile, self.goal)
+        self.assertEqual(len(stored), 6)
+        self.assertGreaterEqual(len({i['node_id'] for i in stored}), 3, 'las preguntas reparten los temas enseñados')
+        self.assertEqual(len({i['public']['prompt'] for i in stored}), 6, 'ningún enunciado se repite')
+
+    # Lote 2e 13: el mismo enunciado no se guarda dos veces, ni en la misma llamada.
+    def test_refill_drops_repeated_prompts(self):
+        self.model_items = [raw_item('a', prompt='Mismo enunciado de prueba'), raw_item('b', prompt='Mismo  enunciado de prueba'),
+                            raw_item('c', prompt='Otro enunciado distinto')]
+        out = self.refill()
+        self.assertEqual(out['added'], 2, 'el enunciado repetido (aun con otro espacio) se descarta')
+
+    # Lote 2e 13: la reserva no va en la copia de seguridad del perfil; restaurar una copia no falla y la reserva se regenera.
+    def test_restore_backup_without_reserve_does_not_fail(self):
+        self.refill()
+        self.assertGreaterEqual(rapida.brief_status(self.payload())['reserve'], 3)
+        backup = self.memory.export(self.profile)
+        self.assertNotIn('brief', json.dumps(backup, ensure_ascii=False).lower(), 'la copia no lleva la reserva de preguntas rápidas')
+        other = self.memory.create_profile('Restaurado')['profile_id']
+        self.memory.restore(other, backup)
+        self.assertEqual(self.memory.load_brief_items(other, self.goal), [], 'la reserva se regenera, no se restaura')
+        self.assertEqual(rapida.brief_status({'profile_id': other, 'goal_id': self.goal})['reserve'], 0)
+        self.memory.restore(self.profile, backup)
+        self.assertGreaterEqual(rapida.brief_status(self.payload())['reserve'], 3, 'restaurar sobre el mismo perfil no borra la reserva que ya tiene')
+
+
 if __name__ == '__main__':
     unittest.main()

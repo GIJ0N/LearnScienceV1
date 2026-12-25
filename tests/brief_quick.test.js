@@ -129,5 +129,18 @@ const sinModelo = () => llamadas.filter(r => !SIN_MODELO.test(r));
   assert.ok(t.includes('Hoy no tengo preguntas guardadas'), 'sin reserva se dice: ' + t.join(' | '));
   assert.ok(t.some(x => x.startsWith('[button] Empezar')), 'sin reserva se ofrece una sesión normal');
   console.log('  - sin reserva: se ofrece la sesión normal diciéndolo');
+  // 6. Lote 2e 13: con una o dos preguntas guardadas el botón dice el número real, no «3 preguntas».
+  for (const [n, etiqueta] of [[1, '1 pregunta rápida (sin gastar llamadas)'], [2, '2 preguntas rápidas (sin gastar llamadas)']]) {
+    estado = { calls_left: 0, reserve: n, items: null, answers: {} };
+    g = goal({ id: 'g6-' + n });
+    p.setStoreForTests({ goals: [g], active: g.id, motivation: {} });
+    roots.app.children = [];
+    p.setPageForTests('dashboard');
+    p.dashboard(); await flush(); await flush(); await flush();
+    t = texts(roots.app);
+    assert.ok(t.includes('[button] ' + etiqueta), 'con reserva ' + n + ' el botón dice «' + etiqueta + '»: ' + t.join(' | '));
+    assert.ok(!t.some(x => x.startsWith('[button] 3 preguntas')), 'con reserva ' + n + ' no promete tres');
+  }
+  console.log('  - reserva de una o dos preguntas: el botón dice el número real');
   console.log('brief_quick.test.js OK');
 })().catch(e => { process.stderr.write(String(e && e.stack || e) + '\n'); process.exit(1); });
