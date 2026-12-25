@@ -2393,14 +2393,15 @@ function teachingOpen(goal){
  const s=goal&&goal.session;if(!s)return false;
  const ids=new Set((goal.nodes||[]).map(n=>n.id)),gone=id=>Boolean(id)&&!ids.has(id);let changed=false;
  const drop=key=>{s[key]=null;changed=true};
- if(s.direct&&(gone(s.direct.node_id)||s.direct.status==='repeat'||!String(s.direct.question?.prompt||'').trim()))drop('direct');
- if(s.short_offer&&gone(s.short_offer.node_id))drop('short_offer');
- if(s.visit_close&&gone(s.visit_close.node_id))drop('visit_close');
- if(s.stuck&&gone(s.stuck.node_id))drop('stuck');
+ // Lote 2f 1: un objeto de enseñanza es obsoleto solo si su nodo no existe o ya no es el de la sesión (s.node).
+ // Nunca se compara con el bloque del plan: el tema que se retoma desde Mi camino puede no ser el bloque de hoy.
+ const stale=o=>Boolean(o)&&(gone(o.node_id)||o.node_id!==s.node);
+ if(s.direct&&(stale(s.direct)||s.direct.status==='repeat'||!String(s.direct.question?.prompt||'').trim()))drop('direct');
+ if(s.short_offer&&stale(s.short_offer))drop('short_offer');
+ if(s.visit_close&&stale(s.visit_close))drop('visit_close');
+ if(s.stuck&&stale(s.stuck))drop('stuck');
  if(s.mode==='CONFIRMATION'&&s.confirmation&&gone(s.confirmation.node_id)){s.confirmation=null;s.mode='DIAGNOSTIC';changed=true}
- const cur=dailyCurrent(goal);
- if(s.direct&&cur&&(cur.kind==='learn'||cur.kind==='review')&&cur.node_id&&s.direct.node_id!==cur.node_id)drop('direct');
- if(changed)save();
+  if(changed)save();
  if((goal.contextStack||[]).at(-1))return true;// sin efectos: topContext crearía la pila
  if(s.direct||(s.short_offer&&s.short_offer.offer)||s.visit_close||(s.stuck&&s.stuck.phase===s.mode))return true;
  if(s.mode==='CONFIRMATION'&&s.confirmation)return true;

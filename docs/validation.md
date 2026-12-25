@@ -1152,3 +1152,9 @@ Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido
 
 - Tests existentes cambiados: `tests/daily_target.test.js` (quitada la aserción de `dailyGoalPanel`, función borrada); `tests/brief_quick.test.js` y `tests/browser_prisa.test.js` (literales de 2c: «Pregunta N de M», «límite gratis de la IA»). No se debilitó ninguna aserción de evidencia.
 - Un cambio de texto de prueba del simulador (`tools/serve_flow_demo.py`) para que las comprobaciones y las recargas den otro ángulo cuando la app repite (ver «fallo previo de browser_prisa»).
+
+## browser_callejones_v1 (lote 2f, punto 1)
+
+Prueba: `node tests/browser_callejones.test.js` (Chromium real, 390×844, simulador `tools/serve_flow_demo.py`, proveedor simulado, sin Gemini).
+
+- Explicación pendiente (2f 1): tras retomar un tema desde Mi camino, fallar y pulsar «Continuar» muestra la explicación y no vuelve la misma pregunta. Antes del arreglo, la prueba fallaba con «volvió la misma pregunta sin explicación». Causa: `teachingOpen` (web/85) soltaba la explicación cuando el bloque `learn` de hoy apuntaba a otro tema; ahora solo se considera obsoleta si su nodo no existe o no es `session.node`.
