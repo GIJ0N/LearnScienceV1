@@ -71,7 +71,7 @@ function missionLeaveButton(goal,rec){return B('Dejar esta misión',()=>{mission
 function missionPlaceCard(goal){
   const box=E('section');box.className='box';const p=missionPlace(goal);
   box.append(E('p',MISSION_PLACE_QUESTION+' '+(p?MISSION_PLACE_LABELS[p]:'Sin elegir')));
-  for(const place of MISSION_PLACES)box.append(B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;save();render()},true));
+  for(const place of MISSION_PLACES){const elegido=p===place;const b=B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;save();render()},true);b.setAttribute?.('aria-pressed',elegido?'true':'false');b.disabled=elegido;box.append(b)}
   return box;
 }
 function missionPlaceScreen(box,goal){

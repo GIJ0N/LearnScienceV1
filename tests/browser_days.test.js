@@ -457,6 +457,28 @@ async function main() {
       await waitVisible(page.locator('.session-close'), 'cuatro repasos: cierre del primer día', 25000);
       await ctx.close();
     }
+    // Lote 4 punto 9a (docs/evidence_policy_v1.md): un acierto independiente del mismo día no confirma el tema.
+    {
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      const page = await ctx.newPage();
+      await page.goto(url);
+      await crearPerfilConMeta(page, 'Confirmar otro día');
+      await lecciónDePasos(page);
+      await terminarSesion(page);
+      await waitVisible(page.locator('.session-close'), 'confirmar: cierre del mismo día', 25000);
+      // Segunda ronda del mismo día (como en «Recuerdo»): más etapas hasta un acierto sin ayuda.
+      await tap(btn(page, 'Seguir otros 5 minutos'));
+      await terminarSesion(page);
+      await waitVisible(page.locator('.session-close'), 'confirmar: cierre de la segunda ronda', 25000);
+      const hoy = await page.locator('.session-close').innerText();
+      assert.ok(/Lo resolviste sin ayuda una vez; falta confirmarlo otro día\./.test(hoy), 'mismo día: el cierre dice que se resolvió sin ayuda y falta confirmarlo otro día: ' + hoy);
+      assert.ok(!/Confirmado/.test(hoy), 'mismo día: el cierre no confirma el tema: ' + hoy);
+      const dia0 = await page.evaluate(() => { const x = g(); const n = x.nodes.find(z => z.name === 'Desengrase alcalino'); const c = (x.coverage || []).find(z => z && z.id === n?.id); return Boolean(c) && delayedConfirmed(c, x.events || []); });
+      assert.equal(dia0, false, 'mismo día: un acierto sin ayuda no confirma lo diferido');
+      registro.push('día 0 (confirmar): un acierto sin ayuda del mismo día no confirma; el cierre lo dice');
+      await ctx.close();
+    }
+
     // --- Día +1: un repaso vencido, cierre con «Sin recordatorio» (no insiste). ---
     await stopAndWait();
     url = await startServer(['--resume', '--clock-days', '1']);
@@ -474,6 +496,38 @@ async function main() {
       assert.equal(await page.getByText('¿A qué hora vuelves?').count(), 0, 'día +1: la pregunta de la hora volvió antes de 7 días');
       assert.ok(await page.getByText(/^Mañana: /).count() >= 1, 'día +1: el cierre no dice qué viene mañana');
       registro.push('día +1: un repaso vencido y el tema; el cierre no insiste con la hora');
+      await ctx.close();
+    }
+
+    // Lote 4 punto 9a (docs/evidence_policy_v1.md): un acierto escrito, calificado en local y sin ayuda, de otro día
+    // confirma el tema. Por la política, una respuesta calificada por el modelo no confirma: por eso el día +1 usa el
+    // problema escrito corto de la confirmación («Resolver un problema escrito corto»), no la sesión normal.
+    {
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      await ctx.addInitScript(clientClockScript(1));
+      const page = await ctx.newPage();
+      await page.goto(url);
+      await abrirPerfilNombre(page, 'Confirmar otro día');
+      // Hoy decide la confirmación (decisión CONFIRM con propósito «delayed»): «Empezar» abre el problema escrito corto.
+      await tap(page.getByRole('button', { name: /^(Empezar · unos 5 minutos|Continuar|Seguir donde ibas)$/ }).first());
+      // Un problema escrito de otro día (de confirmación o de ancla): ambos son producciones calificadas en local.
+      const problema = btn(page, 'Resolver un problema escrito corto').or(btn(page, 'Resuelve un problema escrito')).first();
+      await waitVisible(problema, 'un problema escrito para confirmar el tema', 25000);
+      await tap(problema);
+      await waitVisible(page.getByPlaceholder('Resultado (puedes usar coma decimal)'), 'día +1: problema escrito corto de confirmación', 25000);
+      await tap(page.getByPlaceholder('Resultado (puedes usar coma decimal)'));
+      await page.getByPlaceholder('Resultado (puedes usar coma decimal)').fill('10');
+      await page.getByPlaceholder('Unidad (por ejemplo kg/m²)').fill('min');
+      await tap(btn(page, 'Comprobar'));
+      await waitVisible(page.getByText('Correcto', { exact: true }), 'día +1: el problema escrito se corrige en local', 25000);
+      await tap(btn(page, 'Volver al mapa'));
+      // Confirmación diferida (delayed_mastery_v1): un acierto escrito, calificado en local, por tu cuenta, de otro día.
+      // El tema entero («aprendido») exige además todas sus dimensiones; un solo acierto no lo cierra.
+      const diferido = () => page.evaluate(() => { const x = g(); const n = x.nodes.find(z => z.name === 'Desengrase alcalino'); const c = (x.coverage || []).find(z => z && z.id === n?.id); return { confirmado: Boolean(c) && delayedConfirmed(c, x.events || []), aprendido: Boolean(n) && verified(x, n.id) }; });
+      const dia1 = await diferido();
+      assert.equal(dia1.confirmado, true, 'día +1: responder en otro día, sin ayuda y con corrección local, confirma lo diferido');
+      assert.equal(dia1.aprendido, false, 'día +1: un solo acierto no marca el tema como aprendido (faltan dimensiones)');
+      registro.push('día +1 (confirmar): un problema escrito sin ayuda, de otro día, confirma lo diferido; el tema sigue sin aprender');
       await ctx.close();
     }
 

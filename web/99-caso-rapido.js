@@ -23,7 +23,7 @@ function caseQuickView(){
   const grow=ta=>{if(ta.style&&ta.scrollHeight){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}};
   for(const ta of [what,why])ta.addEventListener('input',()=>grow(ta));
   box.append(E('p','¿Qué pasó?'),what);
-  const causa=E('div');causa.className='close-actions';causa.append(E('p','¿Qué crees que lo causó?'),B(CASE_QUICK_NOT_SURE,()=>{why.value=CASE_QUICK_NOT_SURE;why.dispatchEvent?.(new Event('input'))},true));
+  const causa=E('div');causa.className='close-actions';const marcaNoSe=()=>nosé.setAttribute?.('aria-pressed',why.value.trim()===CASE_QUICK_NOT_SURE?'true':'false');const nosé=B(CASE_QUICK_NOT_SURE,()=>{why.value=why.value.trim()===CASE_QUICK_NOT_SURE?'':CASE_QUICK_NOT_SURE;marcaNoSe();why.dispatchEvent?.(new Event('input'))},true);marcaNoSe();causa.append(E('p','¿Qué crees que lo causó?'),nosé);
   box.append(causa,why);
   for(const ta of [what,why])grow(ta);// el texto prellenado cabe sin barra de desplazamiento
   const save_=()=>{
