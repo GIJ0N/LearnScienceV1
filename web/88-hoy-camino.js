@@ -30,13 +30,17 @@ function dashboard(){
  else if(offered)line='Antes de enseñarte, veamos qué ya sabes en unas pocas preguntas';
  else line=(reviewsToday?`${reviewsToday} ${reviewsToday===1?'repaso':'repasos'} y seguimos con `:'Seguimos con ')+(topic?topic.name:'tu ruta');
  card.append(E('p',line));
+ // Lote 2b2 C: con el plan de hoy terminado, Hoy dice «Listo por hoy ✓», lo de mañana y «Seguir otros 5 minutos».
+ const dayDone=!blockedByOther&&!activeRepair&&Boolean(dailyToday(goal))&&!dailyCurrent(goal);
+ if(dayDone)hoyDayDone(card,goal);
  let primary;
- if(blockedByOther)primary=B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id));
+ if(dayDone)primary=null;
+ else if(blockedByOther)primary=B('Volver a la reparación de '+blocker.goal,()=>openGoalMap(blocker.id));
  else if(activeRepair)primary=B('Seguir donde ibas',()=>{page='session';render()});
  else if(offered)primary=B('Hacer el diagnóstico (recomendado) · unos 5 minutos',()=>{startPlacement(goal);page='session';render()});
  else if(!hoyInProgress(goal))primary=B('Empezar · unos 5 minutos',()=>hoyStart(goal));
  else primary=B(dailyToday(goal)&&!dailyCurrent(goal)?'Seguir aprendiendo':'Continuar',()=>hoyStart(goal));
- card.append(primary);
+ if(primary)card.append(primary);
  if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;
  const way=E('div');way.className='hoy-camino';

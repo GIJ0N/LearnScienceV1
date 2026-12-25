@@ -71,7 +71,8 @@ const otherCorrect = (type, n, at) => ({ type, node_id: 'a', item_id: 'o' + n, a
   const box = element();
   p.dailyPanel(box, g4);
   const texts = box.children.map(c => c.textContent || '').join('\n');
-  assert.match(texts, /Aciertos: 0\./);
+  // Lote 2b2 C: Hoy tras cerrar dice «Listo por hoy ✓» y ya no lista recuentos de aciertos.
+  assert.match(texts, /Listo por hoy/);
   assert.doesNotMatch(texts, /Aciertos: 1\./);
 
   console.log('discrimination_daily ok');

@@ -953,3 +953,9 @@ Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obli
 - El bloque de aprendizaje ya no termina con una respuesta: `learn_end` (`steps`, `closed`, `left`) o tres respuestas de aprendizaje del tema.
 - `tests/daily_session.test.js` y `tests/daily_next.test.js` cubren la regla. En `browser_flow` (día siguiente) la sesión se conduce hasta «Sesión de hoy: cerrada». Mutación comprobada: quitar la señal de «Dejar este tema» hace fallar el recorrido.
 - «Seguir otros 5 minutos» (`dailyMore`) crea la ronda 2 del día; cubierto en `tests/daily_session.test.js`.
+
+## Lote 2b2 C: cierre de sesión (`session_close_v1`)
+
+- `docs/session_close_v1.md` describe el contenido del cierre. `sessionCloseCard` (web/86) muestra lo que ya puedes hacer con su prueba (sin ayuda / con apoyo), el recuerdo de N días, «Mañana» sin la pregunta del repaso, la hora y «Seguir otros 5 minutos».
+- `tests/session_close.test.js` fija las reglas puras. `tests/discrimination_daily.test.js`: el literal «Aciertos: 0.» de Hoy se cambió por «Listo por hoy» porque la especificación quita el recuento de Hoy; la aserción negativa (no mostrar un acierto de discriminación como dominio) se mantiene.
+- `tests/browser_flow.test.js` (día siguiente): cierre, hora elegida y «Listo por hoy ✓» en Hoy.

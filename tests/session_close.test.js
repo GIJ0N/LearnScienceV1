@@ -33,8 +33,10 @@ assert.deepEqual(p.closeCanDo(nada, at), [], 'sin aciertos hoy no hay «lo que y
 
 // 3. Mañana: una pregunta que ya existe (repaso con pregunta) y, si no, la del siguiente tema.
 const conRepaso = goal([], { reviews: [{ id: 'a', due: at + DAY, question: { prompt: '¿Por qué subir el voltaje puede empeorar una esquina?' } }] });
-assert.equal(p.closeTomorrow(conRepaso, at).prompt, '¿Por qué subir el voltaje puede empeorar una esquina?');
-assert.equal(p.closeTomorrow(g, at).prompt, '¿Qué controla el espesor?', 'sin repaso usa la pregunta del siguiente tema pendiente');
+// Lote 2b2 C: «Mañana» nunca muestra la pregunta del repaso programado (sería la prueba de memoria); nombra el tema.
+assert.deepEqual(p.closeTomorrow(conRepaso, at), { review: true, topic: 'Espesor' });
+assert.equal(p.closeTomorrow(conRepaso, at).prompt, undefined, 'la pregunta del repaso no sale en el cierre');
+assert.deepEqual(p.closeTomorrow(g, at), { topic: 'Espesor' }, 'sin repaso nombra el siguiente tema');
 
 // 4. Solo lectura: el cierre no crea evidencia ni exposición.
 const antes = JSON.stringify(g.events);
@@ -47,4 +49,13 @@ p.closeSnooze(at);
 assert.equal(p.closeSnoozed(at + 6 * DAY), true, 'dentro de 7 días no insiste');
 assert.equal(p.closeSnoozed(at + 8 * DAY), false, 'a partir del día 8 vuelve a ofrecerlo');
 assert.equal(p.CLOSE_SNOOZE_MS, 7 * DAY);
+// 6. Lote 2b2 C: «Lo que ya puedes hacer» separa lo resuelto sin ayuda de lo que sale con apoyo, con su prueba al lado.
+const mixto = goal([ev('a', 'CORRECT', hoy, { is_independent: true, help_used: 0 }), ev('b', 'CORRECT', hoy, { is_independent: false, help_used: 1 })]);
+assert.deepEqual(p.closeAchievements(mixto, at), [{ text: 'Controlar el espesor de la capa', unaided: true }, { text: 'Explicar por qué el curado depende del espesor', unaided: false }]);
+
+// 7. Lo recordaste N días después: solo un repaso de hoy acertado sin ayuda, con ≥3 días desde la última exposición.
+const recuerdo = (delay, help = 0) => goal([], { reviews: [{ id: 'a', due: at + DAY, step: 2, history: [{ at: hoy, pass: true, help_used: help, delay_ms_from_last_exposure: delay }] }] });
+assert.deepEqual(p.closeRecall(recuerdo(9 * DAY), at), { days: 9, name: 'Espesor' });
+assert.equal(p.closeRecall(recuerdo(2 * DAY), at), null, 'dos días no cuentan');
+assert.equal(p.closeRecall(recuerdo(9 * DAY, 1), at), null, 'con ayuda no cuenta');
 console.log('session_close: OK');
