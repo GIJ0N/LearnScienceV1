@@ -820,8 +820,12 @@ async function main() {
       assert.ok(await next.getByText(/sin ayuda$/).count() >= 1, 'el cierre con aciertos debe mostrar un logro sin ayuda');
       await shot(next, '21_cierre_con_aciertos');
       // Lote 2b2 C: «¿Cuándo?» en dos toques (hora) o el aviso ya configurado; luego Hoy dice que el día está listo.
-      const cuando = next.getByText('¿A qué hora vuelves?');
-      if (await cuando.count()) await tap(btn(next, '20:00'));
+      // Lote 2b4 5: si el toque llega mientras la pantalla se repinta, se repite (acotado).
+      const cuando = next.getByText('¿A qué hora vuelves?'), avisado = next.getByText(/Te aviso a las|Pon la alarma en tu teléfono/).first();
+      for (let k = 0; k < 3 && (await cuando.count()); k++) {
+        await tap(btn(next, '20:00'));
+        if (await avisado.waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+      }
       await waitVisible(next.getByText(/Te aviso a las|Pon la alarma en tu teléfono/), 'hora del recordatorio tras el cierre', 15000);
       assert.ok(await next.getByText(/Lo que ya puedes hacer|Hoy trabajaste en/).count() >= 1, 'el cierre no dice qué se trabajó');
       assert.equal(await next.locator('.study-menu').count(), 0, 'el cierre de sesión no muestra el menú de estudio');
