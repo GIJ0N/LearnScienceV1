@@ -287,10 +287,21 @@ async function main() {
     assert.equal(casoMision.includes('Profundizar con el tutor'), false, 'el caso de misión no ofrece Profundizar');
     // Un caso normal: «Profundizar» pide confirmación con el texto que saldrá, y cancelar no envía nada.
     await btn(next, 'Volver a mis casos').click();
+    // Lote 3d, punto 7: «Registrar un caso real» abre siempre el caso rápido (dos campos), no el formulario largo.
     await btn(next, 'Registrar un caso real').click();
-    await waitVisible(next.locator('textarea').first(), 'formulario de caso normal');
-    await next.locator('input').first().fill('Caso normal de prueba');
+    await waitVisible(next.getByText('¿Qué crees que lo causó?', { exact: true }), 'caso rápido desde Mis casos');
+    assert.equal(await next.getByText('Título del caso', { exact: true }).count(), 0, 'no abre el formulario largo');
     await next.locator('textarea').nth(0).fill('Caso normal de prueba: pieza mal cubierta.');
+    await next.locator('textarea').nth(1).fill('Pistola sin calibrar.');
+    // «Completar» lleva al formulario largo con lo escrito; desde ahí se vuelve y se guarda el caso rápido.
+    await btn(next, 'Completar').click();
+    await waitVisible(next.getByText('Título del caso', { exact: true }), 'Completar abre el formulario largo');
+    assert.equal(await next.locator('textarea').nth(0).inputValue(), 'Caso normal de prueba: pieza mal cubierta.', 'lo escrito llega prellenado');
+    await btn(next, 'Cancelar').click();
+    await btn(next, 'Registrar un caso real').click();
+    await waitVisible(next.getByText('¿Qué crees que lo causó?', { exact: true }), 'de nuevo el caso rápido');
+    await next.locator('textarea').nth(0).fill('Caso normal de prueba: pieza mal cubierta.');
+    await next.locator('textarea').nth(1).fill('Pistola sin calibrar.');
     await btn(next, 'Guardar caso').click();
     await waitVisible(btn(next, 'Profundizar con el tutor'), 'Profundizar en un caso normal');
     const antesDeProfundizar = (await modelCalls(url)).total;
@@ -302,6 +313,14 @@ async function main() {
     await btn(next, 'Cancelar').click();
     await waitVisible(btn(next, 'Profundizar con el tutor'), 'Cancelar devuelve al botón');
     assert.equal((await modelCalls(url)).total, antesDeProfundizar, 'cancelar no llama al modelo');
+    // Lote 3d, punto 7: «Registrar un caso» de Hoy también abre el caso rápido.
+    await next.locator('nav.app-tabs').getByRole('button', { name: 'Hoy', exact: true }).click();
+    await next.waitForTimeout(800);
+    assert.equal(await btn(next, 'Registrar un caso').count(), 1, '«Registrar un caso» está en Hoy');
+    await btn(next, 'Registrar un caso').click();
+    await waitVisible(next.getByText('¿Qué crees que lo causó?', { exact: true }), 'caso rápido desde Hoy');
+    await btn(next, 'Cancelar').click();
+    await waitVisible(btn(next, 'Registrar un caso'), 'de vuelta en Hoy');
     await next.getByRole('button', { name: /Mi camino/ }).click().catch(() => {});
     await next.waitForTimeout(800);
     const camino = await visibleTexts(next);

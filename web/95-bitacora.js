@@ -164,7 +164,7 @@ function bitacoraView(){
   app.replaceChildren();nav();
   let box=block('Mis casos reales · '+goal.goal);
   box.append(E('small',CASE_LOG_NOTICE));
-  box.append(B('Registrar un caso real',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null})),B('Volver',()=>{page='dashboard';render()},true));
+  box.append(B('Registrar un caso real',()=>caseQuickGoto(goal.id)),B('Volver',()=>{page='dashboard';render()},true));// Lote 3d 7: el caso rápido
   let q=E('input');q.placeholder='Buscar en título, síntoma o causa';q.value=ui.query||'';
   let sel=E('select');let all=E('option','Todos los temas');all.value='';sel.append(all);
   for(let n of goal.nodes||[]){let o=E('option',n.name);o.value=n.id;if(ui.node===n.id)o.selected=true;sel.append(o)}

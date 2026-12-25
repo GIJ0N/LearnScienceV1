@@ -2880,7 +2880,7 @@ function dashboard(){
  const links=E('div');links.className='hoy-links';
  // Lote 2e 15 c: sin cuota, el botón principal de arriba ya dice lo que hay; este enlace no llevaría a nada.
  if(!activeRepair&&!blockedByOther&&!offered&&!quota.line)links.append(B('Tengo prisa',()=>briefStart(goal),true));
- if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))links.append(B('Registrar un caso',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null}),true));
+ if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))links.append(B('Registrar un caso',()=>caseQuickGoto(goal.id),true));// Lote 3d 7: siempre el caso rápido; «Completar» lleva al largo
  if(links.children.length)card.append(links);
  app.append(card);
  const notice=policyNoticeView(goal);if(notice)app.append(notice);app.append(safetyFoot());
@@ -3399,7 +3399,7 @@ function bitacoraView(){
   app.replaceChildren();nav();
   let box=block('Mis casos reales · '+goal.goal);
   box.append(E('small',CASE_LOG_NOTICE));
-  box.append(B('Registrar un caso real',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null})),B('Volver',()=>{page='dashboard';render()},true));
+  box.append(B('Registrar un caso real',()=>caseQuickGoto(goal.id)),B('Volver',()=>{page='dashboard';render()},true));// Lote 3d 7: el caso rápido
   let q=E('input');q.placeholder='Buscar en título, síntoma o causa';q.value=ui.query||'';
   let sel=E('select');let all=E('option','Todos los temas');all.value='';sel.append(all);
   for(let n of goal.nodes||[]){let o=E('option',n.name);o.value=n.id;if(ui.node===n.id)o.selected=true;sel.append(o)}
