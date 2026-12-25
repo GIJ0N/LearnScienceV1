@@ -80,6 +80,7 @@ async function modelCalls(base) {
   return await res.json();
 }
 const shotsTaken = [];
+let planEscrito = '';// el plan que se escribe el día 1 (depende de la pregunta que muestra la misión)
 // Captura en claro y en oscuro (solo si SHOTS_DIR está definido). Mide la altura de la página a 390×844.
 async function shot(page, name) {
   // Medida: el borde inferior del contenido visible (botones, cajas, campos), no el relleno del documento.
@@ -181,7 +182,10 @@ async function main() {
     // Lote 3c, punto 4: dos campos. El primero dice qué se va a mirar (según el modo); el segundo, qué se predice.
     await btn(page, 'Guardar mi predicción').click();
     assert.equal(await page.getByText('Escribe tu plan para seguir.').count(), 1, 'sin el plan no se guarda');
-    await page.locator('textarea').nth(0).fill('Miraré el panel del horno desde fuera.');
+    // La respuesta depende de la pregunta que muestra la misión: a quién se pregunta o explica, o qué se mira o lee.
+    const preguntaPlan = (await visibleTexts(page)).find(t => /^¿(Qué vas a|A quién)/.test(t)) || '';
+    planEscrito = /^¿A quién/.test(preguntaPlan) ? 'A mi compañero de turno, con calma.' : 'Revisaré el registro de este tema.';
+    await page.locator('textarea').nth(0).fill(planEscrito);
     await btn(page, 'Guardar mi predicción').click();
     const vacia = await page.getByText('Escribe tu predicción para seguir.').count();
     assert.equal(vacia, 1, 'una predicción vacía no se guarda');
@@ -234,7 +238,7 @@ async function main() {
     await waitVisible(next.getByRole('heading', { name: 'Lo que predijiste y lo que viste' }), 'comparación día siguiente');
     const comp = await visibleTexts(next);
     assert.ok(comp.some(t => t.startsWith('Predijiste:') && t.includes('180 grados')), 'la predicción del día 1 aparece junto a la observación');
-    assert.ok(comp.some(t => t.startsWith('Tu plan:') && t.includes('Miraré el panel')), 'el plan del día 1 aparece en la comparación');
+    assert.ok(comp.some(t => t === 'Tu plan: ' + planEscrito), 'el plan del día 1 aparece en la comparación');
     assert.ok(await btn(next, 'Listo').isDisabled(), '«Listo» no se activa antes de elegir');
     report.push(['comparación', await shot(next, '6_comparacion')]);
     await btn(next, 'Fue distinto').click();

@@ -42,11 +42,11 @@ tampoco sale del PC.
 ## Datos
 
 - Registros viejos o importados (lotes 3b y 3c): `misiones.sanitize_goal` no muestra texto libre de ninguna misión. Un registro con texto libre (título, predicción, observación, `thing` o `detail`) se recompone desde la identidad; si la identidad no es válida, se usa una cerrada elegida por el registro (`tests/mission_backend.test.py`, «registro viejo»).
-  Recompone cada una desde `{mode, thing, detail}` válidos con `compose_mission`; si no hay huecos válidos, usa la plantilla
-  segura del perfil. Un registro sin id, tema o lugar válido se descarta; uno con misión malformada se conserva con la plantilla.
-  Así también se corrige un texto guardado a mano: `validate_store` lo recompone en cada guardado y en cada carga.
+  Un registro sin id, tema o lugar válido se descarta. Uno con identidad malformada se conserva con una identidad cerrada
+  (`misiones._identity_or_default`). Los textos de la misión se recomponen en cada guardado y en cada carga
+  (`misiones.compose`), así que un texto guardado a mano tampoco sobrevive.
 - `goal.missions` (lista, saneada en `validate_store` por `misiones.sanitize_goal`): id, `node_id`, lugar, estado
-  (`open`, `done`, `closed`), misión validada, plan (≤120), predicción (≤400), observación (≤600), veredicto (`as_expected`,
+  (`open`, `done`, `closed`), identidad de la misión (`mode`, `detail_id`, `variant`, `node_id`) con sus textos recompuestos, plan (≤120), predicción (≤400), observación (≤600), veredicto (`as_expected`,
   `partly`, `different`, `not_done`), motivo opcional (≤300), `saved_case`. Registros malformados se descartan. Solo una
   misión abierta por meta: la más reciente; las demás pasan a `closed`.
 - Eventos `MISSION_*`: forzados a `creates_evidence: false` en `validate_store`. Nunca entran en `EXPOSURE_TYPES`, en
@@ -86,7 +86,7 @@ Código: `web/98-misiones.js` (parte nueva); enganches: `web/86-cierre-sesion.js
 - Día siguiente: «¿Qué viste en tu misión?» como primera tarjeta de Hoy, con «Contarlo» y «Saltar». «Saltar» no se repite ese día.
 - Mi camino: «Usado en la vida real: N veces, según tú», en una línea dentro de «Tu camino» (sin tarjeta propia), aparte del dominio.
 - Racha: «¿Qué viste?» guardado cuenta como actividad del día (`closeAnsweredToday`), sin evidencia.
-- El simulador (`tools/serve_flow_demo.py`) responde a `MISSION_SCHEMA` con misiones válidas alternadas para «Otra».
+- El simulador (`tools/serve_flow_demo.py`) no tiene ruta de misiones: la misión se compone sin modelo, igual que en la aplicación.
 
 ## Caso rápido (lote 3 C)
 

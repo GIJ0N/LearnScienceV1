@@ -28,7 +28,6 @@ WHY_MAX = 300
 MISSION_LOG_MAX = 200
 MISSION_STATUSES = ('open', 'done', 'closed')
 WORKPLACE_TEXT = 'Solo mira, pregunta o lee. No toques ni ajustes nada. Sigue las reglas de tu planta, también sobre el uso del teléfono.'
-PHONE_TEXT = 'Puedes contarlo al salir.'
 PREDICT_Q = '¿Qué crees que encontrarás?'
 MISSION_VERDICTS = ('as_expected', 'partly', 'different', 'not_done')
 EMPTY_THING = 'este tema'

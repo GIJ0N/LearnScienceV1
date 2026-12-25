@@ -90,7 +90,7 @@ function missionPredictScreen(box,goal,rec){
 function missionDoScreen(box,goal,rec){
   box.append(E('h3',rec.mission.title));
   box.append(E('p',rec.mission.observe));
-  box.append(E('p','Qué contar: '+rec.mission.report));
+  box.append(E('p',rec.mission.report));
   if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
   const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}),B('Volver a Hoy',()=>{page='dashboard';render()},true));box.append(fila);

@@ -1111,3 +1111,28 @@ Límites: solo respuestas controladas; no hay prueba con Gemini real. El validad
 - `web/98-misiones.js`: la fila de «Usado en la vida real» usa `class 'box'` (sin CSS nuevo), y el margen de la línea de oferta del cierre es `0 0 2px` para que «Terminar» quepa en una pantalla de 390×844 con tres logros (queda en 844 px; `tests/browser_flow.test.js` sin cambios).
 - `tests/browser_mission.test.js`: la tarjeta «¿Qué viste en tu misión?» se localiza por su texto dentro de `section.box` (ya no por la clase `.mission-report`, que se quitó); la comprobación de medida no cambia.
 - `tests/browser_prisa.test.js` falla igual en la base 3478a9c y en esta rama: el bucle de práctica llega a su límite con «Continuar la ruta con pendientes visible» en pantalla, y el selector anclado de «Continuar la ruta con pendientes» no lo coincide. Fallo previo a lote 3; no se ha modificado el test.
+
+## field_mission_v1: lote 3c (misiones sin texto del modelo)
+
+Contrato: `docs/field_mission_v1.md`. Módulo: `learnscience/misiones.py`. Una misión es `{mode, detail_id, variant, node_id}`
+de listas cerradas; el modelo no participa; el tema va como etiqueta entre « ».
+
+- Borradas (lote 3b): `tests/mission_validator.test.py`, `tests/mission_holes.test.py`, `tests/mission_templates.test.py` y
+  `tests/mission_adversarial.test.py`. Sustituidas por `tests/mission_text.test.py`, `tests/mission_matrix.test.py` y
+  `tests/mission_backend.test.py` (reescrito). Las entradas de 3b de arriba describen esas pruebas ya retiradas.
+- Cambio de literal en un test existente: `tests/judge_model.test.py` ya no lista `make_mission` en el conjunto GENERATE,
+  porque la función ya no llama al modelo. La prueba sigue exigiendo clasificar cada sitio de llamada restante.
+- `python tests/mission_backend.test.py` (12 pruebas): el proveedor y `urllib` están prohibidos; ninguna misión los llama.
+  Registros viejos o importados con texto libre se recomponen y su texto no se muestra.
+- `python tests/mission_text.test.py` (17 pruebas): nombres hostiles (órdenes, comillas, HTML, invisibles, 500 caracteres)
+  dejan el resto del texto igual; el tema siempre entre « »; 6 detalles por modo; no repite modo+detalle hasta agotar la lista;
+  en trabajo, observar y leer_dato dicen «sin tocar nada».
+- `python tests/mission_matrix.test.py`: 120 misiones con el tema «Fosfatado y enjuague» (48 en trabajo, 48 en casa, 24 en
+  ningún lado); ninguna orden fuera de frases negadas; coincide con la instantánea de `docs/field_mission_v1.md`.
+- `node tests/mission_client.test.js`: petición con modo a evitar y número de cambios; el resto como en 3b.
+- `node tests/browser_mission.test.js`, 5 ejecuciones en Chromium real a 390×844 con el simulador: 5 de 5 OK. «Otra» cambia el
+  título del modo; el recorrido lee `/__calls` antes y después de los pasos de misión y ninguno añade llamadas al modelo.
+  Capturas de la última ejecución: `/home/claude/lotes/shots_3c/run5/` (predicción, misión y comparación, claro y oscuro).
+- `python .claude/skills/learnscience-dev/scripts/run_ci.py --repo .`: 216 de 217 comandos OK. El único fallo es
+  `node tests/browser_prisa.test.js` («no apareció la pantalla de cierre de la sesión de hoy»). Falla igual en `da3fc98`
+  (comprobado con una exportación del commit base); no se tocó, porque es de otra rama.
