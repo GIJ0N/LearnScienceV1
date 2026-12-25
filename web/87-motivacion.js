@@ -20,7 +20,7 @@ function markSessionClosed(at=now()){const k=localDayStart(at),list=Array.isArra
 function streak(source,at,target){
  at=Number.isFinite(at)?at:now();target=DAILY_TARGETS.includes(Number(target))?Number(target):DEFAULT_DAILY_TARGET;
  const days=studyAnswerDays(source),today=localDayStart(at),todayCount=days.get(today)||0,closed=closedSessionDays(source),counted=k=>(days.get(k)||0)>=MIN_STUDY_ANSWERS||closed.has(k);
- const first=[...days.keys()].filter(k=>k<=today&&counted(k)).sort((a,b)=>a-b)[0];let run=0,best=0,lastGap=-Infinity;
+ const first=[...new Set([...days.keys(),...closed])].filter(k=>k<=today&&counted(k)).sort((a,b)=>a-b)[0];let run=0,best=0,lastGap=-Infinity;// Lote 3d 4: un día cerrado sin respuestas también empieza la racha
  if(first!==undefined){let d=first,idx=0;while(d<=today){if(counted(d)){run++;best=Math.max(best,run)}else if(d!==today&&run>0){if(idx-lastGap>=7)lastGap=idx;else{run=0;lastGap=-Infinity}}d=localDayAfter(d);idx++}}
  const week=[];let d=today;for(let i=0;i<7;i++){week.unshift(counted(d));d=localDayBefore(d)}
  return {version:MOTIVATION_VERSION,today:todayCount,target,today_done:todayCount>=target,current:run,best,week};

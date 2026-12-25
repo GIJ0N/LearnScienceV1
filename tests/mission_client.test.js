@@ -157,6 +157,22 @@ async function main() {
     assert.notEqual(policy.caseQuickFields('Algo', 'Otra cosa').origin, 'mission', 'un caso rápido normal no lleva la marca');
   });
 
+  await check('guardar lo que viste marca el día en la racha; «Ahora no», «Dejar» y «No pude hacerla» no', () => {
+    const at = NOW;
+    const rec = (id) => ({ id, node_id: 'n1', place: 'casa', status: 'open', created_at: NOW - 3 * DAY, expires_at: NOW + DAY, mission: MISSION, plan: 'a', predicted: 'b', predicted_at: NOW - 3 * DAY, observed: null, observed_at: null, verdict: null });
+    const fresh = (r) => { const g = goal({ events: [], missions: [r] }); const s = { goals: [g], active: g.id, motivation: {} }; policy.setStoreForTests(s); return { g, s }; };
+    // Sin ninguna respuesta de estudio, la racha de hoy depende solo del día cerrado.
+    let { g, s } = fresh(rec('x1'));
+    assert.equal(policy.streak(s, at, 1).current, 0, 'antes de nada, sin racha');
+    policy.missionSaveReport(g, g.missions[0], 'Vi el panel subir.', at);
+    assert.equal(policy.streak(s, at, 1).current, 1, 'guardar el reporte cuenta el día en streak()');
+    ({ g, s } = fresh(rec('x2')));
+    policy.missionSetVerdict(g, g.missions[0], 'not_done');
+    assert.equal(policy.streak(s, at, 1).current, 0, '«No pude hacerla» / «Ahora no» no cuentan');
+    ({ g, s } = fresh(rec('x3')));
+    policy.missionLeave(g, g.missions[0]);
+    assert.equal(policy.streak(s, at, 1).current, 0, '«Dejar» no cuenta');
+  });
   await check('aceptar la misión crea un registro abierto y solo eventos MISSION_* sin evidencia', () => {
     const g = goal();
     const before = footprint(g);

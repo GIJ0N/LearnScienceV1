@@ -65,6 +65,8 @@ function missionResumeButton(goal,at=now()){
 }
 // «Dejar esta misión»: queda cerrada, sin culpa y sin evidencia. No es un veredicto ni cuenta como práctica.
 function missionLeave(goal,rec){rec.status='closed';save()}
+// Lote 3d, punto 4: guardar el reporte es actividad del día (racha). Solo esta acción marca el día de la misión.
+function missionSaveReport(goal,rec,text,at){rec.observed=String(text).slice(0,MISSION_MAX.report);rec.observed_at=at;missionEvent(goal,'MISSION_REPORTED',rec.node_id,at,{mission_id:rec.id});markSessionClosed(at)}
 function missionLeaveButton(goal,rec){return B('Dejar esta misión',()=>{missionLeave(goal,rec);missionUI=null;page='dashboard';render()},true)}
 function missionPlaceCard(goal){
   const box=E('section');box.className='box';const p=missionPlace(goal);
@@ -118,7 +120,7 @@ function missionReportScreen(box,goal,rec){
   box.append(E('h3','¿Qué viste?'));
   const ta=E('textarea');ta.placeholder='Lo que viste, con tus palabras.';ta.maxLength=MISSION_MAX.report;ta.value=rec.observed||'';box.append(ta);
   box.append(E('small',MISSION_NO_NAMES));
-  box.append(B('Guardar lo que viste',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo de lo que viste para guardarlo.',true);return}rec.observed=text.slice(0,MISSION_MAX.report);rec.observed_at=now();missionEvent(goal,'MISSION_REPORTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='compare';save();render()}));
+  box.append(B('Guardar lo que viste',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo de lo que viste para guardarlo.',true);return}missionSaveReport(goal,rec,text,now());missionUI.step='compare';save();render()}));
   box.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));
 }
 function missionCompareScreen(box,goal,rec){
@@ -152,4 +154,4 @@ function missionPage(){
   missionCompareScreen(box,goal,rec);
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionUIForTests:()=>missionUI});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionUIForTests:()=>missionUI});}
