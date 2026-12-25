@@ -965,3 +965,10 @@ Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obli
 - `startShortRepair` (web/40) cuenta los fallos por tema durante la visita (clave `short_fails[tema]`), en cualquier etapa COMPREHENSION/GUIDED/INDEPENDENT/INTEGRATE. Un acierto de la misma idea reinicia el contador. El primer fallo sigue abriendo la enseñanza directa; el segundo ofrece «Trabajarlo a fondo (unos 5 minutos)» o «Seguir y volver otro día».
 - `tests/short_repair.test.js`: las claves pasan de «tema|fase» a «tema»; caso nuevo con un segundo fallo en otra etapa.
 - `tests/browser_flow.test.js`: la etapa guiada ahora es el segundo fallo y comprueba la oferta (y que no abre otra explicación). Se elige «Trabajarlo a fondo» y se atiende la reparación completa con «Evaluar esta etapa». La aserción anterior («un primer fallo de la fase no ofrece dos opciones») se sustituye por esta; el primer fallo sigue comprobándose en su propia etapa. Con la clave antigua por fase, la oferta no aparece y la prueba falla.
+
+## Lote 2b2 E: meta de respuestas opcional
+
+- La meta 5/10/20 sale de Mi camino (ya no hay anillo «Tu constancia») y de Hoy. Vive en Preferencias, bloque «Meta de respuestas (opcional)» (`dailyTargetBlock`, web/87).
+- `dailyTargetOn`: apagada para perfiles nuevos; `target_on` explícito manda; una meta guardada distinta del valor por defecto (10) sigue encendida (quien ya la cambió). Sin meta encendida no hay panel «Meta de hoy cumplida».
+- `tests/daily_target.test.js` fija la regla; mutación comprobada.
+- `tests/browser_flow.test.js`: las aserciones de anillo de R5 en Mi camino («Día 1» y «mi camino y más») cambian a «no debe aparecer» por la especificación E; se añade la comprobación de Preferencias.

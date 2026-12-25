@@ -69,7 +69,6 @@ function caminoView(){
  for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>chooseNext(goal,{focus:n.id,reselect:true,newVisit:true}),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}
  if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);
  if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);
- dailyGoalPanel(block('Tu constancia'));
  {const prog=block('Progreso');prog.append(E('p','Tu nivel y el informe de lo que has demostrado, cada uno en su pantalla.'),B('Nivel experto',()=>{page='expert';render()},true),B('Informe',()=>{page='report';render()},true));
   if(activeRepair&&!blockedByOther){let ctx=topContext(goal),ep=ctx&&ctx.episode_id?repairEpisode(goal,ctx.episode_id):null;if(ep&&!ep.closed_at)prog.append(B('Dejar este refuerzo',()=>{abandonRepairEpisode(goal,ep);render()},true))}}
 }

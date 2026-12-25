@@ -713,14 +713,12 @@ async function main() {
       await dump(page, 'fin del tema');
     });
 
-    // Día 1 (R5): tras las respuestas de hoy, el anillo de constancia de Mi camino muestra progreso y --p coherente.
+    // Día 1 (lote 2b2 E): la meta de respuestas es opcional y está apagada; Mi camino no muestra anillo ni contador.
     if (await page.locator('nav.app-tabs').count() === 0) { await tap(page.locator('.study-menu > summary')); await tap(btn(page, 'Salir a Hoy')); }
     await goTab(page, 'Mi camino');
-    await waitVisible(page.getByText(/respuestas hoy/), 'anillo de constancia del día 1', 15000);
-    const anillo1 = await page.evaluate(() => { const r = document.querySelector('.ring'); return r ? { now: Number(r.getAttribute('aria-valuenow')), max: Number(r.getAttribute('aria-valuemax')), pct: parseFloat(r.style.getPropertyValue('--p')), label: r.getAttribute('aria-label') } : null; });
-    assert.ok(anillo1, 'Mi camino (día 1) no muestra el anillo');
-    assert.ok(anillo1.now > 0, 'tras responder hoy el anillo debe mostrar progreso: ' + anillo1.label);
-    assert.equal(anillo1.pct, Math.min(100, Math.round(anillo1.now / anillo1.max * 100)), 'el anillo no refleja ' + anillo1.label + ' (--p=' + anillo1.pct + ')');
+    await waitVisible(page.getByText(/Cobertura del objetivo|Tu camino/).first(), 'Mi camino el día 1', 15000);
+    assert.equal(await page.locator('.ring').count(), 0, 'Mi camino no debe mostrar el anillo de la meta de respuestas (apagada por defecto)');
+    assert.equal(await page.getByText(/respuestas hoy/).count(), 0, 'Mi camino no debe mostrar el contador de respuestas (E)');
 
     // --- Día siguiente: el servidor reinicia con el reloj adelantado y el cliente también (misma base). ---
     await ctx.close();
@@ -808,12 +806,9 @@ async function main() {
       for (const t of ['Ver el plan completo', 'Nivel experto', 'Informe']) {
         assert.ok(await btn(next, t).count() || await next.getByText(t, { exact: true }).count(), 'Mi camino no ofrece «' + t + '»');
       }
-      // Garantías (R5): «Retomar habilidad» y el anillo de constancia están en Mi camino.
+      // Garantías (R5): «Retomar habilidad» está en Mi camino; la meta de respuestas (E) ya no aparece aquí.
       assert.ok(await next.getByRole('button', { name: /^Retomar habilidad: / }).count() >= 1, 'Mi camino no ofrece «Retomar habilidad»');
-      const anillo = await next.evaluate(() => { const r = document.querySelector('.ring'); return r ? { now: Number(r.getAttribute('aria-valuenow')), max: Number(r.getAttribute('aria-valuemax')), pct: parseFloat(r.style.getPropertyValue('--p')), label: r.getAttribute('aria-label') } : null; });
-      assert.ok(anillo, 'Mi camino no muestra el anillo de constancia');
-      // El anillo debe reflejar el progreso de hoy: --p = respuestas de hoy / meta, no un valor fijo.
-      assert.equal(anillo.pct, Math.min(100, Math.round(anillo.now / anillo.max * 100)), 'el anillo no refleja ' + anillo.label + ' (--p=' + anillo.pct + ')');
+      assert.equal(await next.locator('.ring').count(), 0, 'Mi camino no debe mostrar el anillo de la meta (E)');
       // Lote 2 (pulido 3): el motivo de repaso va en llano y una sola vez; nada de «exposición registrada».
       const textoCamino = await visibleLeaves(next);
       assert.deepEqual(textoCamino.filter(t => /exposición registrada|últimas 24 horas/.test(t)), [], 'Mi camino muestra jerga de exposición');
@@ -822,6 +817,12 @@ async function main() {
       await goTab(next, 'Más');
       await waitVisible(btn(next, 'Aprendizaje'), 'Más', 20000);
       assert.ok(await next.getByRole('button', { name: 'Practicar opción + explicación', exact: true }).count() === 1, 'Más no ofrece «Practicar opción + explicación» (R5)');
+      // Lote 2b2 E: la meta de respuestas queda en Preferencias, apagada para un perfil nuevo.
+      await sonda(btn(next, 'Preferencias'));
+      await waitVisible(next.getByText('Meta de respuestas (opcional)'), 'Preferencias con la meta opcional', 15000);
+      assert.ok(await next.getByText('Apagada. Hoy y Mi camino no muestran contadores de respuestas.').count() === 1, 'la meta de respuestas debe estar apagada para un perfil nuevo');
+      await goTab(next, 'Más');
+      await waitVisible(btn(next, 'Aprendizaje'), 'Más tras Preferencias', 20000);
       for (const t of ['Aprendizaje', 'Preferencias', 'Fuentes', 'Caso práctico', 'Perfiles', 'Metas', 'Mis casos', 'Ver modelo del sistema']) {
         assert.ok(await next.getByRole('button', { name: t, exact: true }).count() + await next.getByRole('button', { name: new RegExp('^' + escapeRe(t)) }).count() > 0, 'Más no ofrece «' + t + '»');
       }
