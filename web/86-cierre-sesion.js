@@ -52,10 +52,12 @@ function closeWhenBlock(box,goal,at=now()){
  return box
 }
 function closeAchievementLines(sec,goal,at){
- const items=closeAchievements(goal,at),unaided=items.filter(x=>x.unaided),supported=items.filter(x=>!x.unaided),focus=(goal.nodes||[]).find(n=>n.id===goal.session?.node);
- if(!items.length){sec.append(X('p',`Hoy trabajaste en ${focus?.name||goal.goal}. Mañana lo retomamos desde otra pregunta.`));return}
- if(unaided.length){sec.append(E('p','Lo que ya puedes hacer:'));for(const x of unaided)sec.append(X('p',`✓ ${x.text} · sin ayuda`));sec.append(E('p',CLOSE_PROOF_UNAIDED))}
- if(supported.length){sec.append(E('p','Vas avanzando en:'));for(const x of supported)sec.append(X('p',`${x.text} · con apoyo`));sec.append(E('p',CLOSE_PROOF_SUPPORTED))}
+ // Lote 2b6: máximo dos logros (los que salen sin ayuda primero) y, si hay más, una línea «y N más».
+ const todos=closeAchievements(goal,at),items=todos.slice(0,2),unaided=items.filter(x=>x.unaided),supported=items.filter(x=>!x.unaided),focus=(goal.nodes||[]).find(n=>n.id===goal.session?.node);
+ if(!todos.length){sec.append(X('p',`Hoy trabajaste en ${focus?.name||goal.goal}.`));return}
+ if(unaided.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Lo que ya puedes hacer:'));for(const x of unaided)grupo.append(X('p',`✓ ${x.text} · sin ayuda`,'close-item'));grupo.append(Object.assign(E('p',CLOSE_PROOF_UNAIDED),{className:'close-proof'}));sec.append(grupo)}
+ if(supported.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Vas avanzando en:'));for(const x of supported)grupo.append(X('p',`${x.text} · con apoyo`,'close-item'));grupo.append(Object.assign(E('p',CLOSE_PROOF_SUPPORTED),{className:'close-proof'}));sec.append(grupo)}
+ if(todos.length>items.length)sec.append(E('p',`y ${todos.length-items.length} más`));
 }
 // Lote 2b3 1 / 2b4 1a: temas que el diagnóstico de hoy ubicó (acertados y no deducidos), sin repetir los que ya salen como logro.
 function placedProvenToday(goal,at=now()){const since=localDayStart(at),shown=new Set(closeCorrect(goal,at).map(e=>e.node_id));return new Set((goal.events||[]).filter(e=>e&&e.type==='PLACEMENT_SKIP'&&e.basis==='probed'&&Number(e.at)>=since&&!shown.has(e.node_id)).map(e=>e.node_id)).size}
@@ -70,7 +72,7 @@ function sessionCloseCard(box,goal,at=now()){
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
  if(extra>0)sec.append(E('p',`Quedan ${extra} ${extra===1?'repaso':'repasos'} para otro día.`));
  const when=E('div');sec.append(when);closeWhenBlock(when,goal,at);
- sec.append(B('Terminar',()=>{page='dashboard';render()}),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));
+ const acciones=E('div');acciones.className='close-actions';acciones.append(B('Terminar',()=>{page='dashboard';render()}),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));sec.append(acciones);
  box.append(sec);return sec
 }
 // Hoy cuando la sesión ya está cerrada: «Listo por hoy ✓», lo de mañana y «Seguir otros 5 minutos».

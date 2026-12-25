@@ -661,6 +661,41 @@ async function main() {
       await waitVisible(cierre, 'cierre del primer día: «Listo por hoy ✓» tras la primera respuesta', 15000);
       assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en|Hoy trabajaste en/).count() >= 1, 'el cierre del primer día no dice qué se trabajó');
       assert.equal(await page.locator('nav.app-tabs').count(), 0, 'el cierre del primer día no debe mostrar la barra de pestañas');
+      // Lote 2b5 2: sin línea horizontal vacía sobre el cierre y «Otra hora» en una sola línea.
+      await waitVisible(btn(page, 'Otra hora'), 'botón «Otra hora» del cierre', 15000);
+      assert.equal(await page.locator('.session-close').evaluate(e => getComputedStyle(e).borderTopWidth), '0px', 'el cierre tiene una línea horizontal vacía encima');
+      const otraHora = await btn(page, 'Otra hora').boundingBox();
+      assert.ok(otraHora && otraHora.height < 60, '«Otra hora» ocupa más de una línea: alto ' + (otraHora && otraHora.height));
+      // Lote 2b6 (2b5 2): con el tope de dos logros y su línea «y N más», «Terminar» queda visible sin desplazarse
+      // en 390×844 SIN contar la franja del simulador (la barra amarilla no existe en la app: se resta su alto).
+      // Medida de maquetación sobre el mismo DOM, con textos largos; al terminar se devuelve todo como estaba.
+      const medir = pauta => page.evaluate(pauta => {
+        const s = document.querySelector('.session-close');
+        const reales = [...s.children].filter(e => e.classList.contains('close-group') || /^y \d+ más$/.test(e.textContent.trim()));
+        reales.forEach(e => e.style.display = 'none');
+        const grupo = (prueba, textos) => {
+          const g = document.createElement('div'); g.className = 'close-group medida';
+          const h = document.createElement('p'); h.textContent = prueba === 'sin ayuda' ? 'Lo que ya puedes hacer:' : 'Vas avanzando en:'; g.append(h);
+          for (const t of textos) { const e = document.createElement('p'); e.className = 'close-item'; e.textContent = '✓ ' + t + ' · ' + prueba; g.append(e); }
+          const pr = document.createElement('p'); pr.className = 'close-proof'; pr.textContent = prueba === 'sin ayuda' ? 'Lo resolviste sin ayuda una vez; falta confirmarlo otro día.' : 'Lo resolviste con apoyo; falta confirmarlo otro día.';
+          g.append(pr); return g;
+        };
+        const texto = ['Medir y corregir el espesor durante la producción', 'Explicar cómo la carga electrostática hace que el polvo se adhiera a la pieza'];
+        const medidos = pauta === 'sin ayuda' ? [grupo('sin ayuda', texto)] : [grupo('sin ayuda', [texto[0]]), grupo('con apoyo', [texto[1]])];
+        const mas = document.createElement('p'); mas.className = 'medida'; mas.textContent = 'y 7 más'; medidos.push(mas);
+        const ancla = s.querySelector('.close-actions');
+        medidos.forEach(e => s.insertBefore(e, ancla));
+        const terminar = [...s.querySelectorAll('button')].find(b => b.textContent.trim() === 'Terminar');
+        const primera = document.body.firstElementChild;
+        const franja = primera && primera.textContent.startsWith('DEMOSTRACIÓN DEL RECORRIDO') ? primera.offsetHeight : 0;
+        const abajo = terminar.getBoundingClientRect().bottom + window.scrollY - franja;
+        medidos.forEach(e => e.remove()); reales.forEach(e => e.style.display = '');
+        return abajo;
+      }, pauta);
+      const abajoSinAyuda = await medir('sin ayuda'), abajoMixto = await medir('mixto');
+      const peor = Math.max(abajoSinAyuda, abajoMixto);
+      console.log('medida cierre: «Terminar» acaba a ' + Math.round(abajoSinAyuda) + ' px (sin ayuda), ' + Math.round(abajoMixto) + ' px (mixto); pantalla 844');
+      assert.ok(peor <= VIEW.height, '«Terminar» no queda visible en 390×844 con dos logros largos: acaba a ' + Math.round(peor) + ' px');
       await shot(page, '20_cierre_primer_dia');
       await tap(btn(page, 'Seguir otros 5 minutos'));
       await waitVisible(page.locator('textarea:not([disabled])').first(), 'ronda 2 del primer día tras «Seguir otros 5 minutos»', 20000);

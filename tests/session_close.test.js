@@ -89,4 +89,9 @@ const grupos = goal([ev('a', 'CORRECT', hoy, { is_independent: true, help_used: 
   assert.equal(p.closeTomorrowText(p.closeTomorrow(manana, ref)), 'Mañana: repasamos «Espesor».');
   const pasado = goal([], { reviews: [{ id: 'a', due: new Date(2026, 11, 26, 9, 0).getTime() }] });
   assert.equal(p.closeTomorrowText(p.closeTomorrow(pasado, ref)), 'Mañana: seguimos con Espesor.', '1d: repaso de pasado mañana no se anuncia para mañana'); }
+// Lote 2b5 2: sin aciertos la frase es solo «Hoy trabajaste en X.»; la línea «Mañana: …» va aparte.
+{ const box = element(); p.sessionCloseCard(box, goal([]), at); const ps = paras(box);
+  assert.ok(ps.some(t => /^Hoy trabajaste en .+\.$/.test(t)), '2: sin aciertos: «Hoy trabajaste en X.» en su propio párrafo');
+  assert.ok(!texts(box).some(t => t.includes('Mañana lo retomamos')), '2: sin «Mañana lo retomamos…» en el cierre sin aciertos');
+  assert.ok(ps.some(t => t.startsWith('Mañana: ')), '2: la línea «Mañana: …» sigue visible'); }
 console.log('session_close: OK');
