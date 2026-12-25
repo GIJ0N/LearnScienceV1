@@ -75,7 +75,9 @@ function chooseNext(goal,options={}){
  else {s.mode=decision.action==='SCAFFOLD'?'GUIDED':'TEACH';if(['REPAIR','PREREQUISITE'].includes(decision.action))delete goal.lessons[s.node]}
  save();page='session';render();return decision
 }
-function waitForDelayed(goal){goal.session.node=null;goal.session.mode='DIAGNOSTIC';goal.session.target_dimension=null;save();page='dashboard';render()}
+// Lote 2d 4: esperar la confirmación cierra el bloque de aprendizaje de hoy (no queda un «Empezar» que vuelve a decidir lo mismo)
+// y el plan pasa al siguiente destino: el siguiente bloque o el cierre. Sin sesión de hoy, vuelve a Hoy con el aviso.
+function waitForDelayed(goal){goal.session.node=null;goal.session.mode='DIAGNOSTIC';goal.session.target_dimension=null;dailyLearnEnd(goal,'waiting');save();if(dailyToday(goal))dailyNext(goal);else{page='dashboard';render()}note('Este tema queda por confirmar otro día.');return true}
 function continuePending(goal){
  if(topContext(goal))return false;
  const id=goal.session.node;if(id){goal.events.push({type:'CURRICULUM_CONTINUED',node_id:id,pending_dimensions:pendingEvidenceDimensions(goal,id).map(d=>d.id),at:Date.now(),policy_version:TUTOR_POLICY_VERSION});schedule(goal,id)}
