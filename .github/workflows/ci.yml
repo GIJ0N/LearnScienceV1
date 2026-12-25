@@ -96,6 +96,7 @@ jobs:
           node tests/lote2f_start_double_tap.test.js
           node tests/lote2f_cierre.test.js
           node tests/lote2f_no_se.test.js
+          node tests/lote2f_repaso.test.js
           node tests/daily_target.test.js
           node tests/discrimination_daily.test.js
           python tests/expert_profile_backend.test.py

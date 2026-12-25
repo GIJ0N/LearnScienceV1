@@ -59,11 +59,15 @@ function applyDirectCheck(goal,id,item,result,attemptId,selected,confidence){goa
 // Lote 2b (1): tras la explicación corta no vuelve la pregunta fallada; sigue con la etapa siguiente. Lo no demostrado queda
 // pendiente (se comprueba con otra pregunta). Ayuda y evidencia no cambian: lo que venga después cuenta con ayuda.
 const SHORT_NEXT_PHASE={COMPREHENSION:'GUIDED',GUIDED:'INDEPENDENT',INDEPENDENT:'INTEGRATE'};
-function returnLabel(d){return d&&d.trigger==='first_error'?'Seguir con el tema':'Volver a la pregunta'}
+// Lote 2f 10: tras un repaso fallado la explicación no vuelve a ese repaso: el botón dice «Seguir» (va al siguiente paso).
+function returnLabel(d){if(d&&d.trigger==='first_error')return 'Seguir con el tema';if(d&&d.trigger==='review_failed')return 'Seguir';return 'Volver a la pregunta'}
 function shortRepairNext(goal,d){let s=goal.session,next=SHORT_NEXT_PHASE[d.phase];s.direct=null;s.hints=Math.max(Number(s.hints)||0,1);
  if(next&&directQuestion(goal,d.node_id,next)){s.node=d.node_id;s.mode=next;s.target_dimension=null;save();render();return true}
  schedule(goal,d.node_id);s.node=null;s.mode='DIAGNOSTIC';s.target_dimension=null;save();page='dashboard';render();return true}
-function directReturn(goal){let s=goal.session,d=s.direct;if(d&&d.trigger==='first_error'&&SHORT_REPAIR_PHASES.has(d.phase)){shortRepairNext(goal,d);return}s.direct=null;if(!d||DIRECT_PHASES.has(d.phase))s.hints=Math.max(Number(s.hints)||0,Math.max(1,Math.min(2,Number(d&&d.rung)||1)));save();render()}
+function directReturn(goal){let s=goal.session,d=s.direct;if(d&&d.trigger==='first_error'&&SHORT_REPAIR_PHASES.has(d.phase)){shortRepairNext(goal,d);return}s.direct=null;
+// Lote 2f 10: tras la explicación de un repaso fallado, ese repaso ya está hecho: pasa al siguiente de hoy (o al cierre), sin repetirlo.
+if(d&&d.trigger==='review_failed'){const cur=dailyToday(goal)?dailyCurrent(goal):null;if(cur&&cur.kind==='review'&&cur.node_id===d.node_id&&cur.status==='pending'){cur.status='done';dailyAdvance(goal.daily)}s.mode='DIAGNOSTIC';s.node=null;save();if(dailyToday(goal)){dailyNext(goal);return}page='dashboard';render();return}
+if(!d||DIRECT_PHASES.has(d.phase))s.hints=Math.max(Number(s.hints)||0,Math.max(1,Math.min(2,Number(d&&d.rung)||1)));save();render()}
 function directFull(goal,n){returnToFullSupport(goal,n.id);let d=goal.session.direct;if(d&&d.question&&ladderRung(goal,n.id,d.question)>=1)return openDirect(goal,n.id,d.phase,d.question,d.source_attempt_id,{trigger:'direct_full'});goal.session.direct=null;startTeach(goal,n.id)}
 // Lote 2b4 4: «Seguir con otro tema» pasa por dailyTurn si hay sesión de hoy.
 function directOther(goal){let d=goal.session.direct;if(d&&d.status==='ready'&&d.rung===3)ladderRegenerate(goal,d);goal.session.direct=null;dailyTurn(goal,()=>chooseNext(goal,{reselect:true}))}
