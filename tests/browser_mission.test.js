@@ -221,6 +221,7 @@ async function main() {
     // Lote 3d, punto 2: recargar en Hoy conserva la misión y una línea la retoma en el paso que falta (hacer).
     await page.reload();
     await waitVisible(page.getByRole('button', { name: /^Misión en curso: / }), 'Misión en curso en Hoy tras recargar', 20000);
+    await shot(page, '11_hoy_mision_en_curso');
     await page.getByRole('button', { name: /^Misión en curso: / }).click();
     await waitVisible(btn(page, 'Ya la hice · ¿Qué viste?'), 'retomar la misión en el paso hacer');
     assert.ok(await btn(page, 'Dejar esta misión').isVisible(), '«Dejar esta misión» está en la misión');
@@ -253,6 +254,7 @@ async function main() {
     await btn(next, 'Contarlo').click();
     const llamadasDia2 = await modelCalls(url);
     await waitVisible(next.getByRole('heading', { name: '¿Qué viste?' }), '¿Qué viste? el día siguiente');
+    await shot(next, '6b_reporte_que_viste');
     assert.ok((await visibleTexts(next)).some(t => t.includes(WORK_TEXT)), 'el reporte de una misión de trabajo lleva el aviso');
     await next.locator('textarea').first().fill('Lo vi otra vez y coincidió.');
     await btn(next, 'Guardar lo que viste').click();
@@ -284,6 +286,7 @@ async function main() {
     await next.waitForTimeout(800);
     // Lote 3d, punto 3: un caso nacido de una misión no tiene botón de envío a la IA, y el servidor lo rechazaría.
     const casoMision = await visibleTexts(next);
+    await shot(next, '12_caso_de_mision');
     assert.ok(casoMision.includes('Este caso viene de una misión: no se envía a la IA.'), 'el caso de misión lo dice');
     assert.equal(casoMision.includes('Profundizar con el tutor'), false, 'el caso de misión no ofrece Profundizar');
     // Un caso normal: «Profundizar» pide confirmación con el texto que saldrá, y cancelar no envía nada.

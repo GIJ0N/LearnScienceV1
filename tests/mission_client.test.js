@@ -152,6 +152,13 @@ async function main() {
     assert.ok(t.includes('Enviar al tutor'), 'confirmación propia');
     assert.equal(requests.length, 0, 'nada sale hasta confirmar');
   });
+  await check('el título del caso rápido no corta una palabra a la mitad', () => {
+    const f = policy.caseQuickFields('Esperaba: Creo que el panel marcará unos 180 grados al final del ciclo. Vi: Lo vi otra vez y coincidió', 'Causa');
+    assert.ok(f.title.length <= 81, f.title);
+    assert.ok(f.title.endsWith('…'), f.title);
+    assert.equal(/\s\S?…$/.test(f.title) ? false : true, true, f.title);
+    assert.ok(!/ L…$|Lo v…$/.test(f.title), f.title);
+  });
   await check('el caso rápido de una misión se marca como nacido de la misión', () => {
     assert.equal(policy.caseQuickFields('Algo', 'Otra cosa', 'mission').origin, 'mission');
     assert.notEqual(policy.caseQuickFields('Algo', 'Otra cosa').origin, 'mission', 'un caso rápido normal no lleva la marca');

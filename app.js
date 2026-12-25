@@ -4728,9 +4728,11 @@ if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{mi
 const CASE_QUICK_NOT_SURE='No sé todavía';
 let caseQuickUI=null;// {goalId, prefill: {what, why}, missionId}
 function caseQuickGoto(goalId,opts={}){caseQuickUI={goalId,prefill:opts.prefill||{},missionId:opts.missionId||null};page='caso_rapido';render()}
+// Título corto: hasta 80 caracteres, sin cortar una palabra (lote 3d 9b).
+function titleOf(text){return text.length<=80?text:text.slice(0,80).replace(/\s+\S*$/,'')+'…'}
 function caseQuickFields(what,why,origin=null){
   const unknown=why.trim()===CASE_QUICK_NOT_SURE;
-  return {title:what.trim().slice(0,80),symptom:what.trim(),root_cause:unknown?'':why.trim(),root_cause_unknown:unknown,node_ids:[],origin:origin==='mission'?'mission':null};
+  return {title:titleOf(what.trim()),symptom:what.trim(),root_cause:unknown?'':why.trim(),root_cause_unknown:unknown,node_ids:[],origin:origin==='mission'?'mission':null};
 }
 function caseQuickView(){
   const goal=store.goals.find(x=>x&&x.id===caseQuickUI?.goalId);
