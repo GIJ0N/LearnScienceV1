@@ -114,8 +114,11 @@ function dailyNext(goal,at=now()){
  }
  page='session_close';save();render();return true
 }
+// Lote 2f 8: una sesión empezada antes de medianoche (dentro de su ventana) termina en su cierre; su respuesta de después
+// de medianoche no abre otro tema ni crea un plan nuevo.
+function dailyEndedAtMidnight(goal,at=now()){const d=goal.daily;return Boolean(d)&&d.version===DAILY_VERSION&&d.date!==dailyDate(at)&&Number(d.started_at)>0&&at-Number(d.started_at)<=CLOSE_SESSION_WINDOW_MS}
 function dailyTurn(goal,fallback,was=dailyCurrent(goal)){
- if(!dailyToday(goal))return fallback();
+ if(!dailyToday(goal)){if(!teachingOpen(goal)&&dailyEndedAtMidnight(goal)){page='session_close';save();render();return true}return fallback()}
  if(teachingOpen(goal))return fallback();
  dailySync(goal);
  if(was&&dailyCurrent(goal)!==was)return dailyNext(goal);

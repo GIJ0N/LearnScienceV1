@@ -2471,8 +2471,11 @@ function dailyNext(goal,at=now()){
  }
  page='session_close';save();render();return true
 }
+// Lote 2f 8: una sesión empezada antes de medianoche (dentro de su ventana) termina en su cierre; su respuesta de después
+// de medianoche no abre otro tema ni crea un plan nuevo.
+function dailyEndedAtMidnight(goal,at=now()){const d=goal.daily;return Boolean(d)&&d.version===DAILY_VERSION&&d.date!==dailyDate(at)&&Number(d.started_at)>0&&at-Number(d.started_at)<=CLOSE_SESSION_WINDOW_MS}
 function dailyTurn(goal,fallback,was=dailyCurrent(goal)){
- if(!dailyToday(goal))return fallback();
+ if(!dailyToday(goal)){if(!teachingOpen(goal)&&dailyEndedAtMidnight(goal)){page='session_close';save();render();return true}return fallback()}
  if(teachingOpen(goal))return fallback();
  dailySync(goal);
  if(was&&dailyCurrent(goal)!==was)return dailyNext(goal);
@@ -2583,6 +2586,8 @@ function closeAchievements(goal,at=now()){return closeRichItems(goal,at).filter(
 function closeCanDo(goal,at=now()){return closeAchievements(goal,at).map(x=>x.text)}
 // Prueba honesta para el pie: «sin ayuda» si hubo un acierto independiente; si no, «con apoyo». Siempre queda por confirmar otro día.
 const CLOSE_PROOF_UNAIDED='Lo resolviste sin ayuda una vez; falta confirmarlo otro día.',CLOSE_PROOF_SUPPORTED='Lo resolviste con apoyo; falta confirmarlo otro día.';
+// Lote 2f 8: sin ningún tema resuelto hoy (la última respuesta de cada tema falló), la frase no dice que se resolvió.
+const CLOSE_PROOF_NONE='Hoy aún no hay un acierto que confirmar.';
 function closeProof(goal,at=now()){const ok=closeCorrect(goal,at);if(!ok.length)return 'Hoy no hubo aciertos que probar: falta confirmarlo otro día.';return ok.some(e=>e.is_independent===true&&!(Number(e.help_used)>0))?CLOSE_PROOF_UNAIDED:CLOSE_PROOF_SUPPORTED}
 // Lo recordaste N días después: un repaso de hoy, acertado sin ayuda, con ≥3 días desde la última exposición (dato real del repaso).
 function closeRecall(goal,at=now()){
@@ -2652,7 +2657,7 @@ function closeAchievementLines(sec,goal,at){
  // Lote 2e C: «y N más» va en el primer grupo de logros, junto a la lista y antes de la frase de prueba.
  let pendienteMas=all.length>mostrar.length?all.length-mostrar.length:0;
  if(sinAyuda.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Lo que ya puedes hacer:'));for(const x of sinAyuda)grupo.append(X('p',`✓ ${x.text} · sin ayuda`,'close-item'));if(pendienteMas){grupo.append(E('p',`y ${pendienteMas} más`));pendienteMas=0}grupo.append(Object.assign(E('p',sinAyuda.every(x=>x.confirmed)?'Lo confirmaste otro día.':CLOSE_PROOF_UNAIDED),{className:'close-proof'}));sec.append(grupo)}
- if(avanzo.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Vas avanzando en:'));for(const x of avanzo)grupo.append(X('p',`${x.text} · ${x.achieved||!x.unaided?'con apoyo':'sin ayuda antes de la última respuesta'}`,'close-item'));if(pendienteMas){grupo.append(E('p',`y ${pendienteMas} más`));pendienteMas=0}grupo.append(Object.assign(E('p',CLOSE_PROOF_SUPPORTED),{className:'close-proof'}));sec.append(grupo)}
+ if(avanzo.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Vas avanzando en:'));for(const x of avanzo)grupo.append(X('p',`${x.text} · ${x.achieved||!x.unaided?'con apoyo':'sin ayuda antes de la última respuesta'}`,'close-item'));if(pendienteMas){grupo.append(E('p',`y ${pendienteMas} más`));pendienteMas=0}grupo.append(Object.assign(E('p',avanzo.some(x=>x.achieved)?CLOSE_PROOF_SUPPORTED:CLOSE_PROOF_NONE),{className:'close-proof'}));sec.append(grupo)}
  if(pendienteMas)sec.append(E('p',`y ${pendienteMas} más`));
 }
 function placedProvenToday(goal,at=now()){const since=localDayStart(at),shown=new Set(closeCorrect(goal,at).map(e=>e.node_id));return new Set((goal.events||[]).filter(e=>e&&e.type==='PLACEMENT_SKIP'&&e.basis==='probed'&&Number(e.at)>=since&&!shown.has(e.node_id)).map(e=>e.node_id)).size}
