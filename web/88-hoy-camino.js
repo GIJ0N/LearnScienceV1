@@ -47,6 +47,7 @@ function dashboard(){
  if(quota.primary)primary=quota.primary;
  if(quota.line)card.append(E('p',quota.line));
  if(primary)card.append(primary);
+ const resume=missionResumeButton(goal,now());if(resume)card.append(resume);
  if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;
  const way=E('div');way.className='hoy-camino';

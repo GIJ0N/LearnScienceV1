@@ -214,6 +214,14 @@ async function main() {
     const llamadasDia1 = await modelCalls(url);
     assert.equal(llamadasDia1.total, llamadasAntes.total, 'la misión de hoy no llama al modelo (' + JSON.stringify(llamadasDia1.calls) + ')');
     assert.equal(llamadasDia1.calls['/api/mission/create'], undefined, 'nada se contó en /api/mission/create');
+    // Lote 3d, punto 2: recargar en Hoy conserva la misión y una línea la retoma en el paso que falta (hacer).
+    await page.reload();
+    await waitVisible(page.getByRole('button', { name: /^Misión en curso: / }), 'Misión en curso en Hoy tras recargar', 20000);
+    await page.getByRole('button', { name: /^Misión en curso: / }).click();
+    await waitVisible(btn(page, 'Ya la hice · ¿Qué viste?'), 'retomar la misión en el paso hacer');
+    assert.ok(await btn(page, 'Dejar esta misión').isVisible(), '«Dejar esta misión» está en la misión');
+    await btn(page, 'Volver a Hoy').click();
+    await waitVisible(page.getByRole('button', { name: /^Misión en curso: / }), 'la línea sigue en Hoy tras volver');
   } finally {
     await browser.close();
     await stopAndWait();
@@ -234,6 +242,7 @@ async function main() {
     await next.locator('nav.app-tabs').getByRole('button', { name: 'Hoy', exact: true }).click();
     await next.waitForTimeout(3000);
     await waitVisible(next.getByText('¿Qué viste en tu misión?'), '¿Qué viste en tu misión?', 30000);
+    await waitVisible(next.getByRole('button', { name: /^Misión en curso: / }), 'la misión abierta sigue en Hoy al día siguiente');
     const tarjeta = await next.evaluate(() => { const card = [...document.querySelectorAll('section.box')].find(e => e.textContent.includes('¿Qué viste en tu misión?')); const r = card.getBoundingClientRect(); return { h: r.bottom, w: document.documentElement.scrollWidth }; });
     report.push(['reporte del día siguiente (tarjeta a la vista)', tarjeta]);
     await shot(next, '7_reporte_dia_siguiente');

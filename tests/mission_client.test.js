@@ -101,6 +101,34 @@ async function main() {
     assert.ok(t.includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso de trabajo');
   });
 
+  await check('Hoy ofrece volver a la misión abierta, el mismo día y los siguientes', () => {
+    const g = goal({ missions: [{ id: 'r2', node_id: 'n1', place: 'casa', status: 'open', created_at: NOW - 600000, expires_at: NOW + DAY, mission: MISSION, plan: null, predicted: null, observed: null, verdict: null }] });
+    const b = policy.missionResumeButton(g, NOW);
+    assert.equal(b.textContent, 'Misión en curso: Mira desde fuera');
+    assert.equal(b.className, 'quiet', 'botón secundario');
+    const next = policy.missionResumeButton(g, NOW + DAY);
+    assert.ok(next, 'el día siguiente sigue ofreciéndola');
+    assert.equal(policy.missionResumeButton(goal(), NOW), null, 'sin misión abierta no hay botón');
+  });
+  await check('el botón abre el paso pendiente: predecir, hacer, contar o comparar', () => {
+    const base = { id: 'r3', node_id: 'n1', place: 'casa', status: 'open', created_at: NOW - 600000, expires_at: NOW + DAY, mission: MISSION, plan: null, predicted: null, observed: null, verdict: null };
+    const step = rec => { const g = goal({ missions: [rec] }); policy.missionResumeButton(g, NOW).onclick(); return policy.missionUIForTests().step; };
+    assert.equal(step({ ...base }), 'predict');
+    assert.equal(step({ ...base, plan: 'a', predicted: 'b', predicted_at: NOW }), 'do');
+    assert.equal(step({ ...base, plan: 'a', predicted: 'b', created_at: NOW - 2 * DAY, expires_at: NOW + DAY }), 'report', 'el día siguiente, contar');
+    assert.equal(step({ ...base, plan: 'a', predicted: 'b', observed: 'c', verdict: null }), 'compare');
+  });
+  await check('Dejar esta misión la cierra sin culpa, sin evidencia y sin bloquear la oferta', () => {
+    const rec = { id: 'r4', node_id: 'n1', place: 'casa', status: 'open', created_at: NOW - 600000, expires_at: NOW + DAY, mission: MISSION, plan: 'a', predicted: 'b', observed: null, verdict: null };
+    const g = goal({ missions: [rec] });
+    const before = footprint(g);
+    policy.missionLeave(g, rec);
+    assert.equal(rec.status, 'closed');
+    assert.equal(footprint(g), before, 'sin evidencia ni cobertura');
+    assert.equal(policy.missionOpen(g, NOW), null);
+    assert.equal(g.missions[0].verdict, null, 'no es un veredicto');
+  });
+
   await check('aceptar la misión crea un registro abierto y solo eventos MISSION_* sin evidencia', () => {
     const g = goal();
     const before = footprint(g);

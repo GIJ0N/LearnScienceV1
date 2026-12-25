@@ -52,6 +52,20 @@ function missionCaminoLine(goal){
   const n=missionList(goal).filter(r=>r.observed).length;if(!n)return null;
   return E('p',`Usado en la vida real: ${n} ${n===1?'vez':'veces'}, según tú`);
 }
+// Lote 3d 2: la misión abierta se retoma desde Hoy el mismo día y los siguientes, en el paso que falta.
+function missionResumeStep(rec,at=now()){
+  if(rec.predicted===null||rec.predicted===undefined)return 'predict';
+  if(rec.observed===null||rec.observed===undefined)return Number(rec.created_at)<localDayStart(at)?'report':'do';
+  return 'compare';
+}
+function missionResumeButton(goal,at=now()){
+  const rec=missionOpen(goal,at);if(!rec)return null;
+  const step=missionResumeStep(rec,at);
+  return B('Misión en curso: '+rec.mission.title,()=>missionGoto(goal,step,rec.id),true);
+}
+// «Dejar esta misión»: queda cerrada, sin culpa y sin evidencia. No es un veredicto ni cuenta como práctica.
+function missionLeave(goal,rec){rec.status='closed';save()}
+function missionLeaveButton(goal,rec){return B('Dejar esta misión',()=>{missionLeave(goal,rec);missionUI=null;page='dashboard';render()},true)}
 function missionPlaceCard(goal){
   const box=E('section');box.className='box';const p=missionPlace(goal);
   box.append(E('p',MISSION_PLACE_QUESTION+' '+(p?MISSION_PLACE_LABELS[p]:'Sin elegir')));
@@ -90,6 +104,7 @@ function missionPredictScreen(box,goal,rec){
     missionEvent(goal,'MISSION_PREDICTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='do';save();render();
   }));
   box.append(B('Ahora no',()=>{missionSetVerdict(goal,rec,'not_done');page='dashboard';render()},true));
+  box.append(missionLeaveButton(goal,rec));
 }
 function missionDoScreen(box,goal,rec){
   box.append(E('h3',rec.mission.title));
@@ -97,14 +112,14 @@ function missionDoScreen(box,goal,rec){
   box.append(E('p',rec.mission.report));
   if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
-  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}),B('Volver a Hoy',()=>{page='dashboard';render()},true));box.append(fila);
+  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}),B('Volver a Hoy',()=>{page='dashboard';render()},true));box.append(fila,missionLeaveButton(goal,rec));
 }
 function missionReportScreen(box,goal,rec){
   box.append(E('h3','¿Qué viste?'));
   const ta=E('textarea');ta.placeholder='Lo que viste, con tus palabras.';ta.maxLength=MISSION_MAX.report;ta.value=rec.observed||'';box.append(ta);
   box.append(E('small',MISSION_NO_NAMES));
   box.append(B('Guardar lo que viste',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo de lo que viste para guardarlo.',true);return}rec.observed=text.slice(0,MISSION_MAX.report);rec.observed_at=now();missionEvent(goal,'MISSION_REPORTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='compare';save();render()}));
-  box.append(B('Volver a Hoy',()=>{page='dashboard';render()},true));
+  box.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));
 }
 function missionCompareScreen(box,goal,rec){
   box.append(E('h3','Lo que predijiste y lo que viste'));
@@ -137,4 +152,4 @@ function missionPage(){
   missionCompareScreen(box,goal,rec);
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionUIForTests:()=>missionUI});}
