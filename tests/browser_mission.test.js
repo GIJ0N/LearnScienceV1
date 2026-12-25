@@ -158,9 +158,13 @@ async function main() {
     await waitVisible(btn(page, 'La hago'), 'La hago');
     report.push(['oferta', await shot(page, '2_oferta')]);
     assert.ok(await btn(page, 'Otra').isVisible(), 'se puede cambiar la misión una vez');
+    // Lote 3c, punto 5: «Otra» cambia de modo (el título fijo del modo cambia) y no llama al modelo.
+    const tituloAntes = await page.evaluate(() => [...document.querySelectorAll('h3')].find(e => e.textContent.startsWith('Son ')).nextElementSibling.textContent);
     await btn(page, 'Otra').click();
     await page.waitForFunction(() => ![...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Otra'), null, { timeout: 20000 });
     await waitVisible(btn(page, 'La hago'), 'La hago tras cambiar');
+    const tituloDespues = await page.evaluate(() => [...document.querySelectorAll('h3')].find(e => e.textContent.startsWith('Son ')).nextElementSibling.textContent);
+    assert.notEqual(tituloDespues, tituloAntes, '«Otra» cambia el modo de la misión');
     assert.equal(await page.getByRole('button', { name: 'Otra', exact: true }).count(), 0, 'Otra solo se ofrece una vez');
     await btn(page, 'La hago').click();
 

@@ -77,7 +77,7 @@ Código: `web/98-misiones.js` (parte nueva); enganches: `web/86-cierre-sesion.js
 - Cierre: una sola línea con el botón secundario «Ver misión · 5 min» debajo de los logros. Solo se ofrece si hoy hubo
   un acierto, no hay misión abierta, la última misión es de hace 3 días o más y hoy no hubo «Ahora no».
 - Lugar: «¿Dónde usarás esto?» la primera vez en la meta, con tres botones secundarios. Se edita en Más.
-- Oferta: «La hago», «Otra» (una sola vez) y «Ahora no». Al aceptar se crea el registro y sale la predicción obligatoria.
+- Oferta: «La hago», «Otra» (una sola vez, cambia de modo y no vuelve a ofrecer el anterior; no llama al modelo, así que funciona sin cuota ni conexión) y «Ahora no». Al aceptar se crea el registro y sale la predicción obligatoria.
 - Predicción en dos campos (lote 3c, punto 4): el primero dice qué se va a mirar, a quién se pregunta, qué se va a leer o a quién se explica (según el modo, ≤120); el segundo, «¿Qué crees que encontrarás?» (≤400). Los dos son obligatorios; el aviso rojo indica cuál falta y se quita al escribir. El botón «Ahora no» deja la misión como «No pude hacerla».
 - Comparación: «Listo» se activa solo tras elegir; la opción elegida aparece con «✓». Muestra el plan, la predicción y lo que se vio.
 - Hacer: texto de la misión; en lugar de trabajo, el texto fijo de seguridad; «Puedes contarlo al salir.».
