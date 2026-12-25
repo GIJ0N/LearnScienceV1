@@ -114,7 +114,7 @@ class Validator(unittest.TestCase):
     def test_templates_are_safe_for_every_profile(self):
         for profile in misiones.dominios.DOMAIN_PROFILES:
             with self.subTest(profile=profile):
-                out = misiones._template_for(profile, 'Pintura en polvo y ajuste de horno')
+                out = misiones._template_for(profile)
                 self.assertIn(out['mode'], misiones.MODES)
                 self.assertEqual(misiones._intervention_hits(' '.join(out[k] for k in ('title', 'predict', 'observe', 'report'))), [])
 

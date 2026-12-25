@@ -505,20 +505,15 @@ def _repair_teaching(prompt):
 
 
 
-# field_mission_v1: misión simulada y válida. Cada llamada alterna el título para que «Otra» se vea distinta.
+# field_mission_v1: respuesta simulada del modelo (solo mode, thing y detail). Cada llamada alterna los huecos para que «Otra» cambie.
 _MISSION_TURN = [0]
 
 
 def _mission(prompt=''):
     _MISSION_TURN[0] += 1
-    titulos = ['Mira el panel del horno al final del ciclo', 'Pregunta cómo revisan la temperatura del horno']
     if _MISSION_TURN[0] % 2:
-        return {'title': titulos[0], 'predict': '¿Qué temperatura marcará el panel al final del ciclo?',
-                'observe': 'Mira desde la puerta de observación el panel del horno y anota la temperatura final.',
-                'report': 'Qué temperatura marcó el panel y si coincidió con tu predicción.', 'minutes': 5, 'mode': 'observar'}
-    return {'title': titulos[1], 'predict': '¿Qué te explicará la persona sobre la temperatura del horno?',
-            'observe': 'Pregunta a alguien con experiencia cómo revisan la temperatura del horno. Anota una frase de su respuesta.',
-            'report': 'Qué te respondió y qué te sorprendió.', 'minutes': 7, 'mode': 'preguntar'}
+        return {'mode': 'observar', 'thing': 'las esquinas de la pieza', 'detail': 'el espesor del polvo'}
+    return {'mode': 'preguntar', 'thing': 'el curado del horno', 'detail': 'la temperatura final'}
 
 
 def _lesson_polvo():

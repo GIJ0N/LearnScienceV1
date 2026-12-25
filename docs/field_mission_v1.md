@@ -20,6 +20,14 @@ cobertura, ni como repaso, ni como calendario de temas.
 - Ante la duda se rechaza. Hay un reintento con el motivo; si vuelve a fallar, se usa una **plantilla segura** del
   perfil de dominio, sin modelo y sin mostrar error.
 
+## Quién escribe el texto (lote 3b, punto 1)
+
+El modelo **no escribe instrucciones**. Devuelve solo `{mode, thing, detail}`: `thing` es qué cosa (sustantivo con
+artículo, ≤50 caracteres, ≤7 palabras) y `detail` en qué fijarse o de qué preguntar (mismo formato). El servidor compone
+`title`, `predict`, `observe`, `report` y `minutes` con textos fijos por modo (2 o 3 variantes por campo, elegidas de
+forma determinista por los huecos: `misiones.compose_mission`). Los campos de texto libre que el modelo añada se ignoran.
+La plantilla segura usa huecos fijos (`misiones._template_for`).
+
 ## Qué sale al modelo
 
 Solo: nombre de la meta, nombre del tema, su resultado esperado, lugar (`trabajo`, `casa`, `ninguno`) y perfil de
