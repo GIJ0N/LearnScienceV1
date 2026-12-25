@@ -58,4 +58,35 @@ const recuerdo = (delay, help = 0) => goal([], { reviews: [{ id: 'a', due: at + 
 assert.deepEqual(p.closeRecall(recuerdo(9 * DAY), at), { days: 9, name: 'Espesor' });
 assert.equal(p.closeRecall(recuerdo(2 * DAY), at), null, 'dos días no cuentan');
 assert.equal(p.closeRecall(recuerdo(9 * DAY, 1), at), null, 'con ayuda no cuenta');
+// Lote 2b4 1: el cierre no mezcla colocación del diagnóstico con logros; cada grupo lleva su prueba; el texto es verdadero.
+const texts = (root, out = []) => { out.push(root.textContent || ''); for (const c of root.children || []) texts(c, out); return out; };
+const paras = root => { const out = []; const walk = e => { if (e.type === 'p') out.push(e.textContent); for (const c of e.children || []) walk(c); }; walk(root); return out; };
+const colocado = { type: 'PLACEMENT_SKIP', node_id: 'b', basis: 'probed', at: hoy, policy_version: 'placement_v1' };
+const diagnostico = ev('a', 'CORRECT', hoy, { evidence_role: 'diagnostic', activity_kind: 'placement_multiple_choice', is_independent: false, help_used: 0 });
+const dia = goal([diagnostico, colocado]);
+p.setStoreForTests({ goals: [dia], active: dia.id, motivation: {} });
+assert.deepEqual(p.closeAchievements(dia, at), [], '1a: un acierto del diagnóstico no es logro ni «con apoyo»');
+{
+  const box = element(); p.sessionCloseCard(box, dia, at);
+  const all = texts(box).join('\n');
+  assert.ok(!all.includes('Vas avanzando en'), '1a: el diagnóstico no sale como «Vas avanzando en»');
+  assert.ok(paras(box).includes('El diagnóstico ubicó 1 tema que parece que ya conoces; lo confirmaremos en los repasos.'), '1b/1: frase de colocación en su párrafo, singular correcto');
+  assert.ok(paras(box).includes('Listo por hoy ✓') || texts(box).includes('Listo por hoy ✓'), '1e: con una respuesta hoy el título es «Listo por hoy ✓»');
+}
+// Mismo tema en logro y colocación: no se repite como «ubicado».
+const mismo = goal([diagnostico, colocado, ev('b', 'CORRECT', hoy, { is_independent: true, help_used: 0 })]);
+{ const box = element(); p.sessionCloseCard(box, mismo, at); assert.ok(!texts(box).some(t => t.includes('ubicó')), '1a: no cuenta «ubicado» si el tema ya sale arriba'); }
+// 1c: cada grupo lleva su prueba.
+const grupos = goal([ev('a', 'CORRECT', hoy, { is_independent: true, help_used: 0 }), ev('b', 'CORRECT', hoy, { is_independent: false, help_used: 1 })]);
+{ const box = element(); p.sessionCloseCard(box, grupos, at); const ps = paras(box);
+  const iA = ps.indexOf('Lo resolviste sin ayuda una vez; falta confirmarlo otro día.'), iB = ps.indexOf('Lo resolviste con apoyo; falta confirmarlo otro día.');
+  assert.ok(iA >= 0 && iB > iA, '1c: la prueba sin ayuda va bajo su grupo y la de apoyo bajo el suyo'); }
+// 1e: sin respuestas hoy no hay «Listo por hoy».
+{ const box = element(); p.sessionCloseCard(box, goal([]), at); assert.ok(texts(box).includes('Sesión terminada'), '1e: sin respuestas hoy: «Sesión terminada»'); }
+// 1d: «Mañana: repasamos» solo si el repaso vence antes de que acabe mañana.
+{ const ref = new Date(2026, 11, 24, 20, 0).getTime();
+  const manana = goal([], { reviews: [{ id: 'a', due: new Date(2026, 11, 25, 9, 0).getTime() }] });
+  assert.equal(p.closeTomorrowText(p.closeTomorrow(manana, ref)), 'Mañana: repasamos «Espesor».');
+  const pasado = goal([], { reviews: [{ id: 'a', due: new Date(2026, 11, 26, 9, 0).getTime() }] });
+  assert.equal(p.closeTomorrowText(p.closeTomorrow(pasado, ref)), 'Mañana: seguimos con Espesor.', '1d: repaso de pasado mañana no se anuncia para mañana'); }
 console.log('session_close: OK');

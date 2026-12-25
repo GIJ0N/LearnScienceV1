@@ -3,7 +3,10 @@
 // no califica y no crea evidencia ni exposición. «¿Cuándo?» usa el recordatorio existente (/api/reminders).
 const SESSION_CLOSE_VERSION='session_close_v1',CLOSE_SNOOZE_MS=7*86400000,CLOSE_DAY_MS=86400000,CLOSE_RECALL_MIN_DAYS=3,CLOSE_DAYS=[0,1,2,3,4,5,6],CLOSE_TIMES=['13:00','20:00'];
 function closeToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).filter(e=>e&&e.node_id&&e.type==='EVIDENCE'&&!e.audit_only&&!e.correction_of&&Number(e.timestamp??e.at)>=since)}
-function closeCorrect(goal,at=now()){return closeToday(goal,at).filter(e=>resultStatus(e.result??e.status)==='CORRECT')}
+// Lote 2b4 1a: lo que ubicó el diagnóstico no es dominio: sus aciertos no son logros ni «con apoyo».
+// Lote 2b4 1e: «con al menos una respuesta hoy» = cualquier respuesta de estudio de hoy (misma regla que la racha).
+function closeAnsweredToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).some(e=>isStudyAnswer(e)&&Number(e.timestamp??e.at)>=since)}
+function closeCorrect(goal,at=now()){return closeToday(goal,at).filter(e=>e.evidence_role!=='diagnostic'&&e.evidence_role!=='evaluation'&&resultStatus(e.result??e.status)==='CORRECT')}
 // Lo que ya puedes hacer: temas acertados hoy, con su prueba. Sin ayuda primero; máximo tres. No llama al modelo.
 function closeAchievements(goal,at=now()){
  const byNode=new Map();
@@ -12,7 +15,8 @@ function closeAchievements(goal,at=now()){
 }
 function closeCanDo(goal,at=now()){return closeAchievements(goal,at).map(x=>x.text)}
 // Prueba honesta para el pie: «sin ayuda» si hubo un acierto independiente; si no, «con apoyo». Siempre queda por confirmar otro día.
-function closeProof(goal,at=now()){const ok=closeCorrect(goal,at);if(!ok.length)return 'Hoy no hubo aciertos que probar: falta confirmarlo otro día.';return ok.some(e=>e.is_independent===true&&!(Number(e.help_used)>0))?'Lo resolviste sin ayuda una vez; falta confirmarlo otro día.':'Lo resolviste con apoyo; falta confirmarlo otro día.'}
+const CLOSE_PROOF_UNAIDED='Lo resolviste sin ayuda una vez; falta confirmarlo otro día.',CLOSE_PROOF_SUPPORTED='Lo resolviste con apoyo; falta confirmarlo otro día.';
+function closeProof(goal,at=now()){const ok=closeCorrect(goal,at);if(!ok.length)return 'Hoy no hubo aciertos que probar: falta confirmarlo otro día.';return ok.some(e=>e.is_independent===true&&!(Number(e.help_used)>0))?CLOSE_PROOF_UNAIDED:CLOSE_PROOF_SUPPORTED}
 // Lo recordaste N días después: un repaso de hoy, acertado sin ayuda, con ≥3 días desde la última exposición (dato real del repaso).
 function closeRecall(goal,at=now()){
  const since=localDayStart(at);let best=null;
@@ -25,7 +29,7 @@ function closeRecall(goal,at=now()){
 // Mañana: el repaso programado NO muestra su pregunta (arruinaría la prueba de memoria); se nombra el tema. Si el siguiente
 // tema ya tiene una predicción guardada, se usa esa. No se califica ni cuenta como exposición.
 function closeTomorrow(goal,at=now()){
- const r=(goal.reviews||[]).filter(x=>x&&Number.isFinite(x.due)&&x.due>at).sort((a,b)=>a.due-b.due)[0];
+ const finMañana=localDayAfter(localDayAfter(at)),r=(goal.reviews||[]).filter(x=>x&&Number.isFinite(x.due)&&x.due>at&&x.due<finMañana).sort((a,b)=>a.due-b.due)[0];
  if(r){const n=(goal.nodes||[]).find(x=>x.id===r.id);return {review:true,topic:n?.name||'un repaso'}}
  const next=nextNode(goal);if(!next)return null;
  const l=goal.lessons&&goal.lessons[next.id],pred=l&&String(l.prediction_prompt||'').trim();
@@ -41,38 +45,38 @@ function closeWhenBlock(box,goal,at=now()){
   if(d&&d.configured&&st&&st.enabled){box.append(E('p',`Te aviso a las ${String(st.hour).padStart(2,'0')}:${String(st.minute).padStart(2,'0')}.`));return}
   if(closeSnoozed(at)){box.append(E('small','Sin recordatorio por ahora.'));return}
   box.append(E('p','¿A qué hora vuelves?'));
-  for(const hora of CLOSE_TIMES)box.append(B(hora,()=>guardar(hora)));
-  box.append(B('Otra hora',()=>{const hoy=E('input');hoy.type='time';box.append(hoy,B('Guardar hora',()=>{if(hoy.value)guardar(hoy.value)},true))},true),B('Ahora no',()=>{closeSnooze(at);render()},true));
+  const fila=E('div');fila.className='close-hours';for(const hora of CLOSE_TIMES)fila.append(B(hora,()=>guardar(hora),true));
+  fila.append(B('Otra hora',()=>{const hoy=E('input');hoy.type='time';box.append(hoy,B('Guardar hora',()=>{if(hoy.value)guardar(hoy.value)},true))},true));box.append(fila);
+  const ahora=B('Ahora no',()=>{closeSnooze(at);render()},true);ahora.className='quiet link-quiet';box.append(ahora);
  }).catch(()=>{box.replaceChildren(E('small','No se pudo leer el recordatorio. Pon la alarma en tu teléfono.'))});
  return box
 }
 function closeAchievementLines(sec,goal,at){
  const items=closeAchievements(goal,at),unaided=items.filter(x=>x.unaided),supported=items.filter(x=>!x.unaided),focus=(goal.nodes||[]).find(n=>n.id===goal.session?.node);
  if(!items.length){sec.append(X('p',`Hoy trabajaste en ${focus?.name||goal.goal}. Mañana lo retomamos desde otra pregunta.`));return}
- if(unaided.length){sec.append(E('p','Lo que ya puedes hacer:'));for(const x of unaided)sec.append(X('p',`✓ ${x.text} · sin ayuda`))}
- if(supported.length){sec.append(E('p','Vas avanzando en:'));for(const x of supported)sec.append(X('p',`${x.text} · con apoyo`))}
- sec.append(E('small',closeProof(goal,at)))
+ if(unaided.length){sec.append(E('p','Lo que ya puedes hacer:'));for(const x of unaided)sec.append(X('p',`✓ ${x.text} · sin ayuda`));sec.append(E('p',CLOSE_PROOF_UNAIDED))}
+ if(supported.length){sec.append(E('p','Vas avanzando en:'));for(const x of supported)sec.append(X('p',`${x.text} · con apoyo`));sec.append(E('p',CLOSE_PROOF_SUPPORTED))}
 }
-// Lote 2b3 1: temas que el diagnóstico de hoy confirmó (acertados y no deducidos). Deducidos no cuentan.
-function placedProvenToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).filter(e=>e&&e.type==='PLACEMENT_SKIP'&&e.basis==='probed'&&Number(e.at)>=since).length}
+// Lote 2b3 1 / 2b4 1a: temas que el diagnóstico de hoy ubicó (acertados y no deducidos), sin repetir los que ya salen como logro.
+function placedProvenToday(goal,at=now()){const since=localDayStart(at),shown=new Set(closeCorrect(goal,at).map(e=>e.node_id));return new Set((goal.events||[]).filter(e=>e&&e.type==='PLACEMENT_SKIP'&&e.basis==='probed'&&Number(e.at)>=since&&!shown.has(e.node_id)).map(e=>e.node_id)).size}
 // Pantalla de cierre (página session_close): ordenada de arriba abajo; cabe en 390×844 con tres logros.
 function sessionCloseCard(box,goal,at=now()){
  if(closeToday(goal,at).length)markSessionClosed(at);
  const sec=E('section'),rec=closeRecall(goal,at),extra=Number(goal.daily?.extra_due)||0;
- sec.className='session-close';sec.append(E('h3','Sesión de hoy: cerrada'));
- if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('small',`${rec.name}, sin ayuda.`));
+ const answered=closeAnsweredToday(goal,at);sec.className='session-close';sec.append(E('h3',answered?'Listo por hoy ✓':'Sesión terminada'));
+ if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('p',`${rec.name}, sin ayuda.`));
  closeAchievementLines(sec,goal,at);
- const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('small',`Ubicamos ${placed} ${placed===1?'tema que ya manejas':'temas que ya manejas'}.`));
+ const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('p',`El diagnóstico ubicó ${placed} ${placed===1?'tema que parece que ya conoces; lo confirmaremos en los repasos.':'temas que parece que ya conoces; los confirmaremos en los repasos.'}`));
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
- if(extra>0)sec.append(E('small',`Quedan ${extra} ${extra===1?'repaso':'repasos'} para otro día.`));
+ if(extra>0)sec.append(E('p',`Quedan ${extra} ${extra===1?'repaso':'repasos'} para otro día.`));
  const when=E('div');sec.append(when);closeWhenBlock(when,goal,at);
- sec.append(B('Hasta mañana',()=>{page='dashboard';render()}),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));
+ sec.append(B('Terminar',()=>{page='dashboard';render()}),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));
  box.append(sec);return sec
 }
 // Hoy cuando la sesión ya está cerrada: «Listo por hoy ✓», lo de mañana y «Seguir otros 5 minutos».
 function hoyDayDone(box,goal,at=now()){
  if(closeToday(goal,at).length)markSessionClosed(at);
- box.append(E('p','Listo por hoy ✓'),E('p',closeTomorrowText(closeTomorrow(goal,at))),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));
+ box.append(E('p',closeAnsweredToday(goal,at)?'Listo por hoy ✓':'Sesión terminada'),E('p',closeTomorrowText(closeTomorrow(goal,at))),B('Seguir otros 5 minutos',()=>{dailyMore(goal);dailyNext(goal)},true));
  return box
 }
 // Página propia de cierre (render): pantalla de estudio, sin barra de pestañas; «Hasta mañana» vuelve a Hoy.

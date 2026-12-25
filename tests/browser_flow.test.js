@@ -653,8 +653,8 @@ async function main() {
     await stage('cierre del primer día', url, page, async () => {
       // «Ahora lo intento» tras los pasos termina el bloque de aprendizaje: en ese mismo toque sale el cierre.
       await tap(btn(page, 'Ahora lo intento'));
-      const cierre = page.getByText('Sesión de hoy: cerrada');
-      await waitVisible(cierre, 'cierre del primer día: «Sesión de hoy: cerrada» tras los pasos', 15000);
+      const cierre = page.getByText('Listo por hoy ✓', { exact: true });
+      await waitVisible(cierre, 'cierre del primer día: «Listo por hoy ✓» tras los pasos', 15000);
       assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en|Hoy trabajaste en/).count() >= 1, 'el cierre del primer día no dice qué se trabajó');
       assert.equal(await page.locator('nav.app-tabs').count(), 0, 'el cierre del primer día no debe mostrar la barra de pestañas');
       await shot(page, '20_cierre_primer_dia');
@@ -710,7 +710,7 @@ async function main() {
       // Cada vuelta espera a un estado estable: caja habilitada, resultado por continuar o fin del tema.
       // La caja queda deshabilitada mientras el servidor califica; no se toma por el final.
       // Lote 2b3 1: el bloque de aprendizaje puede terminar en la última respuesta; entonces sale el cierre de sesión.
-      const fin = page.getByText(/Terminamos las tres comprobaciones|Ideas clave de|Sesión de hoy: cerrada/);
+      const fin = page.getByText(/Terminamos las tres comprobaciones|Ideas clave de|Listo por hoy ✓/);
       const box = page.locator('textarea:not([disabled])').first();
       for (let k = 0; k < 20; k++) {
         await waitVisible(fin.or(btn(page, 'Continuar')).or(btn(page, 'Siguiente')).or(box), 'actividad, resultado o fin del tema', 25000);
@@ -728,16 +728,16 @@ async function main() {
 
     // Lote 2b3 1: el tema de la ronda 2 termina con «Seguir» y el cierre dice lo que se acertó (con su prueba).
     await stage('cierre con aciertos', url, page, async () => {
-      const cierre = page.getByText('Sesión de hoy: cerrada');
+      const cierre = page.getByText('Listo por hoy ✓', { exact: true });
       for (let k = 0; k < 6 && !(await cierre.count()); k++) {
         const sig = page.getByRole('button', { name: /^(Seguir|Continuar|Siguiente)$/ });
         if (await sig.count() && await sig.first().isVisible()) { await tap(sig.first()); await page.waitForTimeout(400); continue; }
         break;
       }
-      await waitVisible(cierre, 'cierre con aciertos: «Sesión de hoy: cerrada»', 15000);
+      await waitVisible(cierre, 'cierre con aciertos: «Listo por hoy ✓»', 15000);
       assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en/).count() >= 1, 'el cierre con aciertos no dice qué se acertó');
       await shot(page, '21_cierre_con_aciertos');
-      await tap(btn(page, 'Hasta mañana'));
+      await tap(btn(page, 'Terminar'));
       await waitVisible(page.getByText('Listo por hoy ✓'), 'Hoy con el día listo tras el cierre con aciertos', 15000);
     });
 
@@ -793,7 +793,7 @@ async function main() {
       const despues = (await callsOf(url))['/api/evaluate'] || 0;
       assert.ok(despues > antes, 'el repaso no llamó a /api/evaluate (antes ' + antes + ', después ' + despues + ')');
       // Lote 2b2 A/B: la sesión de hoy avanza sola por sus bloques y termina en su cierre (no en Hoy).
-      const cerrada = next.getByText('Sesión de hoy: cerrada');
+      const cerrada = next.getByText('Listo por hoy ✓', { exact: true });
       for (let k = 0; k < 25 && !(await cerrada.count()); k++) {
         // Cada vuelta espera a que la pantalla se asiente; si una acción llega tarde (la actividad se re-pinta), se reintenta.
         await next.waitForTimeout(400);
@@ -816,7 +816,7 @@ async function main() {
           await btn(next, 'Dejar este tema por ahora').click({ timeout: 3000 });
         } catch (e) { /* la pantalla cambió entre la comprobación y el clic: se vuelve a mirar */ }
       }
-      await waitVisible(cerrada, 'Sesión de hoy: cerrada al terminar el plan', 25000);
+      await waitVisible(cerrada, 'Listo por hoy ✓ al terminar el plan', 25000);
       await shot(next, '9_cierre_sesion_dia_siguiente');
       // Lote 2b2 C: «¿Cuándo?» en dos toques (hora) o el aviso ya configurado; luego Hoy dice que el día está listo.
       const cuando = next.getByText('¿A qué hora vuelves?');
@@ -824,7 +824,7 @@ async function main() {
       await waitVisible(next.getByText(/Te aviso a las|Pon la alarma en tu teléfono/), 'hora del recordatorio tras el cierre', 15000);
       assert.ok(await next.getByText(/Lo que ya puedes hacer|Hoy trabajaste en/).count() >= 1, 'el cierre no dice qué se trabajó');
       assert.equal(await next.locator('.study-menu').count(), 0, 'el cierre de sesión no muestra el menú de estudio');
-      await tap(btn(next, 'Hasta mañana'));
+      await tap(btn(next, 'Terminar'));
       await waitVisible(next.getByText('Listo por hoy ✓'), 'Hoy con el día listo tras el cierre', 15000);
     });
 
