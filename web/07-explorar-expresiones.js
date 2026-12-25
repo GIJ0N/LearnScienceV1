@@ -114,7 +114,11 @@ async function api(route,payload={}){let c=new AbortController(),timer=setTimeou
 let viewPending=null;
 function markViewPending(goal,nodeId=null){viewPending={profile:activeProfile?.profile_id||null,page,goal:goal?.id||null,node:nodeId}}
 function repaintDiscarded(){let v=viewPending;viewPending=null;if(!v||statusEl.className==='err')return;let goal=g();if(v.profile!==(activeProfile?.profile_id||null)||v.page!==page||v.goal!==(goal?.id||null)||(v.node!==null&&v.node!==goal?.session?.node))return;render()}
-async function task(label,fn){if(busy)return false;busy=true;note(label);try{await fn();if(statusEl.textContent===label&&!persistenceDirty)note(pendingWrites===0?'':'Guardando en segundo plano…')}catch(e){note(e?.message||String(e),true);console.error(e)}finally{busy=false;repaintDiscarded()}return true}
+// Lote 2b6 (2b5 5): task() descarta la llamada si otra acción sigue en curso; taskWhenFree() espera a esa acción
+// (promesa de fin, sin temporizador) y después la ejecuta, para que un toque no se pierda en silencio.
+let taskEnd=null;
+async function task(label,fn){if(busy)return false;busy=true;let end;taskEnd=new Promise(r=>end=r);note(label);try{await fn();if(statusEl.textContent===label&&!persistenceDirty)note(pendingWrites===0?'':'Guardando en segundo plano…')}catch(e){note(e?.message||String(e),true);console.error(e)}finally{busy=false;end();repaintDiscarded()}return true}
+async function taskWhenFree(label,fn){while(busy&&taskEnd)await taskEnd;return task(label,fn)}
 let navOpen=false,navPage=null;
 // Menú de tres entradas (lote 1b): Hoy · Mi camino · Más. Las páginas antiguas siguen alcanzables desde Mi camino o Más.
 const NAV_TAB_OF_PAGE={dashboard:'hoy',camino:'camino',plan:'camino',expert:'camino',report:'camino',home:'metas'};

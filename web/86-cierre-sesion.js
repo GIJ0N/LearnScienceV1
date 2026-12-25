@@ -40,7 +40,7 @@ function closeSnoozed(at=now()){return (Number(store.motivation?.reminder_snooze
 function closeSnooze(at=now()){store.motivation={...(store.motivation&&typeof store.motivation==='object'?store.motivation:{}),version:MOTIVATION_VERSION,reminder_snooze_until:at+CLOSE_SNOOZE_MS};save()}
 function closeWhenBlock(box,goal,at=now()){
  box.append(E('small','Cuándo: cargando…'));
- const guardar=async hora=>{await task('Guardando el recordatorio…',async()=>{try{await api('/api/reminders/save',reminderPayload(hora,CLOSE_DAYS,false));render()}catch(e){box.replaceChildren(E('p','No pude avisarte desde aquí.'),E('small','Pon la alarma en tu teléfono a las '+hora+'.'))}})};
+ const guardar=async hora=>{await taskWhenFree('Guardando el recordatorio…',async()=>{try{await api('/api/reminders/save',reminderPayload(hora,CLOSE_DAYS,false));render()}catch(e){box.replaceChildren(E('p','No pude avisarte desde aquí.'),E('small','Pon la alarma en tu teléfono a las '+hora+'.'))}})};
  api('/api/reminders/get',{}).then(d=>{box.replaceChildren();const st=d&&d.settings;
   if(d&&d.configured&&st&&st.enabled){box.append(E('p',`Te aviso a las ${String(st.hour).padStart(2,'0')}:${String(st.minute).padStart(2,'0')}.`));return}
   if(closeSnoozed(at)){box.append(E('small','Sin recordatorio por ahora.'));return}

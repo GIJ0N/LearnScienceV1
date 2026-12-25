@@ -861,13 +861,13 @@ async function main() {
       assert.ok(await next.getByText(/sin ayuda$/).count() >= 1, 'el cierre con aciertos debe mostrar un logro sin ayuda');
       await shot(next, '21_cierre_con_aciertos');
       // Lote 2b2 C: «¿Cuándo?» en dos toques (hora) o el aviso ya configurado; luego Hoy dice que el día está listo.
-      // Lote 2b4 5: si el toque llega mientras la pantalla se repinta, se repite (acotado).
-      const cuando = next.getByText('¿A qué hora vuelves?'), avisado = next.getByText(/Te aviso a las|Pon la alarma en tu teléfono/).first();
-      for (let k = 0; k < 3 && (await cuando.count()); k++) {
-        await tap(btn(next, '20:00'));
-        if (await avisado.waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
-      }
-      await waitVisible(next.getByText(/Te aviso a las|Pon la alarma en tu teléfono/), 'hora del recordatorio tras el cierre', 15000);
+      // Lote 2b6 (2b5 5): el toque de hora no se pierde aunque otra acción siga en curso. Se simula esa acción con una
+      // tarea abierta de 600 ms (la misma guarda que usa la app); el toque debe guardar la hora sin repetirlo.
+      const cuando = next.getByText('¿A qué hora vuelves?');
+      await waitVisible(cuando, '¿A qué hora vuelves? en el cierre del día siguiente', 15000);
+      await next.evaluate(() => { task('Acción en curso de prueba', () => new Promise(r => setTimeout(r, 600))); });
+      await tap(btn(next, '20:00'));
+      await waitVisible(next.getByText(/Te aviso a las|Pon la alarma en tu teléfono/), 'hora del recordatorio: el toque no se perdió con otra acción en curso', 15000);
       assert.ok(await next.getByText(/Lo que ya puedes hacer|Hoy trabajaste en/).count() >= 1, 'el cierre no dice qué se trabajó');
       assert.equal(await next.locator('.study-menu').count(), 0, 'el cierre de sesión no muestra el menú de estudio');
       await tap(btn(next, 'Terminar'));
