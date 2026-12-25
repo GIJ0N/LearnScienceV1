@@ -35,11 +35,11 @@ EMPTY_THING = 'este tema'
 
 # Detalles: lista cerrada por modo, válida para cualquier meta. El identificador es «modo.número».
 DETAILS = {
-    'observar': ('lo que cambia de un momento a otro', 'lo que se repite', 'lo que se ve distinto entre dos ejemplos',
+    'observar': ('lo que varía de un momento a otro', 'lo que se repite', 'lo que se ve distinto entre dos ejemplos',
                  'el orden en que pasan las cosas', 'lo que parece salir bien y lo que no', 'lo que te sorprende'),
     'preguntar': ('cómo sabe que quedó bien', 'cuál es el error más común', 'qué señal le avisa de que algo va mal',
                   'qué le costó más aprender', 'qué haría distinto un principiante', 'qué revisa primero antes de empezar'),
-    'leer_dato': ('qué valor aparece', 'si ese valor cambia de una fuente a otra', 'qué límite o meta indica',
+    'leer_dato': ('qué valor aparece', 'si ese valor varía de una fuente a otra', 'qué límite o meta indica',
                   'qué dato todavía no entiendes', 'en qué unidad está medido', 'cuál es la fuente más reciente'),
     'explicar': ('por qué importa', 'con un ejemplo de la vida diaria', 'qué pasaría si faltara',
                  'en qué se confunde la gente', 'qué palabra clave usarías', 'qué parte es la más fácil de olvidar'),

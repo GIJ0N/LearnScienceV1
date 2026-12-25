@@ -98,73 +98,143 @@ escrito, guarda el caso, marca la misión con `saved_case` y registra `MISSION_C
 Pantalla de estudio sin barra de pestañas; mide ≤ 1 pantalla a 390×844 (`tests/browser_mission.test.js`).
 Sin modelo: el caso no sale del PC.
 
-## Instantánea de textos fijos (lote 3b, punto 3)
+## Instantánea de misiones (lote 3c, punto 7)
 
-<!-- plantillas:inicio -->
+<!-- matriz:inicio -->
 
-Instantánea generada por `tests/mission_templates.test.py` con los huecos «las esquinas de la pieza» y «el espesor del polvo».
+Instantánea generada por `tests/mission_matrix.test.py` con el tema «Fosfatado y enjuague» (120 misiones).
 
-### Modo `observar` (7 min)
+| Lugar | Modo | Detalle | Var. | Título | Instrucción | Qué contar |
+|---|---|---|---|---|---|---|
+| En mi trabajo | `observar` | observar.1 | 1 | Mira desde fuera | Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que varía de un momento a otro. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.1 | 2 | Observa desde fuera | Desde donde se permite estar y sin tocar nada, observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que varía de un momento a otro. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.2 | 1 | Mira desde fuera | Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que se repite. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.2 | 2 | Observa desde fuera | Desde donde se permite estar y sin tocar nada, observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que se repite. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.3 | 1 | Mira desde fuera | Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que se ve distinto entre dos ejemplos. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.3 | 2 | Observa desde fuera | Desde donde se permite estar y sin tocar nada, observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que se ve distinto entre dos ejemplos. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.4 | 1 | Mira desde fuera | Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en el orden en que pasan las cosas. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.4 | 2 | Observa desde fuera | Desde donde se permite estar y sin tocar nada, observa algo que tenga que ver con «Fosfatado y enjuague». Anota el orden en que pasan las cosas. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.5 | 1 | Mira desde fuera | Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que parece salir bien y lo que no. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.5 | 2 | Observa desde fuera | Desde donde se permite estar y sin tocar nada, observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que parece salir bien y lo que no. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.6 | 1 | Mira desde fuera | Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que te sorprende. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `observar` | observar.6 | 2 | Observa desde fuera | Desde donde se permite estar y sin tocar nada, observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que te sorprende. | Cuenta qué viste y si coincidió con tu predicción. |
+| En mi trabajo | `preguntar` | preguntar.1 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota cómo sabe que quedó bien. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.1 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota cómo sabe que quedó bien. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.2 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota cuál es el error más común. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.2 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota cuál es el error más común. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.3 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota qué señal le avisa de que algo va mal. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.3 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota qué señal le avisa de que algo va mal. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.4 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota qué le costó más aprender. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.4 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota qué le costó más aprender. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.5 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota qué haría distinto un principiante. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.5 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota qué haría distinto un principiante. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.6 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota qué revisa primero antes de empezar. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `preguntar` | preguntar.6 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota qué revisa primero antes de empezar. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En mi trabajo | `leer_dato` | leer_dato.1 | 1 | Lee un dato que ya existe | Desde donde se permite estar y sin tocar nada, lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué valor aparece. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.1 | 2 | Consulta algo ya escrito | Desde donde se permite estar y sin tocar nada, consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué valor aparece. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.2 | 1 | Lee un dato que ya existe | Desde donde se permite estar y sin tocar nada, lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota si ese valor varía de una fuente a otra. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.2 | 2 | Consulta algo ya escrito | Desde donde se permite estar y sin tocar nada, consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota si ese valor varía de una fuente a otra. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.3 | 1 | Lee un dato que ya existe | Desde donde se permite estar y sin tocar nada, lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué límite o meta indica. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.3 | 2 | Consulta algo ya escrito | Desde donde se permite estar y sin tocar nada, consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué límite o meta indica. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.4 | 1 | Lee un dato que ya existe | Desde donde se permite estar y sin tocar nada, lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué dato todavía no entiendes. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.4 | 2 | Consulta algo ya escrito | Desde donde se permite estar y sin tocar nada, consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué dato todavía no entiendes. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.5 | 1 | Lee un dato que ya existe | Desde donde se permite estar y sin tocar nada, lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota en qué unidad está medido. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.5 | 2 | Consulta algo ya escrito | Desde donde se permite estar y sin tocar nada, consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota en qué unidad está medido. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.6 | 1 | Lee un dato que ya existe | Desde donde se permite estar y sin tocar nada, lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota cuál es la fuente más reciente. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `leer_dato` | leer_dato.6 | 2 | Consulta algo ya escrito | Desde donde se permite estar y sin tocar nada, consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota cuál es la fuente más reciente. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En mi trabajo | `explicar` | explicar.1 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale por qué importa. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.1 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale por qué importa. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.2 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale con un ejemplo de la vida diaria. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.2 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale con un ejemplo de la vida diaria. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.3 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué pasaría si faltara. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.3 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué pasaría si faltara. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.4 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale en qué se confunde la gente. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.4 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale en qué se confunde la gente. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.5 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué palabra clave usarías. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.5 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué palabra clave usarías. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.6 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué parte es la más fácil de olvidar. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En mi trabajo | `explicar` | explicar.6 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué parte es la más fácil de olvidar. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `observar` | observar.1 | 1 | Mira desde fuera | Mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que varía de un momento a otro. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.1 | 2 | Observa desde fuera | Observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que varía de un momento a otro. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.2 | 1 | Mira desde fuera | Mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que se repite. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.2 | 2 | Observa desde fuera | Observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que se repite. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.3 | 1 | Mira desde fuera | Mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que se ve distinto entre dos ejemplos. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.3 | 2 | Observa desde fuera | Observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que se ve distinto entre dos ejemplos. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.4 | 1 | Mira desde fuera | Mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en el orden en que pasan las cosas. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.4 | 2 | Observa desde fuera | Observa algo que tenga que ver con «Fosfatado y enjuague». Anota el orden en que pasan las cosas. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.5 | 1 | Mira desde fuera | Mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que parece salir bien y lo que no. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.5 | 2 | Observa desde fuera | Observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que parece salir bien y lo que no. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.6 | 1 | Mira desde fuera | Mira algo que tenga que ver con «Fosfatado y enjuague». Fíjate en lo que te sorprende. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `observar` | observar.6 | 2 | Observa desde fuera | Observa algo que tenga que ver con «Fosfatado y enjuague». Anota lo que te sorprende. | Cuenta qué viste y si coincidió con tu predicción. |
+| En casa o en la calle | `preguntar` | preguntar.1 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota cómo sabe que quedó bien. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.1 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota cómo sabe que quedó bien. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.2 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota cuál es el error más común. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.2 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota cuál es el error más común. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.3 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota qué señal le avisa de que algo va mal. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.3 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota qué señal le avisa de que algo va mal. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.4 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota qué le costó más aprender. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.4 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota qué le costó más aprender. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.5 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota qué haría distinto un principiante. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.5 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota qué haría distinto un principiante. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.6 | 1 | Pregunta a alguien con experiencia | Pregunta a alguien con experiencia por algo que tenga que ver con «Fosfatado y enjuague». Anota qué revisa primero antes de empezar. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `preguntar` | preguntar.6 | 2 | Haz una pregunta a tu equipo | Haz una pregunta a tu equipo sobre algo que tenga que ver con «Fosfatado y enjuague». Anota qué revisa primero antes de empezar. | Cuenta qué te respondió alguien y qué te sorprendió. |
+| En casa o en la calle | `leer_dato` | leer_dato.1 | 1 | Lee un dato que ya existe | Lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué valor aparece. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.1 | 2 | Consulta algo ya escrito | Consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué valor aparece. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.2 | 1 | Lee un dato que ya existe | Lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota si ese valor varía de una fuente a otra. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.2 | 2 | Consulta algo ya escrito | Consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota si ese valor varía de una fuente a otra. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.3 | 1 | Lee un dato que ya existe | Lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué límite o meta indica. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.3 | 2 | Consulta algo ya escrito | Consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué límite o meta indica. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.4 | 1 | Lee un dato que ya existe | Lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué dato todavía no entiendes. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.4 | 2 | Consulta algo ya escrito | Consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota qué dato todavía no entiendes. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.5 | 1 | Lee un dato que ya existe | Lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota en qué unidad está medido. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.5 | 2 | Consulta algo ya escrito | Consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota en qué unidad está medido. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.6 | 1 | Lee un dato que ya existe | Lee un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota cuál es la fuente más reciente. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `leer_dato` | leer_dato.6 | 2 | Consulta algo ya escrito | Consulta un registro ya existente que tenga que ver con «Fosfatado y enjuague». Anota cuál es la fuente más reciente. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| En casa o en la calle | `explicar` | explicar.1 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale por qué importa. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.1 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale por qué importa. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.2 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale con un ejemplo de la vida diaria. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.2 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale con un ejemplo de la vida diaria. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.3 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué pasaría si faltara. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.3 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué pasaría si faltara. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.4 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale en qué se confunde la gente. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.4 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale en qué se confunde la gente. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.5 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué palabra clave usarías. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.5 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué palabra clave usarías. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.6 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué parte es la más fácil de olvidar. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| En casa o en la calle | `explicar` | explicar.6 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué parte es la más fácil de olvidar. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.1 | 1 | Lee un dato que ya existe | Lee en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota qué valor aparece. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.1 | 2 | Consulta algo ya escrito | Busca en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota qué valor aparece. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.2 | 1 | Lee un dato que ya existe | Lee en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota si ese valor varía de una fuente a otra. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.2 | 2 | Consulta algo ya escrito | Busca en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota si ese valor varía de una fuente a otra. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.3 | 1 | Lee un dato que ya existe | Lee en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota qué límite o meta indica. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.3 | 2 | Consulta algo ya escrito | Busca en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota qué límite o meta indica. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.4 | 1 | Lee un dato que ya existe | Lee en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota qué dato todavía no entiendes. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.4 | 2 | Consulta algo ya escrito | Busca en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota qué dato todavía no entiendes. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.5 | 1 | Lee un dato que ya existe | Lee en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota en qué unidad está medido. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.5 | 2 | Consulta algo ya escrito | Busca en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota en qué unidad está medido. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.6 | 1 | Lee un dato que ya existe | Lee en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota cuál es la fuente más reciente. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `leer_dato` | leer_dato.6 | 2 | Consulta algo ya escrito | Busca en un libro, manual o video algo que tenga que ver con «Fosfatado y enjuague». Anota cuál es la fuente más reciente. | Cuenta qué dato encontraste y si coincidió con tu predicción. |
+| Todavía en ningún lado | `explicar` | explicar.1 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale por qué importa. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.1 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale por qué importa. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.2 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale con un ejemplo de la vida diaria. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.2 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale con un ejemplo de la vida diaria. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.3 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué pasaría si faltara. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.3 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué pasaría si faltara. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.4 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale en qué se confunde la gente. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.4 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale en qué se confunde la gente. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.5 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué palabra clave usarías. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.5 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué palabra clave usarías. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.6 | 1 | Explícalo a un compañero | Explícale a alguien algo que tenga que ver con «Fosfatado y enjuague», en un minuto. Cuéntale qué parte es la más fácil de olvidar. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
+| Todavía en ningún lado | `explicar` | explicar.6 | 2 | Cuéntaselo a alguien de tu equipo | Explica a un compañero algo que tenga que ver con «Fosfatado y enjuague», con tus palabras. Cuéntale qué parte es la más fácil de olvidar. | Cuenta qué pregunta te hizo alguien y qué no supiste contestar. |
 
-| Campo | Variante | Texto |
-|---|---|---|
-| title | 1 | Mira desde fuera |
-| title | 2 | Observa desde fuera |
-| title | 3 | Mira y anota |
-| predict | 1 | ¿Qué crees que verás en las esquinas de la pieza? |
-| predict | 2 | ¿Qué crees que pasará con el espesor del polvo? |
-| observe | 1 | Desde donde se permite estar, mira las esquinas de la pieza. Fíjate en el espesor del polvo. No toques nada. |
-| observe | 2 | Mira las esquinas de la pieza desde fuera. Anota el espesor del polvo. No toques nada. |
-| report | 1 | Qué viste en las esquinas de la pieza y si coincidió con tu predicción. |
-| report | 2 | Qué viste sobre el espesor del polvo y qué te sorprendió. |
+<!-- matriz:fin -->
 
-### Modo `preguntar` (5 min)
+## Límites conocidos (lote 3c)
 
-| Campo | Variante | Texto |
-|---|---|---|
-| title | 1 | Pregunta a alguien con experiencia |
-| title | 2 | Haz una pregunta a tu equipo |
-| predict | 1 | ¿Qué crees que te dirá alguien sobre las esquinas de la pieza? |
-| predict | 2 | ¿Qué respuesta esperas sobre el espesor del polvo? |
-| observe | 1 | Pregunta a alguien con experiencia sobre las esquinas de la pieza: ¿qué revisa del espesor del polvo? |
-| observe | 2 | Pregunta a tu equipo por las esquinas de la pieza. ¿Qué mira primero en el espesor del polvo? |
-| report | 1 | Qué te respondió alguien sobre las esquinas de la pieza y qué te sorprendió. |
-| report | 2 | Qué te dijo sobre el espesor del polvo y si coincidió con tu predicción. |
-
-### Modo `leer_dato` (5 min)
-
-| Campo | Variante | Texto |
-|---|---|---|
-| title | 1 | Lee un dato ya registrado |
-| title | 2 | Consulta un registro existente |
-| predict | 1 | ¿Qué crees que dirá el registro sobre el espesor del polvo? |
-| predict | 2 | ¿Qué dato esperas encontrar sobre las esquinas de la pieza? |
-| observe | 1 | Lee, sin tocar los controles, las esquinas de la pieza. Anota el espesor del polvo. |
-| observe | 2 | Consulta en un registro ya existente las esquinas de la pieza. Anota el espesor del polvo. |
-| report | 1 | Qué dato encontraste sobre el espesor del polvo y si coincidió con tu predicción. |
-| report | 2 | Qué encontraste en el registro sobre las esquinas de la pieza. |
-
-### Modo `explicar` (5 min)
-
-| Campo | Variante | Texto |
-|---|---|---|
-| title | 1 | Explícalo a un compañero |
-| title | 2 | Cuéntaselo a alguien de tu equipo |
-| predict | 1 | ¿Qué parte de las esquinas de la pieza te costará más explicar? |
-| predict | 2 | ¿Qué parte del espesor del polvo te costará más explicar? |
-| observe | 1 | Explícale a alguien las esquinas de la pieza en un minuto. Cuéntale por qué importa el espesor del polvo. |
-| observe | 2 | Explica a un compañero las esquinas de la pieza con tus palabras. Cuéntale qué pasa con el espesor del polvo. |
-| report | 1 | Qué pregunta te hizo alguien sobre las esquinas de la pieza y qué no supiste contestar. |
-| report | 2 | Qué parte del espesor del polvo te costó más explicar. |
-
-<!-- plantillas:fin -->
-
-## Límites conocidos (lote 3b)
-
-- Un verbo sin enclítico, sin conector ni lugar de riesgo, y fuera de la lista de intervención, sí pasa el validador de
-  huecos: «la pieza desbloquea», «el horno brinca», «el panel detén», «el polvo sacude» se aceptan como `thing` o `detail`.
-  La defensa es estructural (artículo inicial, sin conectores, enclíticos ni gerundios), y los textos fijos siempre van
-  con sus propios verbos. No se amplía la lista de verbos, por decisión del lote. Queda abierto: un filtro de categoría
-  gramatical sería el siguiente paso si el dueño lo pide.
-- Falsos rechazos documentados en `tests/mission_holes.test.py` y `tests/mission_adversarial.test.py`: «la hoja de cálculo»,
-  «el bajo eléctrico», «la tasa de cierre», «la pronunciación de las vocales» y «el bucle del programa».
+- El nombre del tema viene de la ruta que generó el modelo (o de la que escribió la persona). Puede contener cualquier
+  palabra, incluidas órdenes («toca el horno»). Aquí va siempre entre « » dentro de una frase fija, recortado a 60
+  caracteres, y el resto del texto no cambia. El aprendiz lo lee como un nombre, no como una instrucción. Si el dueño
+  quiere un nombre de tema restringido, se valida al crear el tema, no en la misión.
+- Los detalles y los modos son una lista cerrada, así que una misión no puede repetir un modo y un detalle de la meta
+  hasta agotar la lista (`tests/mission_text.test.py`).
+- Las pruebas del navegador (`tests/browser_mission.test.js`) usan el simulador; el texto del tema es el de la meta de prueba.

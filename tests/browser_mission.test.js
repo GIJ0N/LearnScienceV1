@@ -74,6 +74,11 @@ function clientClockScript(days) {
 }
 
 const btn = (page, name) => page.getByRole('button', { name, exact: true });
+// Llamadas al modelo que contó el simulador (/__calls). Las misiones no deben añadir ninguna.
+async function modelCalls(base) {
+  const res = await fetch(new URL('/__calls', base));
+  return await res.json();
+}
 const shotsTaken = [];
 // Captura en claro y en oscuro (solo si SHOTS_DIR está definido). Mide la altura de la página a 390×844.
 async function shot(page, name) {
@@ -144,6 +149,7 @@ async function main() {
     assert.equal(hitsOffer, 1, 'la oferta aparece una sola vez en el cierre');
 
     // 3. Lugar (la primera vez de la meta)
+    const llamadasAntes = await modelCalls(url);
     await btn(page, OFFER_BTN).click();
     await waitVisible(page.getByRole('heading', { name: PLACE_Q }), PLACE_Q);
     const placeTexts = await visibleTexts(page);
@@ -194,6 +200,9 @@ async function main() {
     // 7. El día 1 no se reporta: la misión queda abierta y vuelve el día siguiente
     await btn(page, 'Volver a Hoy').click();
     await page.waitForTimeout(1200);
+    const llamadasDia1 = await modelCalls(url);
+    assert.equal(llamadasDia1.total, llamadasAntes.total, 'la misión de hoy no llama al modelo (' + JSON.stringify(llamadasDia1.calls) + ')');
+    assert.equal(llamadasDia1.calls['/api/mission/create'], undefined, 'nada se contó en /api/mission/create');
   } finally {
     await browser.close();
     await stopAndWait();
@@ -218,6 +227,7 @@ async function main() {
     report.push(['reporte del día siguiente (tarjeta a la vista)', tarjeta]);
     await shot(next, '7_reporte_dia_siguiente');
     await btn(next, 'Contarlo').click();
+    const llamadasDia2 = await modelCalls(url);
     await waitVisible(next.getByRole('heading', { name: '¿Qué viste?' }), '¿Qué viste? el día siguiente');
     await next.locator('textarea').first().fill('Lo vi otra vez y coincidió.');
     await btn(next, 'Guardar lo que viste').click();
@@ -257,6 +267,8 @@ async function main() {
     await next.waitForTimeout(800);
     assert.ok((await visibleTexts(next)).some(t => t.startsWith('Dónde usarás esto? ') || t.startsWith('¿Dónde usarás esto? ')), 'el lugar de práctica se edita en Más');
     await shot(next, '10_mas_lugar');
+    const llamadasFinal = await modelCalls(url);
+    assert.equal(llamadasFinal.total, llamadasDia2.total, 'reportar, comparar, guardar el caso y verlo no llama al modelo (' + JSON.stringify(llamadasFinal.calls) + ')');
   } finally {
     await browser2.close();
     await stopAndWait();
