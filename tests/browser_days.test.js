@@ -182,8 +182,10 @@ async function lecciónDePasos(page) {
 // Sesión de hoy hasta el cierre: respuestas «bien» y «Siguiente»/«Continuar» hasta que aparece la pantalla de cierre.
 async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
   const cierre = page.locator('.session-close');
+  const probadas = new Set(); // Lote 2e B2: en opción múltiple se prueba la siguiente opción no probada (no se repite una fallada)
   let falloDado = false; // modo «reparacion»: la primera respuesta escrita es un fallo (provoca la reparación), después todo es «bien».
-  for (let k = 0; k < (modo === 'sin_aciertos' ? 120 : 40) && !(await cierre.count()); k++) {
+  // Lote 2e B2: una reparación con comprobación añade varios pasos; mismo presupuesto que «sin aciertos».
+  for (let k = 0; k < (modo === 'sin_aciertos' || modo === 'reparacion' ? 120 : 40) && !(await cierre.count()); k++) {
     await page.waitForTimeout(300);
     const sig = page.getByRole('button', { name: /^(Siguiente|Continuar|Seguir)$/ });
     if (await sig.count() && await sig.first().isVisible()) { await sig.first().click(); continue; }
@@ -195,11 +197,15 @@ async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
     // Explicación directa tras un fallo (lote 2d 1: el plan espera a que la explicación y su comprobación terminen).
     if (await btn(page, 'Seguir con el tema').count() && await btn(page, 'Seguir con el tema').first().isVisible()) { await btn(page, 'Seguir con el tema').first().click(); await page.waitForTimeout(600); continue; }
     if (await btn(page, 'Empezar').count() && await btn(page, 'Empezar').first().isVisible()) { await btn(page, 'Empezar').first().click(); await page.waitForTimeout(600); continue; }
+    // Práctica que el simulador no puede preparar: el propio texto dice que no se registró nada; se sale sin evidencia.
+    if (await page.getByText('No pude preparar la práctica ahora. No se registró nada.').count() && await btn(page, 'Salir').count()) { await btn(page, 'Salir').first().click(); await page.waitForTimeout(600); continue; }
+    // Lote 2e B2: tras un fallo en la enseñanza directa, la comprobación queda contestada y ofrece volver a la pregunta.
+    if (await btn(page, 'Volver a la pregunta').count() && await btn(page, 'Volver a la pregunta').first().isVisible()) { await btn(page, 'Volver a la pregunta').first().click(); await page.waitForTimeout(600); continue; }
     // Confirmación del tema (lote 2d 1: la confirmación en curso espera la elección): cualquier modo toma la salida que continúa.
     const seguir = page.getByRole('button', { name: /^(Continuar la ruta con pendientes( visibles)?|Volver a aprender esta habilidad|Reintentar comprobación|Seguir con otro tema)$/ });
     if (await seguir.count() && await seguir.first().isVisible()) { await seguir.first().click(); await page.waitForTimeout(600); continue; }
-    if (modo === 'sin_aciertos') {
-      // Paso de la lección: predicción escrita, comprobación y, en la opción, la última (no es la correcta de la demostración).
+    {
+      // Paso de la lección: predicción escrita (lote 2e B2: vale para cualquier modo; un fallo en repaso lo abre), comprobación y, en la opción, la última (no es la correcta de la demostración).
       if (await btn(page, 'Ver el paso').count() && await btn(page, 'Ver el paso').first().isVisible()) {
         await page.locator('textarea:visible:not([disabled])').first().fill(respuesta);
         await btn(page, 'Ver el paso').first().click(); await page.waitForTimeout(300); continue;
@@ -217,10 +223,16 @@ async function terminarSesion(page, respuesta = RESPUESTA_BIEN, modo = 'bien') {
       await caja.fill(texto); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue;
     }
     // «sin aciertos»: en las opciones se elige la última; con «bien» se elige la primera (la correcta de la demostración).
-    const opcion = modo === 'sin_aciertos' ? page.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).last() : page.locator('button:not([disabled])', { hasText: /^[a-c]\) / }).first();
-    if (await opcion.count() && await btn(page, 'Responder').count()) { await opcion.click(); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue; }
+    const todas = page.locator('button:not([disabled])', { hasText: /^[a-c]\) / });
+    let opcion = modo === 'sin_aciertos' ? todas.last() : null;
+    if (modo !== 'sin_aciertos') {
+      for (let i = 0; i < await todas.count(); i++) { const t = (await todas.nth(i).innerText()).trim(); if (!probadas.has(t)) { probadas.add(t); opcion = todas.nth(i); break; } }
+      if (!opcion && await todas.count()) opcion = todas.first();
+    }
+    if (opcion && await opcion.count() && await btn(page, 'Responder').count()) { await opcion.click(); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue; }
   }
-  await waitVisible(cierre, 'pantalla de cierre de la sesión de hoy', 25000);
+  const llamada = (new Error().stack.split('\n')[2] || '').trim();
+  await waitVisible(cierre, 'pantalla de cierre de la sesión de hoy (' + modo + ' en ' + llamada + ')', 25000);
 }
 
 
@@ -270,6 +282,15 @@ async function editarPerfil(url, nombre, cambiar) {
   return r.revision;
 }
 
+// Lee el perfil guardado (solo lectura): comprueba lo que el recorrido registró, no solo lo que se pintó.
+async function leerPerfil(url, nombre) {
+  const lista = await (await fetch(url + 'api/profiles/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+  const perfil = (lista.profiles || []).find(x => x.name === nombre);
+  assert.ok(perfil, 'no existe el perfil ' + nombre);
+  const cargado = await (await fetch(url + 'api/profile/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile_id: perfil.profile_id }) })).json();
+  return cargado.store;
+}
+
 async function abrirPerfilNombre(page, nombre) {
   // Si el servidor ya abre el perfil activo (Hoy), se usa tal cual; si no, se elige en la lista.
   const perfil = page.getByRole('button', { name: nombre, exact: true });
@@ -309,8 +330,13 @@ async function main() {
       await diagnosticar(page, url);
       await tap(page.locator('button', { hasText: /^Empezar por/ }).first());
       await lecciónDePasos(page);
-      await terminarSesion(page);
+      // Lote 2e B2 (2d 12): el primer día también tiene un fallo; la reparación va antes del cierre.
+      await terminarSesion(page, RESPUESTA_BIEN, 'reparacion');
       assert.ok(await page.getByText(/Lo que ya puedes hacer|Vas avanzando en|Hoy trabajaste en/).count() >= 1, 'día 0: el cierre no dice qué se trabajó');
+      // El fallo quedó registrado como respuesta que no es acierto (no basta con que se pinte la reparación).
+      const store0 = await leerPerfil(url, PROFILE);
+      const fallos0 = (store0.goals[0].events || []).filter(e => e && e.type === 'EVIDENCE' && e.result !== 'CORRECT' && e.result !== 'UNKNOWN');
+      assert.ok(fallos0.length >= 1, 'día 0: el fallo del primer día no quedó registrado como evidencia que no es acierto');
       await waitVisible(page.getByText('¿A qué hora vuelves?'), 'día 0: pregunta de la hora en el cierre', 15000);
       await shot(page, '23_elegir_hora');
       await tap(btn(page, 'Ahora no'));
@@ -499,8 +525,8 @@ async function main() {
         g.reviews = Array.isArray(g.reviews) ? g.reviews : [];
         for (const n of g.nodes.slice(0, 4)) {
           if (g.reviews.some(r => r && r.id === n.id)) continue;
-          g.reviews.push({ id: n.id, due: Date.now() - 3600000, step: 1, deferrals: [], history: [],
-            question: { prompt: 'Repaso de «' + n.name + '»: explica con tus palabras qué controla este paso.', reference: n.outcome, kind: 'explanation', dimensions: [] } });
+          // Sin pregunta: la app pide la real a /api/review (contrato dirigido), como en un repaso de verdad.
+          g.reviews.push({ id: n.id, due: Date.now() - 3600000, step: 1, deferrals: [], history: [] });
         }
       });
       await page.goto(url);

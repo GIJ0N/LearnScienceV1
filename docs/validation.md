@@ -1092,3 +1092,10 @@ Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido
 - Export nuevo para pruebas: `setMilestoneForTests` (web/90), con el mismo patrón que `setClosureForTests`.
 - Las aserciones de M1 y M5 son de texto sobre `web/`, como `tests/daily_turn_callers.test.js`: estas funciones no se exportan y el DOM simulado no recorre esos caminos. Los recorridos de navegador son la red de seguridad.
 - El script de mutación vive fuera del repo (`/home/claude/lotes/mut_2e.py`).
+
+### Punto 12: fallos en los recorridos de días (`tests/browser_days.test.js`)
+
+- **Hecho: primer día con un fallo.** El día 0 normal responde la primera pregunta mal (`terminarSesion(page, RESPUESTA_BIEN, 'reparacion')`); la reparación va antes del cierre y el cierre sigue con «Ahora no» y «Seguir otros 5 minutos». La prueba comprueba además en el perfil que quedó una evidencia que no es acierto (no basta con que se pinte la reparación).
+- **Pendiente: día normal con un fallo (+3).** Probado y no resuelto: el fallo en una lección de un tema ya empezado lleva a enseñanza directa, comprobaciones y ofertas de reparación («Resuelve un problema escrito», «Volver a aprender esta habilidad») que el bucle genérico de `terminarSesion` no cierra de forma fiable. Se dejó como «bien» para no fijar una secuencia que no se entiende todavía.
+- **Pendiente: repaso fallado con otro vencido detrás (+9).** El perfil sintético de cuatro repasos ya usa repasos sin pregunta (la app pide la real a `/api/review`). Con un fallo, el repaso entra en reparación y el mismo problema de ofertas aparece. Queda para un lote con un escenario propio en el simulador.
+- Cambios de apoyo en el bucle de `terminarSesion`: cada rama de opción múltiple prueba una opción que no se haya probado; «Volver a la pregunta» (comprobación tras un fallo) y «Salir» (práctica que el simulador no puede preparar, con el texto «No se registró nada») se pulsan; los pasos de lección («Ver el paso») valen en cualquier modo; el mensaje de fallo indica la línea que llamó.
