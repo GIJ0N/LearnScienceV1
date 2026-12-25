@@ -149,7 +149,8 @@ function missionCompareScreen(box,goal,rec){
   if(rec.verdict==='partly'||rec.verdict==='different'){
     const why=E('textarea');why.placeholder='Opcional: ¿qué crees que lo explica?';why.maxLength=MISSION_MAX.why;why.value=rec.why||'';box.append(why);
     box.append(B('Guardar explicación',()=>{rec.why=String(why.value||'').trim().slice(0,MISSION_MAX.why)||null;save();render()},true));
-    box.append(B('Guardar como caso',()=>{caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what:'Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,''),why:rec.why||''}})}));
+    // Lote 3d 8: toma también lo escrito en la explicación aunque no se haya guardado (y lo deja guardado).
+    box.append(B('Guardar como caso',()=>{const typed=String(why.value||'').trim().slice(0,MISSION_MAX.why);if(typed&&typed!==rec.why){rec.why=typed;save()}caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what:'Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,''),why:typed||rec.why||''}})}));
   }
   if(rec.verdict){box.append(E('p','Guardado: '+MISSION_VERDICT_LABELS[rec.verdict]+'.'))}
   const listo=B('Listo',()=>{page='dashboard';render()});listo.disabled=!rec.verdict;box.append(listo);
@@ -172,4 +173,4 @@ function missionPage(){
   missionCompareScreen(box,goal,rec);
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionCopy,missionReportScreen,missionUIForTests:()=>missionUI});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionCopy,missionReportScreen,missionCompareScreen,missionUIForTests:()=>missionUI});}

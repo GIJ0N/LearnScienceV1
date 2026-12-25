@@ -45,4 +45,4 @@ function caseQuickView(){
   },true),B('Cancelar',()=>{page='dashboard';render()},true));
   box.append(row);
 }
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{caseQuickGoto,caseQuickFields,CASE_QUICK_NOT_SURE});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{caseQuickGoto,caseQuickFields,CASE_QUICK_NOT_SURE,caseQuickStateForTests:()=>caseQuickUI});}

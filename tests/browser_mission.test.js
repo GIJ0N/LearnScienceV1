@@ -266,11 +266,12 @@ async function main() {
     await waitVisible(btn(next, '✓ Fue distinto'), 'la opción elegida aparece marcada');
     assert.equal(await btn(next, 'Listo').isDisabled(), false, '«Listo» se activa tras elegir');
     await waitVisible(btn(next, 'Guardar explicación'), 'explicación opcional');
+    // Lote 3d, punto 8: la explicación escrita sale al caso rápido aunque no se haya guardado con «Guardar explicación».
     await next.locator('textarea').first().fill('Creo que el sensor del panel no estaba calibrado.');
-    await btn(next, 'Guardar explicación').click();
     // Caso rápido desde la misión: dos campos, lo escrito llega prellenado y se guarda en el PC.
     await btn(next, 'Guardar como caso').click();
     await waitVisible(next.getByText('¿Qué pasó?', { exact: true }), 'caso rápido');
+    assert.equal(await next.locator('textarea').nth(1).inputValue(), 'Creo que el sensor del panel no estaba calibrado.', 'la explicación no guardada llega al caso rápido');
     const caso = await visibleTexts(next);
     assert.ok(caso.includes('¿Qué pasó?') && caso.includes('¿Qué crees que lo causó?'), 'dos campos: qué pasó y qué lo causó');
     assert.ok(caso.some(t => t.includes('Se guarda en tu servidor.') && t.includes('Solo se envía a la IA si después eliges «Profundizar con el tutor».')), 'el caso rápido dice qué sale y cuándo');

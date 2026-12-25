@@ -236,6 +236,17 @@ async function main() {
     assert.equal(policy.closeAnsweredToday(g, NOW), true);
   });
 
+  await check('«Guardar como caso» toma la explicación escrita aunque no se haya guardado', () => {
+    const g = goal({ missions: [{ id: 'gc1', node_id: 'n1', place: 'trabajo', status: 'done', created_at: NOW - 1000, expires_at: NOW + DAY, mission: MISSION, predicted: 'Subirá', observed: 'Bajó', verdict: 'different', why: null }] });
+    const box = sec();
+    policy.missionCompareScreen(box, g, g.missions[0]);
+    const why = box.children.find(c => c.placeholder === 'Opcional: ¿qué crees que lo explica?');
+    assert.ok(why, 'la caja de explicación existe');
+    why.value = 'Creo que el sensor no estaba calibrado.';
+    const save = box.children.find(c => c.textContent === 'Guardar como caso');
+    try { save.onclick(); } catch (e) { /* el render de la pantalla de caso no existe en el DOM simulado */ }
+    assert.equal(policy.caseQuickStateForTests().prefill.why, 'Creo que el sensor no estaba calibrado.');
+  });
   await check('el veredicto guarda el resultado sin cambiar la cobertura', () => {
     const g = goal({ missions: [{ id: 'v1', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW - 1000, expires_at: NOW + DAY, mission: MISSION, predicted: 'a', observed: 'b', verdict: null }] });
     const before = footprint(g);
