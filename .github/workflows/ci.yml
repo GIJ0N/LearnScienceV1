@@ -269,6 +269,9 @@ jobs:
       - name: Test multi-day learning in a real browser (simulated provider)
         run: node tests/browser_days.test.js
 
+      - name: Test the quick session («Tengo prisa») in a real browser (simulated provider)
+        run: node tests/browser_prisa.test.js
+
       - name: Check that app.js is built from web parts
         run: |
           python tools/build_app_js.py --check

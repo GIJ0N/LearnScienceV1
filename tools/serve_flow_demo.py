@@ -904,6 +904,7 @@ def main():
     parser.add_argument('--port', type=int, default=8917)
     parser.add_argument('--clock-days', type=int, default=0)
     parser.add_argument('--resume', action='store_true', help='Reutiliza la base creada por una ejecución anterior del mismo recorrido')
+    parser.add_argument('--calls-used', type=int, default=None, help='Simula llamadas ya gastadas hoy (500 es cuota agotada, lote 2c)')
     args = parser.parse_args()
     db = args.db.expanduser().resolve()
     if db.is_relative_to(ROOT):
@@ -915,6 +916,9 @@ def main():
     db.parent.mkdir(parents=True, exist_ok=True)
     if args.clock_days:
         _shift_clock(args.clock_days)
+    if args.calls_used is not None:
+        with core.LOCK:
+            core.CALLS[_dt.date.today().isoformat()] = args.calls_used
     comun._PLACEMENT_RANDOM = _random.Random(SEED)
     os.environ.pop('GEMINI_API_KEY', None)
     with LocalDatabaseServerLock(db) as lock:
