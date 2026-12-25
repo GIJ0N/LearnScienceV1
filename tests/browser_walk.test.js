@@ -160,7 +160,10 @@ async function ejecutar(page, accion, r, ctl) {
       // Otro botón visible al azar (no las acciones de respuesta de arriba, que ya tienen su peso).
       const candidatos = snap.buttons.filter(t => !/^(Responder|Comprobar|Enviar mi respuesta)$/.test(t));
       if (!candidatos.length) return null;
-      const nombre = candidatos[Math.floor(r() * candidatos.length)];
+      // Lote 2f 13: la persona que avanza pulsa con más frecuencia la salida hacia delante (Siguiente, Continuar, Seguir, Empezar, Terminar).
+      const adelante = candidatos.filter(t => /^(Siguiente|Continuar|Seguir|Empezar|Terminar)$/.test(t));
+      const lista = adelante.length && r() < 0.6 ? adelante : candidatos;
+      const nombre = lista[Math.floor(r() * lista.length)];
       if (await clicarVisible(nombre)) return 'botón «' + nombre + '»';
       return null;
     }
@@ -240,7 +243,7 @@ async function recorrer(browser, seed) {
       if (snap0.error) { motivo = 'error visible de la app: «' + snap0.error + '»'; break; }
       // Estudio sin cierre: 45 toques de estudio seguidos (cuando la persona solo avanza) sin llegar a un cierre.
       if (snap0.study && !snap0.closing) estudioSeguido += 1; else estudioSeguido = 0;
-      if (estudioSeguido > STUDY_LIMIT) { motivo = STUDY_LIMIT + ' toques de estudio seguidos sin llegar a un cierre'; break; }
+      if (estudioSeguido > STUDY_LIMIT) { const est = await page.evaluate(() => { try { const x = g(); const c = dailyCurrent(x); return JSON.stringify({ modo: x.session.mode, nodo: x.session.node, direct: Boolean(x.session.direct), bloque: c && c.kind, bloque_estado: c && c.status, aprendizaje: c && c.learn_end ? c.learn_end : null, pagina: page }); } catch (e) { return 'sin estado'; } }).catch(() => ''); motivo = STUDY_LIMIT + ' toques de estudio seguidos sin llegar a un cierre · estado ' + est + ' · pantalla: «' + snap0.heading + '» · ' + snap0.texts.slice(0, 5).join(' | ').slice(0, 300) + ' · botones: ' + snap0.buttons.slice(0, 10).join(' | ') + ' · pregunta: ' + String(snap0.question || '').slice(0, 120) + ' · contestable: ' + snap0.answerable; break; }
       // Mismo encabezado y pregunta varias veces seguidas después de responder, sin explicación nueva.
       const firma = snap0.heading + ' | ' + snap0.question;
       if (snap0.question && firma === ultimoMismo && ultimaRespuesta) { mismoSeguido += 1; } else if (firma !== ultimoMismo) { mismoSeguido = 0; }
@@ -249,9 +252,10 @@ async function recorrer(browser, seed) {
       if (mismoSeguido >= SAME_LIMIT) { motivo = 'el mismo encabezado y la misma pregunta ' + (SAME_LIMIT + 1) + ' veces seguidas: «' + snap0.question + '»'; break; }
       // La racha sube sin una respuesta nueva.
       if (snap0.racha !== null && rachaAnterior !== null && snap0.racha > rachaAnterior && !respondioDesdeRacha) {
-        // Diagnóstico: respuestas de estudio de hoy y si el día quedó cerrado (un cierre con respuestas de hoy sí cuenta como día).
-        const diag = await page.evaluate(() => { try { const s0 = localDayStart(now()); return JSON.stringify({ respuestas_hoy: studyAnswers(store, s0, localDayAfter(s0)), cerrado_hoy: closedSessionDays(store).has(s0) }); } catch (e) { return 'sin datos'; } }).catch(() => '');
-        motivo = 'la racha sube sin respuesta nueva (' + rachaAnterior + ' → ' + snap0.racha + ')' + (diag ? ' · ' + diag : ''); break;
+        // La racha solo puede subir si hay una respuesta de estudio hoy (2d 6: cerrar un día con una respuesta propia lo cuenta).
+        // Se mira en la app, no en el recorrido: sin respuesta de hoy, la subida es un fallo.
+        const diag = await page.evaluate(() => { try { const s0 = localDayStart(now()); return { respuestas_hoy: studyAnswers(store, s0, localDayAfter(s0)), cerrado_hoy: closedSessionDays(store).has(s0) }; } catch (e) { return null; } }).catch(() => null);
+        if (!diag || diag.respuestas_hoy === 0) { motivo = 'la racha sube sin respuesta de hoy (' + rachaAnterior + ' → ' + snap0.racha + ')' + (diag ? ' · respuestas hoy 0, cerrado ' + diag.cerrado_hoy : ''); break; }
       }
       if (snap0.racha !== null) { rachaAnterior = snap0.racha; respondioDesdeRacha = false; }
       const accion = elegirAccion(r, snap0);

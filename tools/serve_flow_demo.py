@@ -891,6 +891,16 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
                 'help': {'enabled': True, 'critical': False}, 'variant': 'desengrase-opcion-1', 'explanation_reference': 'El aceite y el polvo impiden que el fosfatado y la pintura se adhieran.'}
     if schema is core.CRITERION_EXPLANATION_SCHEMA:
         return {'status': 'SATISFIED', 'observation': 'La explicación recoge la idea principal.'}
+    # Lote 2f 13: reto del mundo real («Reto del mundo real»): paquete válido, sin términos que el filtro de seguridad rechace.
+    if schema is autentico.CHAL_START_SCHEMA:
+        return {'title': 'Revisar el espesor de una capa en una pieza de prueba',
+                'scenario': 'Una pieza de prueba recién limpia recibe una capa de pintura en un área ventilada; mides su espesor en tres puntos.',
+                'prediction_prompt': 'Antes de medir, predice si el espesor en los bordes será mayor o menor que en el centro.',
+                'minutes': 15, 'materials': ['Pieza de prueba limpia', 'Galga de espesor'],
+                'steps': ['Mide en tres puntos: borde, centro y otro borde.', 'Anota los tres valores en micras.', 'Compara tus tres mediciones con tu predicción.'],
+                'evidence_fields': [{'id': 'mediciones', 'label': 'Mediciones en micras (tres puntos)'}, {'id': 'comparacion', 'label': 'Qué pasó frente a tu predicción'}],
+                'safety_note': 'Trabaja con guantes y en un área ventilada.',
+                'success_criteria': 'Tres mediciones anotadas y una comparación con la predicción.'}
     # Lote 2f 13: el mensaje dice qué esquema falta (nombre del esquema en su módulo), para cubrirlo sin adivinar.
     nombre = next((f'{m.__name__}.{k}' for m in (practica, reparacion, diagnostico, autentico, core) for k, v in vars(m).items() if v is schema and k.endswith('SCHEMA')), 'desconocido')
     raise ValueError('DEMO: esta operación no está en el simulador del recorrido (esquema ' + nombre + '); no se llamó a ningún proveedor.')
