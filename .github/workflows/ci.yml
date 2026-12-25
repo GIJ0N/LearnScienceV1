@@ -85,6 +85,7 @@ jobs:
           node tests/closing_reminder_truth.test.js
           node tests/study_menu_activity.test.js
           node tests/wait_confirmation_close.test.js
+          node tests/session_close_truth.test.js
           node tests/daily_target.test.js
           node tests/discrimination_daily.test.js
           python tests/expert_profile_backend.test.py

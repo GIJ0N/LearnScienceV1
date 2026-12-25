@@ -2534,17 +2534,28 @@ function verdictPanel(assessment){const info=verdictInfo(assessment?.status),pan
 // lo recordado tras varios días, qué viene mañana y cuándo volver. Solo lee lo registrado hoy: no llama al modelo,
 // no califica y no crea evidencia ni exposición. «¿Cuándo?» usa el recordatorio existente (/api/reminders).
 const SESSION_CLOSE_VERSION='session_close_v1',CLOSE_SNOOZE_MS=7*86400000,CLOSE_DAY_MS=86400000,CLOSE_RECALL_MIN_DAYS=3,CLOSE_DAYS=[0,1,2,3,4,5,6],CLOSE_TIMES=['13:00','20:00'];
-function closeToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).filter(e=>e&&e.node_id&&e.type==='EVIDENCE'&&!e.audit_only&&!e.correction_of&&Number(e.timestamp??e.at)>=since)}
+// Lote 2d 5 c: lo de hoy en el cierre cuenta desde el inicio de la sesión (su started_at) si cruzó medianoche; la racha sigue por día local.
+const CLOSE_SESSION_WINDOW_MS=6*3600000;
+function closeSince(goal,at=now()){const day=localDayStart(at),started=Number(goal.daily?.started_at);return Number.isFinite(started)&&started>0&&at-started<=CLOSE_SESSION_WINDOW_MS?Math.min(day,started):day}
+function closeToday(goal,at=now()){const since=closeSince(goal,at);return (goal.events||[]).filter(e=>e&&e.node_id&&e.type==='EVIDENCE'&&!e.audit_only&&!e.correction_of&&Number(e.timestamp??e.at)>=since)}
 // Lote 2b4 1a: lo que ubicó el diagnóstico no es dominio: sus aciertos no son logros ni «con apoyo».
 // Lote 2b4 1e: «con al menos una respuesta hoy» = cualquier respuesta de estudio de hoy (misma regla que la racha).
 function closeAnsweredToday(goal,at=now()){const since=localDayStart(at);return (goal.events||[]).some(e=>isStudyAnswer(e)&&Number(e.timestamp??e.at)>=since)}
-function closeCorrect(goal,at=now()){return closeToday(goal,at).filter(e=>e.evidence_role!=='diagnostic'&&e.evidence_role!=='evaluation'&&resultStatus(e.result??e.status)==='CORRECT')}
-// Lo que ya puedes hacer: temas acertados hoy, con su prueba. Sin ayuda primero; máximo tres. No llama al modelo.
-function closeAchievements(goal,at=now()){
- const byNode=new Map();
- for(const e of closeCorrect(goal,at)){const unaided=e.is_independent===true&&!(Number(e.help_used)>0),prev=byNode.get(e.node_id);byNode.set(e.node_id,{node_id:e.node_id,unaided:Boolean(prev?.unaided||unaided)})}
- return [...byNode.values()].map(x=>{const n=(goal.nodes||[]).find(y=>y.id===x.node_id);return n?{text:n.outcome||n.name,unaided:x.unaided}:null}).filter(Boolean).sort((a,b)=>Number(b.unaided)-Number(a.unaided)).slice(0,3)
+function closeLearning(goal,at=now()){return closeToday(goal,at).filter(e=>e.evidence_role!=='diagnostic'&&e.evidence_role!=='evaluation')}
+function closeCorrect(goal,at=now()){return closeLearning(goal,at).filter(e=>resultStatus(e.result??e.status)==='CORRECT')}
+// Lote 2d 5 b: por tema, el último resultado de hoy decide. Logro = el último es un acierto; si no, «Vas avanzando en».
+function closeRichItems(goal,at=now()){
+ const byNode=new Map();for(const e of closeLearning(goal,at)){const list=byNode.get(e.node_id)||[];list.push(e);byNode.set(e.node_id,list)}
+ const out=[];
+ for(const [id,evs] of byNode){
+  const ordered=[...evs].sort((a,b)=>Number(a.timestamp??a.at)-Number(b.timestamp??b.at)),ok=ordered.filter(e=>resultStatus(e.result??e.status)==='CORRECT');
+  const n=(goal.nodes||[]).find(x=>x.id===id);if(!ok.length||!n)continue;
+  out.push({node_id:id,text:n.outcome||n.name,unaided:ok.some(e=>e.is_independent===true&&!(Number(e.help_used)>0)),achieved:resultStatus(ordered.at(-1).result??ordered.at(-1).status)==='CORRECT',confirmed:verified(goal,id)});
+ }
+ return out
 }
+// Lo que ya puedes hacer: temas cuyo último resultado de hoy es un acierto. Sin ayuda primero; máximo tres. No llama al modelo.
+function closeAchievements(goal,at=now()){return closeRichItems(goal,at).filter(x=>x.achieved).map(x=>({text:x.text,unaided:x.unaided})).sort((a,b)=>Number(b.unaided)-Number(a.unaided)).slice(0,3)}
 function closeCanDo(goal,at=now()){return closeAchievements(goal,at).map(x=>x.text)}
 // Prueba honesta para el pie: «sin ayuda» si hubo un acierto independiente; si no, «con apoyo». Siempre queda por confirmar otro día.
 const CLOSE_PROOF_UNAIDED='Lo resolviste sin ayuda una vez; falta confirmarlo otro día.',CLOSE_PROOF_SUPPORTED='Lo resolviste con apoyo; falta confirmarlo otro día.';
@@ -2561,7 +2572,7 @@ function closeRecall(goal,at=now()){
 // Mañana: el repaso programado NO muestra su pregunta (arruinaría la prueba de memoria); se nombra el tema. Si el siguiente
 // tema ya tiene una predicción guardada, se usa esa. No se califica ni cuenta como exposición.
 function closeTomorrow(goal,at=now()){
- const finMañana=localDayAfter(localDayAfter(at)),r=(goal.reviews||[]).filter(x=>x&&Number.isFinite(x.due)&&x.due>at&&x.due<finMañana).sort((a,b)=>a.due-b.due)[0];
+ const finMañana=localDayAfter(localDayAfter(at)),r=(goal.reviews||[]).filter(x=>x&&Number.isFinite(x.due)&&x.due<finMañana).sort((a,b)=>a.due-b.due)[0];
  if(r){const n=(goal.nodes||[]).find(x=>x.id===r.id);return {review:true,topic:n?.name||'un repaso'}}
  const next=nextNode(goal);if(!next)return null;
  const l=goal.lessons&&goal.lessons[next.id],pred=l&&String(l.prediction_prompt||'').trim();
@@ -2600,14 +2611,21 @@ function closeWhenBlock(box,goal,at=now()){
  return box
 }
 function closeAchievementLines(sec,goal,at){
- // Lote 2b6: máximo dos logros (los que salen sin ayuda primero) y, si hay más, una línea «y N más».
- const todos=closeAchievements(goal,at),items=todos.slice(0,2),unaided=items.filter(x=>x.unaided),supported=items.filter(x=>!x.unaided),focus=(goal.nodes||[]).find(n=>n.id===goal.session?.node);
- if(!todos.length){sec.append(X('p',`Hoy trabajaste en ${focus?.name||goal.goal}.`));return}
- if(unaided.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Lo que ya puedes hacer:'));for(const x of unaided)grupo.append(X('p',`✓ ${x.text} · sin ayuda`,'close-item'));grupo.append(Object.assign(E('p',CLOSE_PROOF_UNAIDED),{className:'close-proof'}));sec.append(grupo)}
- if(supported.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Vas avanzando en:'));for(const x of supported)grupo.append(X('p',`${x.text} · con apoyo`,'close-item'));grupo.append(Object.assign(E('p',CLOSE_PROOF_SUPPORTED),{className:'close-proof'}));sec.append(grupo)}
- if(todos.length>items.length)sec.append(E('p',`y ${todos.length-items.length} más`));
+ // Lote 2b6: máximo dos líneas de logro; si hay más, «y N más». Lote 2d 5 a/b: sin aciertos de hoy, lo dice el texto de hoy;
+ // «Lo que ya puedes hacer» solo con un logro sin ayuda; lo demás va a «Vas avanzando en».
+ const all=closeRichItems(goal,at),logros=all.filter(x=>x.achieved);
+ if(!all.length){
+  const learn=closeLearning(goal,at);
+  if(!learn.length){const b=(goal.daily?.plan||[]).find(x=>x&&x.kind==='learn'&&x.node_id),next=nextNode(goal),id=b?.node_id||goal.session?.node||next?.id,n=(goal.nodes||[]).find(x=>x.id===id);sec.append(X('p',`Hoy no respondiste preguntas. Cuando quieras, seguimos con ${n?.name||goal.goal}.`));return}
+  const last=[...learn].sort((a,b)=>Number(a.timestamp??a.at)-Number(b.timestamp??b.at)).at(-1),n=(goal.nodes||[]).find(x=>x.id===last.node_id);
+  sec.append(X('p',`Hoy trabajaste en ${n?.name||goal.goal}.`));return
+ }
+ const mostrar=[...logros.filter(x=>x.unaided),...logros.filter(x=>!x.unaided),...all.filter(x=>!x.achieved)].slice(0,2);
+ const sinAyuda=mostrar.filter(x=>x.achieved&&x.unaided),avanzo=mostrar.filter(x=>!(x.achieved&&x.unaided));
+ if(sinAyuda.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Lo que ya puedes hacer:'));for(const x of sinAyuda)grupo.append(X('p',`✓ ${x.text} · sin ayuda`,'close-item'));grupo.append(Object.assign(E('p',sinAyuda.every(x=>x.confirmed)?'Lo confirmaste otro día.':CLOSE_PROOF_UNAIDED),{className:'close-proof'}));sec.append(grupo)}
+ if(avanzo.length){const grupo=E('div');grupo.className='close-group';grupo.append(E('p','Vas avanzando en:'));for(const x of avanzo)grupo.append(X('p',`${x.text} · ${x.achieved||!x.unaided?'con apoyo':'sin ayuda antes de la última respuesta'}`,'close-item'));grupo.append(Object.assign(E('p',CLOSE_PROOF_SUPPORTED),{className:'close-proof'}));sec.append(grupo)}
+ if(all.length>mostrar.length)sec.append(E('p',`y ${all.length-mostrar.length} más`));
 }
-// Lote 2b3 1 / 2b4 1a: temas que el diagnóstico de hoy ubicó (acertados y no deducidos), sin repetir los que ya salen como logro.
 function placedProvenToday(goal,at=now()){const since=localDayStart(at),shown=new Set(closeCorrect(goal,at).map(e=>e.node_id));return new Set((goal.events||[]).filter(e=>e&&e.type==='PLACEMENT_SKIP'&&e.basis==='probed'&&Number(e.at)>=since&&!shown.has(e.node_id)).map(e=>e.node_id)).size}
 // Pantalla de cierre (página session_close): ordenada de arriba abajo; cabe en 390×844 con tres logros.
 function sessionCloseCard(box,goal,at=now()){
@@ -2619,7 +2637,7 @@ function sessionCloseCard(box,goal,at=now()){
  closeAchievementLines(sec,goal,at);
  const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('p',`El diagnóstico ubicó ${placed} ${placed===1?'tema que parece que ya conoces; lo confirmaremos en los repasos.':'temas que parece que ya conoces; los confirmaremos en los repasos.'}`));
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
- if(extra>0)sec.append(E('p',`Quedan ${extra} ${extra===1?'repaso':'repasos'} para otro día.`));
+ if(extra>0)sec.append(E('p',extra===1?'Queda 1 repaso para otro día.':`Quedan ${extra} repasos para otro día.`));
  const when=E('div');sec.append(when);closeWhenBlock(when,goal,at);
  const acciones=E('div');acciones.className='close-actions';acciones.append(B('Terminar',()=>{page='dashboard';render()}),seguirOtroMas(goal));sec.append(acciones);
  box.append(sec);return sec

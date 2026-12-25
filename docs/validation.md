@@ -1056,3 +1056,11 @@ Resultados de esta sección: `tests/browser_days.test.js` pasa en la ejecución 
 - **4. Esperar confirmación (`web/80-tutor-ruta.js`, `tests/wait_confirmation_close.test.js`).** `waitForDelayed` cierra el bloque de aprendizaje de hoy (`learn_end = 'waiting'`) y pasa a `dailyNext`: el siguiente bloque o el cierre. El aviso «Este tema queda por confirmar otro día.» se muestra después de llegar a ese destino, porque `render()` borra la línea de estado. Sin sesión de hoy vuelve a Hoy con el mismo aviso. Así no queda un «Empezar» que vuelve a decidir la espera.
   - Node: el bloque queda cerrado, el plan llega al cierre y no queda bloque pendiente que repita la decisión; sin sesión de hoy vuelve a Hoy con el aviso. Con la base anterior falla en «el bloque de aprendizaje queda cerrado al esperar la confirmación».
   - Chromium: pendiente. Ningún escenario de `browser_days` ni `browser_flow` llega hoy a «en espera de confirmación» de forma determinista; no se ha añadido recorrido de navegador para este punto.
+- **5. Cierre cierto (`web/86-cierre-sesion.js`, `tests/session_close_truth.test.js`, `tests/session_close.test.js`).**
+  - a) «Hoy trabajaste en X.» sale de los eventos de hoy; sin respuestas: «Hoy no respondiste preguntas. Cuando quieras, seguimos con X.».
+  - b) Logro solo si el último resultado de hoy en ese tema es un acierto; si no, va a «Vas avanzando en» (`closeRichItems`). `closeAchievements` conserva su forma `{text, unaided}`.
+  - c) Lo de hoy cuenta desde el `started_at` de la sesión si cruza medianoche (ventana de 6 h); la racha (`closeAnsweredToday`) sigue por día local.
+  - d) «Queda 1 repaso para otro día.» en singular.
+  - e) «Mañana» incluye repasos atrasados.
+  - f) El texto «Lo confirmaste otro día.» sale solo si la política ya da el tema por verificado (`verified`); no hay prueba de Node para esa rama.
+  - Prueba que cambia: `tests/session_close.test.js` decía «Hoy trabajaste en X.» sin respuestas; ahora dice el texto del punto a). El caso con un fallo hoy conserva «Hoy trabajaste en X.».
