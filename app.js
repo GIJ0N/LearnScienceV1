@@ -4622,25 +4622,33 @@ function missionPlaceScreen(box,goal){
   box.append(E('h3',MISSION_PLACE_QUESTION));
   for(const place of MISSION_PLACES)box.append(B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;missionUI.step='offer';save();render()},true));
 }
+// Lote 3d 5: si el lugar de la meta o el de la misión es trabajo, manda el más estricto: la instrucción se recompone
+// (observar y leer_dato dicen «sin tocar nada» dentro del texto) y el aviso fijo se ve.
+function missionCopy(goal,place,mission){
+  const trabajo=place==='trabajo'||missionPlace(goal)==='trabajo';
+  let text=String(mission.observe||'');
+  if(trabajo&&(mission.mode==='observar'||mission.mode==='leer_dato')&&!text.includes('sin tocar nada'))text='Desde donde se permite estar y sin tocar nada, '+text.charAt(0).toLowerCase()+text.slice(1);
+  return {text,trabajo};
+}
 function missionOfferScreen(box,goal){
   const o=missionUI.offer;
   if(!o){box.append(E('p',missionUI.failed?'No se pudo preparar la misión ahora.':'Preparando la misión…'));if(missionUI.failed)box.append(B('Reintentar',()=>{missionUI.failed=false;missionUI.loading=true;missionLoadOffer(goal)},true));return}
   box.append(E('h3',`Son ${o.mission.minutes} minutos`));
   box.append(E('p',o.mission.title));
-  box.append(E('p',o.mission.observe));
-  if(o.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
+  const copy=missionCopy(goal,o.place,o.mission);box.append(E('p',copy.text));
+  if(copy.trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(B('La hago',()=>missionAccept(goal)));
   if(o.changes<1)box.append(B('Otra',()=>{missionUI.loading=true;missionUI.failed=false;missionLoadOffer(goal,true)},true));
   box.append(B('Ahora no',()=>{missionEvent(goal,'MISSION_SKIPPED',o.node_id);save();page='dashboard';render()},true));
 }
 function missionPredictScreen(box,goal,rec){
-  box.append(E('h3','Antes de hacerla, predice'));
+  const titulo=E('h3','Antes de hacerla, predice');if(titulo.style)titulo.style.margin='8px 0 4px';box.append(titulo);
   const plan=E('textarea'),predict=E('textarea');
   plan.placeholder='Una frase, en tus palabras (obligatorio).';plan.maxLength=MISSION_MAX.plan;plan.value=rec.plan||'';
   predict.placeholder='Escribe lo que crees que pasará (obligatorio).';predict.maxLength=MISSION_MAX.predict;predict.value=rec.predicted||'';
   // Lote 3d 1 y 4b: la instrucción completa y el aviso de trabajo van aquí; el espaciado y las cajas son lo justo para que quepa.
   const para=t=>{const q=E('p',t);if(q.style){q.style.lineHeight='1.45';q.style.margin='8px 0'}return q};
-  const instr=[para(rec.mission.observe)];if(rec.place==='trabajo')instr.push(para(MISSION_WORKPLACE_TEXT));
+  const copy=missionCopy(goal,rec.place,rec.mission);const instr=[para(copy.text)];if(copy.trabajo)instr.push(para(MISSION_WORKPLACE_TEXT));
   // Las cajas empiezan con una fila y crecen con el texto (como el caso rápido): la pantalla cabe sin perder lo que se escribe.
   const grow=ta=>{if(ta.style&&ta.scrollHeight){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}};
   for(const ta of [plan,predict]){ta.rows=1;if(ta.style)ta.style.minHeight='64px';ta.addEventListener('input',()=>grow(ta))}
@@ -4658,14 +4666,15 @@ function missionPredictScreen(box,goal,rec){
 }
 function missionDoScreen(box,goal,rec){
   box.append(E('h3',rec.mission.title));
-  box.append(E('p',rec.mission.observe));
+  const copy=missionCopy(goal,rec.place,rec.mission);box.append(E('p',copy.text));
   box.append(E('p',rec.mission.report));
-  if(rec.place==='trabajo')box.append(E('p',MISSION_WORKPLACE_TEXT));
+  if(copy.trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('small',MISSION_PHONE_TEXT+' '+MISSION_NO_NAMES));
   const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · ¿Qué viste?',()=>{missionUI.step='report';render()}));const salida=E('div');salida.className='close-actions pair';salida.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));box.append(fila,salida);
 }
 function missionReportScreen(box,goal,rec){
   box.append(E('h3','¿Qué viste?'));
+  if(missionCopy(goal,rec.place,rec.mission).trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
   const ta=E('textarea');ta.placeholder='Lo que viste, con tus palabras.';ta.maxLength=MISSION_MAX.report;ta.value=rec.observed||'';box.append(ta);
   box.append(E('small',MISSION_NO_NAMES));
   box.append(B('Guardar lo que viste',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo de lo que viste para guardarlo.',true);return}missionSaveReport(goal,rec,text,now());missionUI.step='compare';save();render()}));
@@ -4702,7 +4711,7 @@ function missionPage(){
   missionCompareScreen(box,goal,rec);
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionUIForTests:()=>missionUI});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer,missionOfferScreen,missionPredictScreen,dailyDate,missionResumeButton,missionResumeStep,missionLeave,missionSaveReport,streak,missionCopy,missionReportScreen,missionUIForTests:()=>missionUI});}
 // Caso rápido (lote 3 C): dos campos, «¿Qué pasó?» y «¿Qué crees que lo causó?» (o «No sé todavía»).
 // Guarda con caseLogAdd (case_log_v1): un caso con causa entra al repaso existente. «Completar» abre el formulario
 // completo con lo escrito. No llama al modelo y no sale del PC; no crea evidencia ni cobertura.

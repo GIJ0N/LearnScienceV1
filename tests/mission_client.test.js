@@ -173,6 +173,26 @@ async function main() {
     policy.missionLeave(g, g.missions[0]);
     assert.equal(policy.streak(s, at, 1).current, 0, '«Dejar» no cuenta');
   });
+  const CASA_OBSERVE = { ...MISSION, observe: 'Mira algo que tenga que ver con «Curado del polvo». Fíjate en lo que cambia de un momento a otro.' };
+  await check('si la meta está en trabajo, una misión de casa se recompone con «sin tocar nada» y lleva el aviso', () => {
+    const g = goal({ mission_place: 'trabajo' });
+    const rec = { id: 'rw1', node_id: 'n1', place: 'casa', status: 'open', created_at: NOW, expires_at: NOW + DAY, mission: CASA_OBSERVE, plan: null, predicted: null };
+    g.missions = [rec];
+    const box = sec();
+    policy.missionPredictScreen(box, g, rec);
+    const t = allText(box);
+    assert.ok(t.includes('Desde donde se permite estar y sin tocar nada, mira algo que tenga que ver con «Curado del polvo».'), 'la instrucción se recompone');
+    assert.ok(t.includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso');
+  });
+  await check('el reporte lleva el aviso de trabajo', () => {
+    const g = goal({ mission_place: 'trabajo' });
+    const rec = { id: 'rr5', node_id: 'n1', place: 'trabajo', status: 'open', created_at: NOW, expires_at: NOW + DAY, mission: MISSION, plan: 'a', predicted: 'b', observed: null };
+    g.missions = [rec];
+    const box = sec();
+    policy.missionReportScreen(box, g, rec);
+    assert.ok(allText(box).includes('Solo mira, pregunta o lee. No toques ni ajustes nada.'), 'el aviso en el reporte');
+  });
+
   await check('aceptar la misión crea un registro abierto y solo eventos MISSION_* sin evidencia', () => {
     const g = goal();
     const before = footprint(g);

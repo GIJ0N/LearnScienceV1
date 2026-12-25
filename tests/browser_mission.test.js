@@ -251,6 +251,7 @@ async function main() {
     await btn(next, 'Contarlo').click();
     const llamadasDia2 = await modelCalls(url);
     await waitVisible(next.getByRole('heading', { name: '¿Qué viste?' }), '¿Qué viste? el día siguiente');
+    assert.ok((await visibleTexts(next)).some(t => t.includes(WORK_TEXT)), 'el reporte de una misión de trabajo lleva el aviso');
     await next.locator('textarea').first().fill('Lo vi otra vez y coincidió.');
     await btn(next, 'Guardar lo que viste').click();
     await waitVisible(next.getByRole('heading', { name: 'Lo que predijiste y lo que viste' }), 'comparación día siguiente');
