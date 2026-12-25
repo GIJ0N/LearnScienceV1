@@ -91,6 +91,7 @@ jobs:
           node tests/focus_topic_today.test.js
           node tests/draft_reasoning_confidence.test.js
           node tests/case_study_screen.test.js
+          node tests/daily_start_guard.test.js
           node tests/daily_target.test.js
           node tests/discrimination_daily.test.js
           python tests/expert_profile_backend.test.py

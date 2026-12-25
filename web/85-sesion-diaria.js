@@ -88,6 +88,8 @@ function dailySummary(goal,at=now()){
  return {reviews_done:d.plan.filter(b=>b.kind==='review'&&b.status==='done').length,correct,skipped:d.plan.filter(b=>b.status==='skipped').length,next_review:next?dailyDate(next):null}
 }
 function dailyRun(goal){
+ // Lote 2d 10: nunca se ejecuta el plan de otro día (un plan de ayer no se continúa).
+ if(!dailyToday(goal))return false;
  const b=dailyCurrent(goal);if(!b||b.status!=='pending')return false;
  const go=()=>{page='session';render();return true};
  if(b.kind==='resume_repair')return go();
@@ -124,7 +126,7 @@ function dailyPanel(box,goal,opts={}){
  if(d.low_quota)box.append(E('p','Hoy queda poca cuota: solo repasos guardados y lectura.'));
  d.plan.forEach((b,i)=>{const mark=b.status==='done'?'✓':b.status==='skipped'?'↷':i===d.index?'→':'○';box.append(X('p',`${mark} ${DAILY_LABELS[b.kind]||b.kind}${b.variant?' ('+humanLabel(b.variant)+')':''}`))});
  const b=dailyCurrent(goal);
- if(b&&!opts.blocked){box.append(B(teachingOpen(goal)?'Continuar la explicación':'Empezar: '+(DAILY_LABELS[b.kind]||b.kind),()=>dailyRun(goal),true),B('Saltar bloque',()=>{dailySkip(goal);render()},true))}
+ if(b&&!opts.blocked){box.append(B(teachingOpen(goal)?'Continuar la explicación':'Empezar: '+(DAILY_LABELS[b.kind]||b.kind),()=>task('Abriendo tu sesión…',async()=>{dailyRun(goal)}),true),B('Saltar bloque',()=>{dailySkip(goal);render()},true))}
  else if(!b){hoyDayDone(box,goal)}
  return true
 }
