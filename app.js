@@ -2888,8 +2888,8 @@ function caminoView(){
  maybeExpandArea(goal);goal.reviews=Array.isArray(goal.reviews)?goal.reviews:[];
  app.replaceChildren();nav();
  const blocker=blockingRepairGoal(),blockedByOther=Boolean(blocker&&blocker.id!==goal.id),activeRepair=Boolean(topContext(goal)||(goal.pending_repair_diagnosis?.status!=='POSTPONED'&&pendingRepairDiagnosisCurrent(goal,goal.pending_repair_diagnosis))),plan=studyPlan(goal,now());
- entryCards(goal);{let mc=missionCaminoCard(goal);if(mc)app.append(mc)}
- {const box=block('Tu camino');planHeader(box,goal,plan,!blockedByOther,false);pathView(box,plan,goal,!blockedByOther,false);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}
+ entryCards(goal);
+ {const box=block('Tu camino');{const line=missionCaminoLine(goal);if(line)box.append(line)}planHeader(box,goal,plan,!blockedByOther,false);pathView(box,plan,goal,!blockedByOther,false);box.append(B('Ver el plan completo',()=>{page='plan';render()},true))}
  if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);
  renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);
  let list=block('Cobertura del objetivo');
@@ -4569,9 +4569,9 @@ function missionReportCard(box,goal,at=now()){
   card.append(B('Contarlo',()=>missionGoto(goal,'report',rec.id)),B('Saltar',()=>{rec.shown_day=dailyDate(at);save();render()},true));
   box.append(card);return card;
 }
-function missionCaminoCard(goal){
+function missionCaminoLine(goal){
   const n=missionList(goal).filter(r=>r.observed).length;if(!n)return null;
-  const box=E('section');box.className='box';box.append(E('p',`Usado en la vida real: ${n} ${n===1?'vez':'veces'}, según tú`));return box;
+  return E('p',`Usado en la vida real: ${n} ${n===1?'vez':'veces'}, según tú`);
 }
 function missionPlaceCard(goal){
   const box=E('section');box.className='box';const p=missionPlace(goal);
@@ -4581,7 +4581,7 @@ function missionPlaceCard(goal){
 }
 function missionPlaceScreen(box,goal){
   box.append(E('h3',MISSION_PLACE_QUESTION));
-  for(const place of MISSION_PLACES)box.append(B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;missionUI.step='offer';save();render()}));
+  for(const place of MISSION_PLACES)box.append(B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;missionUI.step='offer';save();render()},true));
 }
 function missionOfferScreen(box,goal){
   const o=missionUI.offer;
@@ -4596,8 +4596,9 @@ function missionPredictScreen(box,goal,rec){
   box.append(E('h3','Antes de hacerla, predice'));
   box.append(X('p',rec.mission.predict));
   const ta=E('textarea');ta.placeholder='Escribe lo que crees que pasará (obligatorio).';ta.maxLength=MISSION_MAX.predict;ta.value=rec.predicted||'';box.append(ta);
+  ta.addEventListener('input',()=>{if(statusEl?.textContent==='Escribe tu predicción para seguir.')note('')});
   box.append(B('Guardar mi predicción',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe tu predicción para seguir.',true);return}rec.predicted=text.slice(0,MISSION_MAX.predict);rec.predicted_at=now();missionEvent(goal,'MISSION_PREDICTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='do';save();render()}));
-  box.append(B('No pude hacerla',()=>{missionSetVerdict(goal,rec,'not_done');page='dashboard';render()},true));
+  box.append(B('Ahora no',()=>{missionSetVerdict(goal,rec,'not_done');page='dashboard';render()},true));
 }
 function missionDoScreen(box,goal,rec){
   box.append(E('h3',rec.mission.title));
@@ -4618,14 +4619,14 @@ function missionCompareScreen(box,goal,rec){
   box.append(E('h3','Lo que predijiste y lo que viste'));
   box.append(E('p','Predijiste: '+(rec.predicted||'—')),E('p','Viste: '+(rec.observed||'todavía no lo escribiste')));
   box.append(E('p','¿Qué pasó?'));
-  for(const [key,label] of Object.entries(MISSION_VERDICT_LABELS))box.append(B(label,()=>{missionSetVerdict(goal,rec,key);render()},rec.verdict!==key));
+  for(const [key,label] of Object.entries(MISSION_VERDICT_LABELS)){const chosen=rec.verdict===key,b=B((chosen?'✓ ':'')+label,()=>{missionSetVerdict(goal,rec,key);render()},!chosen);b.setAttribute?.('aria-pressed',chosen?'true':'false');box.append(b)}
   if(rec.verdict==='partly'||rec.verdict==='different'){
     const why=E('textarea');why.placeholder='Opcional: ¿qué crees que lo explica?';why.maxLength=MISSION_MAX.why;why.value=rec.why||'';box.append(why);
     box.append(B('Guardar explicación',()=>{rec.why=String(why.value||'').trim().slice(0,MISSION_MAX.why)||null;save();render()},true));
     box.append(B('Guardar como caso',()=>{caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what:'Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,''),why:rec.why||''}})}));
   }
   if(rec.verdict){box.append(E('p','Guardado: '+MISSION_VERDICT_LABELS[rec.verdict]+'.'))}
-  box.append(B('Listo',()=>{page='dashboard';render()}));
+  const listo=B('Listo',()=>{page='dashboard';render()});listo.disabled=!rec.verdict;box.append(listo);
 }
 function missionPage(){
   const goal=g();
@@ -4645,7 +4646,7 @@ function missionPage(){
   missionCompareScreen(box,goal,rec);
 }
 function missionSetUIForTests(value){missionUI=value;page='mision';return missionUI}
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoCard,missionPlaceCard,missionPage,missionLoadOffer});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{missionSetUIForTests,MISSION_VERSION,MISSION_PLACES,MISSION_VERDICT_LABELS,missionList,missionOpen,missionEvent,missionPlace,missionTopic,missionGoto,missionAccept,missionSetVerdict,missionOfferLine,missionReportCard,missionCaminoLine,missionPlaceCard,missionPage,missionLoadOffer});}
 // Caso rápido (lote 3 C): dos campos, «¿Qué pasó?» y «¿Qué crees que lo causó?» (o «No sé todavía»).
 // Guarda con caseLogAdd (case_log_v1): un caso con causa entra al repaso existente. «Completar» abre el formulario
 // completo con lo escrito. No llama al modelo y no sale del PC; no crea evidencia ni cobertura.
@@ -4666,9 +4667,12 @@ function caseQuickView(){
   for(const ta of [what,why])if(ta.style)ta.style.minHeight='52px';
   what.placeholder='Qué pasó, en una o dos frases.';why.placeholder='Qué crees que lo causó.';
   what.value=caseQuickUI.prefill?.what||'';why.value=caseQuickUI.prefill?.why||'';
+  const grow=ta=>{if(ta.style&&ta.scrollHeight){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}};
+  for(const ta of [what,why])ta.addEventListener('input',()=>grow(ta));
   box.append(E('p','¿Qué pasó?'),what);
-  const causa=E('div');causa.className='close-actions';causa.append(E('p','¿Qué crees que lo causó?'),B(CASE_QUICK_NOT_SURE,()=>{why.value=CASE_QUICK_NOT_SURE},true));
+  const causa=E('div');causa.className='close-actions';causa.append(E('p','¿Qué crees que lo causó?'),B(CASE_QUICK_NOT_SURE,()=>{why.value=CASE_QUICK_NOT_SURE;why.dispatchEvent?.(new Event('input'))},true));
   box.append(causa,why);
+  for(const ta of [what,why])grow(ta);// el texto prellenado cabe sin barra de desplazamiento
   const save_=()=>{
     const w=what.value.trim(),c=why.value.trim();
     if(!w){note('Escribe qué pasó para guardar el caso.',true);return null}

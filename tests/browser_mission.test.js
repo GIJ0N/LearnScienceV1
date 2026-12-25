@@ -148,6 +148,9 @@ async function main() {
     await waitVisible(page.getByRole('heading', { name: PLACE_Q }), PLACE_Q);
     const placeTexts = await visibleTexts(page);
     assert.ok(placeTexts.includes('En mi trabajo') && placeTexts.includes('En casa o en la calle') && placeTexts.includes('Todavía en ningún lado'), 'tres opciones de lugar');
+    for (const name of ['En mi trabajo', 'En casa o en la calle', 'Todavía en ningún lado']) {
+      assert.match(await btn(page, name).getAttribute('class') || '', /\bquiet\b/, '«' + name + '» es un botón secundario');
+    }
     report.push(['lugar', await shot(page, '1_lugar')]);
 
     // 4. Oferta con «La hago», «Otra» (una sola vez) y «Ahora no»
@@ -163,10 +166,13 @@ async function main() {
 
     // 5. Predicción obligatoria antes de hacerla
     await waitVisible(page.getByRole('heading', { name: 'Antes de hacerla, predice' }), 'predicción');
+    assert.equal(await page.getByRole('button', { name: 'No pude hacerla', exact: true }).count(), 0, 'en la predicción el botón dice «Ahora no»');
+    assert.ok(await btn(page, 'Ahora no').isVisible(), '«Ahora no» está en la predicción');
     await btn(page, 'Guardar mi predicción').click();
     const vacia = await page.getByText('Escribe tu predicción para seguir.').count();
     assert.equal(vacia, 1, 'una predicción vacía no se guarda');
     await page.locator('textarea').first().fill('Creo que el panel marcará unos 180 grados al final del ciclo.');
+    assert.equal(await page.getByText('Escribe tu predicción para seguir.').count(), 0, 'el aviso rojo desaparece al escribir');
     report.push(['predicción', await shot(page, '4_prediccion')]);
     await btn(page, 'Guardar mi predicción').click();
 
@@ -210,8 +216,11 @@ async function main() {
     await waitVisible(next.getByRole('heading', { name: 'Lo que predijiste y lo que viste' }), 'comparación día siguiente');
     const comp = await visibleTexts(next);
     assert.ok(comp.some(t => t.startsWith('Predijiste:') && t.includes('180 grados')), 'la predicción del día 1 aparece junto a la observación');
+    assert.ok(await btn(next, 'Listo').isDisabled(), '«Listo» no se activa antes de elegir');
     report.push(['comparación', await shot(next, '6_comparacion')]);
     await btn(next, 'Fue distinto').click();
+    await waitVisible(btn(next, '✓ Fue distinto'), 'la opción elegida aparece marcada');
+    assert.equal(await btn(next, 'Listo').isDisabled(), false, '«Listo» se activa tras elegir');
     await waitVisible(btn(next, 'Guardar explicación'), 'explicación opcional');
     await next.locator('textarea').first().fill('Creo que el sensor del panel no estaba calibrado.');
     await btn(next, 'Guardar explicación').click();
@@ -220,6 +229,8 @@ async function main() {
     await waitVisible(next.getByText('¿Qué pasó?', { exact: true }), 'caso rápido');
     const caso = await visibleTexts(next);
     assert.ok(caso.includes('¿Qué pasó?') && caso.includes('¿Qué crees que lo causó?'), 'dos campos: qué pasó y qué lo causó');
+    const cajas = await next.evaluate(() => [...document.querySelectorAll('textarea')].filter(t => t.getClientRects().length).map(t => ({ sh: t.scrollHeight, ch: t.clientHeight })));
+    assert.ok(cajas.length >= 2 && cajas.every(c => c.sh <= c.ch + 2), 'las cajas del caso rápido crecen con el texto prellenado: ' + JSON.stringify(cajas));
     report.push(['caso rápido', await shot(next, '8_caso_rapido')]);
     await next.locator('textarea').nth(1).fill('Sensor sin calibrar desde el último turno.');
     await btn(next, 'Guardar caso').click();
@@ -231,6 +242,8 @@ async function main() {
     assert.ok(camino.some(t => t.startsWith('Usado en la vida real: ')), 'Mi camino cuenta lo contado, separado del dominio');
     await shot(next, '9_mi_camino');
     assert.ok(camino.some(t => t === 'Usado en la vida real: 1 vez, según tú'), 'con una vez, el texto va en singular');
+    const enCamino = await next.evaluate(() => { const p = [...document.querySelectorAll('p')].find(e => e.textContent.trim() === 'Usado en la vida real: 1 vez, según tú'); const sec = p && p.closest('section'); return { dentro: Boolean(sec && [...sec.querySelectorAll('h2')].some(h => h.textContent.trim() === 'Tu camino')), hermanos: sec ? sec.children.length : 0 }; });
+    assert.ok(enCamino.dentro && enCamino.hermanos > 2, '«Usado en la vida real» va dentro de la tarjeta Tu camino, no en una tarjeta propia: ' + JSON.stringify(enCamino));
     await next.locator('nav.app-tabs').getByRole('button', { name: 'Más', exact: true }).click();
     await next.waitForTimeout(800);
     assert.ok((await visibleTexts(next)).some(t => t.startsWith('Dónde usarás esto? ') || t.startsWith('¿Dónde usarás esto? ')), 'el lugar de práctica se edita en Más');

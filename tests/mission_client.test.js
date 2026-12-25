@@ -104,11 +104,11 @@ async function main() {
   });
 
   await check('Mi camino cuenta lo contado, separado del dominio', () => {
-    const none = policy.missionCaminoCard(goal());
+    const none = policy.missionCaminoLine(goal());
     assert.equal(none, null);
     const g = goal({ missions: [{ id: 'c1', node_id: 'n1', place: 'casa', status: 'done', created_at: NOW - 5 * DAY, mission: MISSION, predicted: 'a', observed: 'b', verdict: 'partly' }] });
-    const card = policy.missionCaminoCard(g);
-    assert.equal(card.children[0].textContent, 'Usado en la vida real: 1 vez, según tú');
+    const card = policy.missionCaminoLine(g);
+    assert.equal(card.textContent, 'Usado en la vida real: 1 vez, según tú');
   });
 
   await check('contar lo que viste cuenta como actividad del día para la racha, sin evidencia', () => {

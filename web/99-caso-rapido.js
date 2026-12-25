@@ -18,9 +18,12 @@ function caseQuickView(){
   for(const ta of [what,why])if(ta.style)ta.style.minHeight='52px';
   what.placeholder='Qué pasó, en una o dos frases.';why.placeholder='Qué crees que lo causó.';
   what.value=caseQuickUI.prefill?.what||'';why.value=caseQuickUI.prefill?.why||'';
+  const grow=ta=>{if(ta.style&&ta.scrollHeight){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}};
+  for(const ta of [what,why])ta.addEventListener('input',()=>grow(ta));
   box.append(E('p','¿Qué pasó?'),what);
-  const causa=E('div');causa.className='close-actions';causa.append(E('p','¿Qué crees que lo causó?'),B(CASE_QUICK_NOT_SURE,()=>{why.value=CASE_QUICK_NOT_SURE},true));
+  const causa=E('div');causa.className='close-actions';causa.append(E('p','¿Qué crees que lo causó?'),B(CASE_QUICK_NOT_SURE,()=>{why.value=CASE_QUICK_NOT_SURE;why.dispatchEvent?.(new Event('input'))},true));
   box.append(causa,why);
+  for(const ta of [what,why])grow(ta);// el texto prellenado cabe sin barra de desplazamiento
   const save_=()=>{
     const w=what.value.trim(),c=why.value.trim();
     if(!w){note('Escribe qué pasó para guardar el caso.',true);return null}
