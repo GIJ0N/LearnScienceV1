@@ -248,7 +248,11 @@ async function recorrer(browser, seed) {
       ultimaRespuesta = false;
       if (mismoSeguido >= SAME_LIMIT) { motivo = 'el mismo encabezado y la misma pregunta ' + (SAME_LIMIT + 1) + ' veces seguidas: «' + snap0.question + '»'; break; }
       // La racha sube sin una respuesta nueva.
-      if (snap0.racha !== null && rachaAnterior !== null && snap0.racha > rachaAnterior && !respondioDesdeRacha) { motivo = 'la racha sube sin respuesta nueva (' + rachaAnterior + ' → ' + snap0.racha + ')'; break; }
+      if (snap0.racha !== null && rachaAnterior !== null && snap0.racha > rachaAnterior && !respondioDesdeRacha) {
+        // Diagnóstico: respuestas de estudio de hoy y si el día quedó cerrado (un cierre con respuestas de hoy sí cuenta como día).
+        const diag = await page.evaluate(() => { try { const s0 = localDayStart(now()); return JSON.stringify({ respuestas_hoy: studyAnswers(store, s0, localDayAfter(s0)), cerrado_hoy: closedSessionDays(store).has(s0) }); } catch (e) { return 'sin datos'; } }).catch(() => '');
+        motivo = 'la racha sube sin respuesta nueva (' + rachaAnterior + ' → ' + snap0.racha + ')' + (diag ? ' · ' + diag : ''); break;
+      }
       if (snap0.racha !== null) { rachaAnterior = snap0.racha; respondioDesdeRacha = false; }
       const accion = elegirAccion(r, snap0);
       const hecho = await ejecutar(page, accion, r, ctl);
