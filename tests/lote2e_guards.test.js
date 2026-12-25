@@ -67,4 +67,19 @@ const base = new Date(); base.setHours(12, 0, 0, 0); const hoy = base.getTime();
   assert.match(d40, /B\('Seguir y volver otro día',\(\)=>\{goal\.session\.short_offer=null;save\(\);dailyTurn\(goal,\(\)=>continuePending\(goal\)\)\},true\)/, 'shortOffer pasa por dailyTurn');
 }
 
+// ---- Punto 14: «Repaso hecho» en un tema saltado por el diagnóstico (el hito es de repaso, no «Tema completado»).
+{
+  const goal = { id: 'g', goal: 'Meta', nodes: [{ id: 'a', name: 'Espesor' }], reviews: [],
+    events: [{ type: 'PLACEMENT_SKIP', node_id: 'a', basis: 'probed', at: hoy - DAY }, { type: 'EVIDENCE', node_id: 'a', attempt_id: 'r1', result: 'CORRECT', timestamp: hoy, is_independent: true, help_used: 0 }] };
+  p.setStoreForTests({ goals: [goal], active: 'g', motivation: {} });
+  p.setMilestoneForTests({ goal_id: 'g', node_id: 'a', attempt_id: 'r1', name: 'Espesor', supported: false, awaiting_delayed: false, review: true, unaided: 1, next_review: null, next_reason: '' });
+  const box = element();
+  p.topicClosureScreen(box, goal);
+  const t = textos(box);
+  assert.ok(t.includes('Repaso hecho'), 'el repaso de un tema saltado se llama «Repaso hecho»: ' + t.join(' | '));
+  assert.ok(!t.includes('Tema completado'), 'un repaso no se presenta como tema completado');
+  p.setMilestoneForTests(null);
+  p.setStoreForTests({ goals: [], active: null, motivation: {} });
+}
+
 console.log('lote2e_guards: OK');

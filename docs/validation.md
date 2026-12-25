@@ -1108,3 +1108,15 @@ Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido
 - **No reutilizar ítems locales (decisión por ahora).** Las preguntas de pasos, discriminación o ejemplos que ya existen en el perfil no se usan como reserva: la reserva solo sale de `brief_refill`. Es un cambio posible más adelante; no está hecho.
 - **La reserva no va en la copia de seguridad.** `export`/`restore` del perfil guardan el JSON de la meta (no la tabla `brief_items`), así que la reserva se regenera. Prueba: `test_restore_backup_without_reserve_does_not_fail`: restaurar en otro perfil y sobre el mismo no falla; la reserva del perfil nuevo queda en cero y el del mismo perfil conserva la suya.
 - Sin pruebas nuevas de navegador para la etiqueta con una o dos preguntas: el caso se fija en Node (`brief_quick.test.js`). El recorrido de navegador sigue cubriendo las tres preguntas (`browser_prisa`).
+
+### Punto 14: «Repaso hecho» en tema saltado (parcial)
+
+- Hecho en Node: `tests/lote2e_guards.test.js` (bloque del punto 14). Un tema que el diagnóstico ya dio por conocido (`PLACEMENT_SKIP`, `basis: probed`) y que después pasa un repaso muestra «Repaso hecho», nunca «Tema completado».
+- Pendiente: el recorrido de navegador (diagnóstico que salta un tema, repaso programado, acierto y panel «Repaso hecho») no está montado en `browser_days`. El simulador no tiene todavía ese escenario.
+
+### Punto 15: detalles de las capturas 2c (`web/89-prisa.js`, `web/88-hoy-camino.js`, `tests/brief_quick.test.js`)
+
+- a) El cierre rápido usa `closeWhenBlock`, el mismo componente del cierre normal: misma fila de horas y «Ahora no» como enlace. Prueba: caso 4 de `brief_quick.test.js`.
+- b) Al responder, la correcta sale en verde con ✓ y la elegida fallada, con `markOptionResult` (el mismo que las demás preguntas); el veredicto («Correcto.» / «No coincide.») es el título. Prueba: caso 4.
+- c) Sin cuota, Hoy no muestra además el «Tengo prisa» de abajo: con reserva está el botón principal; sin reserva no llevaría a nada. Prueba: caso 2 y caso 7 (con cuota sí aparece).
+- d) Lenguaje de persona: «Pregunta 3 de 3» (sin «llamadas al modelo»); «Hoy ya se usó el límite gratis de la IA; mañana se renueva.»; el botón dice el número («3 preguntas rápidas», «1 pregunta rápida»). Pruebas: `brief_quick.test.js` y `browser_prisa.test.js` actualizados a los nuevos literales.

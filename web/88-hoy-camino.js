@@ -53,7 +53,8 @@ function dashboard(){
  way.append(E('small',`Camino · ${done} de ${flat.length} temas`),E('p',cur?`Ahora: ${cur.name}`:'Ruta completa por ahora'),E('p',nxt?`Después: ${nxt.name}`:'Sin temas siguientes'),B('Ver mi camino',()=>{page='camino';render()},true));
  card.append(way);
  const links=E('div');links.className='hoy-links';
- if(!activeRepair&&!blockedByOther&&!offered)links.append(B('Tengo prisa',()=>briefStart(goal),true));
+ // Lote 2e 15 c: sin cuota, el botón principal de arriba ya dice lo que hay; este enlace no llevaría a nada.
+ if(!activeRepair&&!blockedByOther&&!offered&&!quota.line)links.append(B('Tengo prisa',()=>briefStart(goal),true));
  if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))links.append(B('Registrar un caso',()=>caseLogGoto('bitacora_form',{goalId:goal.id,caseId:null}),true));
  if(links.children.length)card.append(links);
  app.append(card);

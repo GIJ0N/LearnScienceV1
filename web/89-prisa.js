@@ -16,7 +16,7 @@ function briefQuotaView(goal){
  const info=briefInfo[goal.id];
  if(info===undefined){briefInfo[goal.id]=null;briefLoadInfo(goal);return {}}
  if(!info||info.failed||!(info.calls_left===0))return {};
- if(info.reserve>=1)return {primary:B(briefLabel(Math.min(info.reserve,BRIEF_PICK_UI)),()=>briefStart(goal)),line:'Hoy ya se usaron las llamadas del modelo; mañana se renuevan.',hidePrimary:false};
+ if(info.reserve>=1)return {primary:B(briefLabel(Math.min(info.reserve,BRIEF_PICK_UI)),()=>briefStart(goal)),line:'Hoy ya se usó el límite gratis de la IA; mañana se renueva.',hidePrimary:false};
  return {line:'Por hoy ya no hay llamadas; vuelve mañana.',hidePrimary:true};
 }
 // Al cerrar una sesión normal: una sola petición al día y solo si hace falta reserva. Sin espera ni error visible.
@@ -43,9 +43,10 @@ function briefAnswerView(box,goal,item){
  const options=item.options.map(o=>{const b=B('',()=>{chosen=o.id;options.forEach(x=>{x.className='option-card'+(x===b?' is-selected':'')});send.disabled=false},true);richInto(b,`${o.id}) ${o.text}`);b.className='option-card';return b});
  send=B('Responder',answerTap('',async()=>{
   const res=await api('/api/brief/answer',{goal_id:goal.id,item_id:item.item_id,selected_option_id:chosen});
-  options.forEach(x=>{x.disabled=true});send.hidden=true;
+  // Lote 2e 15 b: la correcta en verde con ✓ y la elegida fallada, igual que en el resto de preguntas; el veredicto es el título.
+  markOptionResult(options,item.options,chosen,res);send.hidden=true;
   const ok=res.status==='CORRECT';
-  feedback.replaceChildren(E('p',ok?'Correcto.':'No coincide.'));
+  feedback.replaceChildren(E('h3',ok?'Correcto.':'No coincide.'));
   if(!ok&&res.why)feedback.append(X('p','Idea a revisar: '+res.why));
   if(res.explanation)feedback.append(X('p',res.explanation));
   briefState.results.push({item_id:item.item_id,status:res.status});
@@ -73,6 +74,6 @@ function briefPage(){
  }
  if(briefState.index>=briefState.items.length){briefClose(goal,box);return}
  const item=briefState.items[briefState.index];
- box.append(E('small',`Pregunta ${briefState.index+1} de ${briefState.items.length} · sin llamadas al modelo`));
+ box.append(E('small',`Pregunta ${briefState.index+1} de ${briefState.items.length}`));
  briefAnswerView(box,goal,item);
 }
