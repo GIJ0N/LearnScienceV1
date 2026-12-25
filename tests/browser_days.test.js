@@ -612,6 +612,40 @@ async function main() {
       await ctx.close();
     }
 
+    // --- Punto 9b (lote 4): un repaso fallado con otro vencido. Toques hasta el cierre, con la respuesta fallada primero. ---
+    // Perfil «Recuerdo 9 días» (día +9): se fijan dos repasos vencidos. El primero se falla (abre la reparación) y el segundo se acierta.
+    // El día +9 ya está cerrado: el día +10 es otro día, con los repasos vencidos en Hoy.
+    await stopAndWait();
+    url = await startServer(['--resume', '--clock-days', '10']);
+    const MEDIDA_9B = 'repaso fallado con otro vencido (hasta el cierre)';
+    await editarPerfil(url, 'Recuerdo 9 días', store => {
+      const g = store.goals[0];
+      g.reviews = Array.isArray(g.reviews) ? g.reviews : [];
+      for (const n of g.nodes.slice(0, 2)) {
+        const rep = { id: n.id, due: Date.now() - 3600000, step: 1, deferrals: [], history: [] };
+        const i = g.reviews.findIndex(r => r && r.id === n.id);
+        if (i >= 0) g.reviews[i] = rep; else g.reviews.push(rep);
+      }
+    });
+    {
+      const ctx = await browser.newContext({ viewport: VIEW, colorScheme: process.env.COLOR_SCHEME || 'light' });
+      await ctx.addInitScript(clientClockScript(10));
+      const page = await ctx.newPage();
+      observar(page);
+      await page.goto(url);
+      await abrirPerfilNombre(page, 'Recuerdo 9 días');
+      await waitVisible(page.getByText(/^2 repasos y seguimos con /), 'dos repasos vencidos: Hoy lo dice sin culpa', 20000);
+      medir(MEDIDA_9B);
+      await tap(page.getByRole('button', { name: /^(Empezar · unos 5 minutos|Continuar|Seguir donde ibas)$/ }).first());
+      await terminarSesion(page, RESPUESTA_BIEN, 'reparacion');
+      await waitVisible(page.locator('.session-close'), 'repaso fallado y otro vencido: cierre', 25000);
+      await cerrarMedida(page);
+      const toques = medidas[MEDIDA_9B].toques_totales;
+      assert.ok(typeof toques === 'number' && toques <= 20, MEDIDA_9B + ': ' + toques + ' toques hasta el cierre (máximo 20)');
+      registro.push('9b: repaso fallado con otro vencido: ' + toques + ' toques hasta el cierre (máximo 20)');
+      await ctx.close();
+    }
+
     console.log('recorridos de días:\n  - ' + registro.join('\n  - ') + '\n  tiempo ' + (Date.now() - started) + ' ms');
     for (const [nombre, m] of Object.entries(medidas)) console.log('medida ' + nombre + ': ' + m.toques_totales + ' clics del usuario (' + m.toques + ' con tap()); llamadas ' + JSON.stringify(m.llamadas) + '; toques por paso ' + JSON.stringify(m.pasos));
     console.log('browser_days_v1: OK');
