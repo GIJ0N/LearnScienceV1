@@ -1120,3 +1120,10 @@ Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido
 - b) Al responder, la correcta sale en verde con ✓ y la elegida fallada, con `markOptionResult` (el mismo que las demás preguntas); el veredicto («Correcto.» / «No coincide.») es el título. Prueba: caso 4.
 - c) Sin cuota, Hoy no muestra además el «Tengo prisa» de abajo: con reserva está el botón principal; sin reserva no llevaría a nada. Prueba: caso 2 y caso 7 (con cuota sí aparece).
 - d) Lenguaje de persona: «Pregunta 3 de 3» (sin «llamadas al modelo»); «Hoy ya se usó el límite gratis de la IA; mañana se renueva.»; el botón dice el número («3 preguntas rápidas», «1 pregunta rápida»). Pruebas: `brief_quick.test.js` y `browser_prisa.test.js` actualizados a los nuevos literales.
+
+### Lote 2e C: detalles de las capturas 2d (`web/86-cierre-sesion.js`, `tests/lote2e_guards.test.js`)
+
+- «Ahora no» va en su propio botón, debajo de la frase de la alarma (no pegado a ella); ya era así y queda fijado.
+- Con «Añadir a mi calendario» visible, ese es el único botón principal y «Terminar» pasa a secundario (`closeWhenBlock(when,goal,at,terminar)`).
+- «y N más» va en el primer grupo de logros, después de su lista y antes de la frase de prueba (antes salía al final del cierre).
+- «Solo funciona si tu teléfono puede ver el servidor.» y «O pon una alarma…» ya van en párrafos distintos; queda fijado en la prueba de texto.

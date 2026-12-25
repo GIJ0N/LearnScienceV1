@@ -82,4 +82,24 @@ const base = new Date(); base.setHours(12, 0, 0, 0); const hoy = base.getTime();
   p.setStoreForTests({ goals: [], active: null, motivation: {} });
 }
 
+// ---- Punto 15 c (2e C): «y N más» va junto a la lista de logros y antes de la frase de prueba.
+{
+  const nodos = ['a', 'b', 'c'].map((id, i) => ({ id, name: ['Espesor', 'Curado', 'Adherencia'][i], outcome: 'Resultado ' + id, prerequisites: [], level: 0, kind: 'procedure' }));
+  const events = nodos.map((n, i) => ({ type: 'EVIDENCE', node_id: n.id, attempt_id: 'h' + i, result: 'CORRECT', timestamp: hoy - 1000 * (i + 1), is_independent: true, help_used: 0 }));
+  const goal = { id: 'g', goal: 'Meta', nodes: nodos, reviews: [], events, daily: { extra_due: 0 } };
+  p.setStoreForTests({ goals: [goal], active: 'g', motivation: {} });
+  const box = element(); p.sessionCloseCard(box, goal, hoy);
+  const t = textos(box);
+  const iMas = t.findIndex(x => x === 'y 1 más');
+  const iPrueba = t.findIndex(x => x === 'Lo resolviste sin ayuda una vez; falta confirmarlo otro día.');
+  const iLogro = t.findIndex(x => x.startsWith('✓ '));
+  assert.ok(iLogro >= 0 && iMas > iLogro && iPrueba > iMas, '«y 1 más» va después de la lista y antes de la frase de prueba: ' + t.join(' | '));
+}
+// ---- Punto 15 c (2e C): con «Añadir a mi calendario» el principal es ese; «Terminar» pasa a secundario.
+{
+  const src = leer('86-cierre-sesion.js');
+  assert.match(src, /if\(fresco\)\{\s*\/\/ Lote 2e C[^\n]*\n\s*if\(terminar\)terminar\.className='quiet';/, 'con el calendario listo, «Terminar» es secundario');
+  assert.match(src, /closeWhenBlock\(when,goal,at,terminar\)/, 'el cierre pasa «Terminar» a la fila de calendario');
+}
+
 console.log('lote2e_guards: OK');
