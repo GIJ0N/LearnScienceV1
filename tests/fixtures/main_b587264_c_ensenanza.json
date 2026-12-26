@@ -14,11 +14,19 @@
         "goal": "Pintura",
         "nodes": [
           {
-            "id": "a",
+            "id": "n1",
             "name": "Espesor de película",
             "level": 0,
             "prerequisites": [],
-            "outcome": "Explicar el espesor"
+            "outcome": "Explicar el espesor",
+            "probe": {
+              "prompt": "¿Qué controla el espesor de película?",
+              "kind": "explanation",
+              "reference": "La cobertura y el curado",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            }
           }
         ],
         "learner": {},
@@ -29,7 +37,7 @@
             "evidence_id": "fail-c",
             "attempt_id": "att-c1",
             "activity_id": "act-c",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "result": "MISCONCEPTION",
             "status": "MISCONCEPTION",
@@ -57,7 +65,7 @@
           },
           {
             "type": "DIRECT_TEACHING",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "source_attempt_id": "att-c1",
             "at": 1798221600000
@@ -65,7 +73,7 @@
         ],
         "coverage": [
           {
-            "id": "a",
+            "id": "n1",
             "name": "Espesor de película",
             "status": "UNKNOWN",
             "confidence": 0,
@@ -81,10 +89,26 @@
           }
         ],
         "lessons": {
-          "a": {
-            "explanation": "El espesor es la altura de la capa curada.",
-            "example": "Una capa de 80 micras cura más rápido que una de 160.",
-            "common_error": "Confundir el espesor con el color.",
+          "n1": {
+            "explanation": "Espesor de película: El espesor es la altura de la capa curada.",
+            "example": "Ejemplo sintético de Espesor de película.",
+            "common_error": "Confundir el orden de los pasos en Espesor de película.",
+            "check": {
+              "prompt": "¿Qué idea de Espesor de película confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Espesor de película con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
             "independent": {
               "prompt": "¿Qué controla el espesor de película?",
               "reference": "La cobertura y el curado",
@@ -94,17 +118,25 @@
               ],
               "activity_id": "act-c"
             },
+            "integration": {
+              "prompt": "Combina Espesor de película con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
             "adaptation_mode": "initial"
           }
         },
         "session": {
           "mode": "INDEPENDENT",
-          "node": "a",
+          "node": "n1",
           "stack": [],
           "tries": 0,
           "hints": 0,
           "ladder": {
-            "a|¿Qué controla el espesor de película?": {
+            "n1|¿Qué controla el espesor de película?": {
               "rung": 0,
               "avoid": [],
               "via": null,
@@ -112,11 +144,11 @@
             }
           },
           "direct_prompts": [
-            "a|¿Qué controla el espesor de película?"
+            "n1|¿Qué controla el espesor de película?"
           ],
           "direct": {
             "version": "direct_teaching_v1",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "question_prompt": "¿Qué controla el espesor de película?",
             "source_attempt_id": "att-c1",
@@ -162,7 +194,7 @@
                 "status": "UNKNOWN"
               }
             ],
-            "id": "a",
+            "id": "n1",
             "name": "Espesor de película",
             "status": "UNKNOWN"
           }
@@ -178,7 +210,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": false,
-            "node_id": "a",
+            "node_id": "n1",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -202,7 +234,7 @@
           },
           {
             "at": 1798221600000,
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "profile_id": "perfil-sintetico-c",
             "source_attempt_id": "att-c1",
@@ -213,11 +245,27 @@
         "id": "goal-c",
         "learner": {},
         "lessons": {
-          "a": {
+          "n1": {
             "adaptation_mode": "initial",
-            "common_error": "Confundir el espesor con el color.",
-            "example": "Una capa de 80 micras cura más rápido que una de 160.",
-            "explanation": "El espesor es la altura de la capa curada.",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Espesor de película confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Espesor de película.",
+            "example": "Ejemplo sintético de Espesor de película.",
+            "explanation": "Espesor de película: El espesor es la altura de la capa curada.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Espesor de película con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
             "independent": {
               "activity_id": "act-c",
               "kind": "explanation",
@@ -226,16 +274,32 @@
               ],
               "prompt": "¿Qué controla el espesor de película?",
               "reference": "La cobertura y el curado"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Espesor de película con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
             }
           }
         },
         "nodes": [
           {
-            "id": "a",
+            "id": "n1",
             "level": 0,
             "name": "Espesor de película",
             "outcome": "Explicar el espesor",
-            "prerequisites": []
+            "prerequisites": [],
+            "probe": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué controla el espesor de película?",
+              "reference": "La cobertura y el curado"
+            }
           }
         ],
         "profile_id": "perfil-sintetico-c",
@@ -244,7 +308,7 @@
           "direct": {
             "avoid": [],
             "misconception": "Confunde el espesor con el color",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "question": {
               "activity_id": "act-c",
@@ -265,11 +329,11 @@
             "version": "direct_teaching_v1"
           },
           "direct_prompts": [
-            "a|¿Qué controla el espesor de película?"
+            "n1|¿Qué controla el espesor de película?"
           ],
           "hints": 0,
           "ladder": {
-            "a|¿Qué controla el espesor de película?": {
+            "n1|¿Qué controla el espesor de película?": {
               "avoid": [],
               "model_shown": false,
               "rung": 0,
@@ -277,7 +341,7 @@
             }
           },
           "mode": "INDEPENDENT",
-          "node": "a",
+          "node": "n1",
           "profile_id": "perfil-sintetico-c",
           "stack": [],
           "tries": 0

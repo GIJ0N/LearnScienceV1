@@ -14,35 +14,35 @@
         "goal": "Pintura en polvo",
         "nodes": [
           {
-            "id": "a",
-            "name": "Tema A",
+            "id": "n1",
+            "name": "Tema N1",
             "level": 0,
             "prerequisites": [],
             "outcome": "Resolver",
             "probe": {
-              "prompt": "Explica a",
+              "prompt": "Explica n1",
               "kind": "explanation"
             }
           },
           {
-            "id": "b",
-            "name": "Tema B",
+            "id": "n2",
+            "name": "Tema N2",
             "level": 1,
             "prerequisites": [],
             "outcome": "Resolver",
             "probe": {
-              "prompt": "Explica b",
+              "prompt": "Explica n2",
               "kind": "explanation"
             }
           },
           {
-            "id": "c",
-            "name": "Tema C",
+            "id": "n3",
+            "name": "Tema N3",
             "level": 2,
             "prerequisites": [],
             "outcome": "Resolver",
             "probe": {
-              "prompt": "Explica c",
+              "prompt": "Explica n3",
               "kind": "explanation"
             }
           }
@@ -50,19 +50,19 @@
         "learner": {},
         "reviews": [
           {
-            "id": "a",
+            "id": "n1",
             "due": 1797951600000,
             "step": 0,
             "history": []
           },
           {
-            "id": "b",
+            "id": "n2",
             "due": 1798038000000,
             "step": 0,
             "history": []
           },
           {
-            "id": "c",
+            "id": "n3",
             "due": 1798653600000,
             "step": 0,
             "history": []
@@ -71,17 +71,17 @@
         "events": [
           {
             "type": "TEACHING_EXPOSURE",
-            "node_id": "a",
+            "node_id": "n1",
             "at": 1797778800000
           },
           {
             "type": "TEACHING_EXPOSURE",
-            "node_id": "b",
+            "node_id": "n2",
             "at": 1797778800000
           },
           {
             "type": "TEACHING_EXPOSURE",
-            "node_id": "c",
+            "node_id": "n3",
             "at": 1797778800000
           },
           {
@@ -89,7 +89,7 @@
             "evidence_id": "e3",
             "attempt_id": "att3",
             "activity_id": "act3",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -113,7 +113,7 @@
             "evidence_id": "e4",
             "attempt_id": "att4",
             "activity_id": "act4",
-            "node_id": "b",
+            "node_id": "n2",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -137,7 +137,7 @@
             "evidence_id": "e5",
             "attempt_id": "att5",
             "activity_id": "act5",
-            "node_id": "c",
+            "node_id": "n3",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -161,7 +161,7 @@
             "evidence_id": "e6",
             "attempt_id": "att6",
             "activity_id": "act6",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -185,7 +185,7 @@
             "evidence_id": "e7",
             "attempt_id": "att7",
             "activity_id": "act7",
-            "node_id": "b",
+            "node_id": "n2",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -209,7 +209,7 @@
             "evidence_id": "e8",
             "attempt_id": "att8",
             "activity_id": "act8",
-            "node_id": "c",
+            "node_id": "n3",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -233,7 +233,7 @@
             "evidence_id": "e9",
             "attempt_id": "att9",
             "activity_id": "act9",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -257,7 +257,7 @@
             "evidence_id": "e10",
             "attempt_id": "att10",
             "activity_id": "act10",
-            "node_id": "b",
+            "node_id": "n2",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -281,7 +281,7 @@
             "evidence_id": "e11",
             "attempt_id": "att11",
             "activity_id": "act11",
-            "node_id": "c",
+            "node_id": "n3",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -305,7 +305,7 @@
             "evidence_id": "e12",
             "attempt_id": "att12",
             "activity_id": "act12",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -329,7 +329,7 @@
             "evidence_id": "e13",
             "attempt_id": "att13",
             "activity_id": "act13",
-            "node_id": "b",
+            "node_id": "n2",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -353,7 +353,7 @@
             "evidence_id": "e14",
             "attempt_id": "att14",
             "activity_id": "act14",
-            "node_id": "c",
+            "node_id": "n3",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -377,7 +377,7 @@
             "evidence_id": "e15",
             "attempt_id": "att15",
             "activity_id": "act15",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -412,8 +412,8 @@
         ],
         "coverage": [
           {
-            "id": "a",
-            "name": "Tema A",
+            "id": "n1",
+            "name": "Tema N1",
             "status": "MASTERED",
             "confidence": 1,
             "dimensions": [
@@ -428,7 +428,7 @@
                     "evidence_id": "e3",
                     "attempt_id": "att3",
                     "activity_id": "act3",
-                    "node_id": "a",
+                    "node_id": "n1",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -452,7 +452,7 @@
                     "evidence_id": "e6",
                     "attempt_id": "att6",
                     "activity_id": "act6",
-                    "node_id": "a",
+                    "node_id": "n1",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -476,7 +476,7 @@
                     "evidence_id": "e9",
                     "attempt_id": "att9",
                     "activity_id": "act9",
-                    "node_id": "a",
+                    "node_id": "n1",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -500,7 +500,7 @@
                     "evidence_id": "e12",
                     "attempt_id": "att12",
                     "activity_id": "act12",
-                    "node_id": "a",
+                    "node_id": "n1",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -524,7 +524,7 @@
                     "evidence_id": "e15",
                     "attempt_id": "att15",
                     "activity_id": "act15",
-                    "node_id": "a",
+                    "node_id": "n1",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -549,8 +549,8 @@
             "last_evidence": 1798210800000
           },
           {
-            "id": "b",
-            "name": "Tema B",
+            "id": "n2",
+            "name": "Tema N2",
             "status": "MASTERED",
             "confidence": 1,
             "dimensions": [
@@ -565,7 +565,7 @@
                     "evidence_id": "e4",
                     "attempt_id": "att4",
                     "activity_id": "act4",
-                    "node_id": "b",
+                    "node_id": "n2",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -589,7 +589,7 @@
                     "evidence_id": "e7",
                     "attempt_id": "att7",
                     "activity_id": "act7",
-                    "node_id": "b",
+                    "node_id": "n2",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -613,7 +613,7 @@
                     "evidence_id": "e10",
                     "attempt_id": "att10",
                     "activity_id": "act10",
-                    "node_id": "b",
+                    "node_id": "n2",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -637,7 +637,7 @@
                     "evidence_id": "e13",
                     "attempt_id": "att13",
                     "activity_id": "act13",
-                    "node_id": "b",
+                    "node_id": "n2",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -662,8 +662,8 @@
             "last_evidence": 1798131600000
           },
           {
-            "id": "c",
-            "name": "Tema C",
+            "id": "n3",
+            "name": "Tema N3",
             "status": "MASTERED",
             "confidence": 1,
             "dimensions": [
@@ -678,7 +678,7 @@
                     "evidence_id": "e5",
                     "attempt_id": "att5",
                     "activity_id": "act5",
-                    "node_id": "c",
+                    "node_id": "n3",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -702,7 +702,7 @@
                     "evidence_id": "e8",
                     "attempt_id": "att8",
                     "activity_id": "act8",
-                    "node_id": "c",
+                    "node_id": "n3",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -726,7 +726,7 @@
                     "evidence_id": "e11",
                     "attempt_id": "att11",
                     "activity_id": "act11",
-                    "node_id": "c",
+                    "node_id": "n3",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -750,7 +750,7 @@
                     "evidence_id": "e14",
                     "attempt_id": "att14",
                     "activity_id": "act14",
-                    "node_id": "c",
+                    "node_id": "n3",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -775,7 +775,122 @@
             "last_evidence": 1798135200000
           }
         ],
-        "lessons": {},
+        "lessons": {
+          "n1": {
+            "explanation": "Tema A: Primer concepto.",
+            "example": "Ejemplo sintético de Tema A.",
+            "common_error": "Confundir el orden de los pasos en Tema A.",
+            "check": {
+              "prompt": "¿Qué idea de Tema A confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Tema A con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Aplica Tema A a un caso nuevo.",
+              "reference": "Resultado del caso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "integration": {
+              "prompt": "Combina Tema A con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          },
+          "n2": {
+            "explanation": "Tema B: Segundo concepto.",
+            "example": "Ejemplo sintético de Tema B.",
+            "common_error": "Confundir el orden de los pasos en Tema B.",
+            "check": {
+              "prompt": "¿Qué idea de Tema B confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Tema B con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Aplica Tema B a un caso nuevo.",
+              "reference": "Resultado del caso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "integration": {
+              "prompt": "Combina Tema B con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          },
+          "n3": {
+            "explanation": "Tema C: Tercer concepto.",
+            "example": "Ejemplo sintético de Tema C.",
+            "common_error": "Confundir el orden de los pasos en Tema C.",
+            "check": {
+              "prompt": "¿Qué idea de Tema C confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Tema C con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Aplica Tema C a un caso nuevo.",
+              "reference": "Resultado del caso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "integration": {
+              "prompt": "Combina Tema C con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          }
+        },
         "session": {
           "mode": "DIAGNOSTIC",
           "node": null,
@@ -789,12 +904,12 @@
           "plan": [
             {
               "kind": "review",
-              "node_id": "a",
+              "node_id": "n1",
               "status": "done"
             },
             {
               "kind": "review",
-              "node_id": "b",
+              "node_id": "n2",
               "status": "pending"
             },
             {
@@ -804,7 +919,7 @@
             },
             {
               "kind": "produce",
-              "node_id": "a",
+              "node_id": "n1",
               "status": "pending"
             },
             {
@@ -825,7 +940,7 @@
     }
   },
   "local_storage": {
-    "ls-draft:perfil-sintetico-d:b": "Pintura: el espesor depende de la cobertura y del curado; falta comparar con la carga de la pistola."
+    "ls-draft:perfil-sintetico-d:n2": "Pintura: el espesor depende de la cobertura y del curado; falta comparar con la carga de la pistola."
   },
   "validated_by_main": {
     "active": "goal-d",
@@ -847,7 +962,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "a",
+                    "node_id": "n1",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -871,7 +986,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "a",
+                    "node_id": "n1",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -895,7 +1010,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "a",
+                    "node_id": "n1",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -919,7 +1034,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "a",
+                    "node_id": "n1",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -943,7 +1058,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "a",
+                    "node_id": "n1",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -965,9 +1080,9 @@
                 "status": "MASTERED"
               }
             ],
-            "id": "a",
+            "id": "n1",
             "last_evidence": 1798210800000,
-            "name": "Tema A",
+            "name": "Tema N1",
             "status": "MASTERED"
           },
           {
@@ -984,7 +1099,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "b",
+                    "node_id": "n2",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -1008,7 +1123,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "b",
+                    "node_id": "n2",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -1032,7 +1147,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "b",
+                    "node_id": "n2",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -1056,7 +1171,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "b",
+                    "node_id": "n2",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -1078,9 +1193,9 @@
                 "status": "MASTERED"
               }
             ],
-            "id": "b",
+            "id": "n2",
             "last_evidence": 1798131600000,
-            "name": "Tema B",
+            "name": "Tema N2",
             "status": "MASTERED"
           },
           {
@@ -1097,7 +1212,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "c",
+                    "node_id": "n3",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -1121,7 +1236,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "c",
+                    "node_id": "n3",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -1145,7 +1260,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "c",
+                    "node_id": "n3",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -1169,7 +1284,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "c",
+                    "node_id": "n3",
                     "observed_dimensions": [
                       "conceptual"
                     ],
@@ -1191,9 +1306,9 @@
                 "status": "MASTERED"
               }
             ],
-            "id": "c",
+            "id": "n3",
             "last_evidence": 1798135200000,
-            "name": "Tema C",
+            "name": "Tema N3",
             "status": "MASTERED"
           }
         ],
@@ -1204,12 +1319,12 @@
           "plan": [
             {
               "kind": "review",
-              "node_id": "a",
+              "node_id": "n1",
               "status": "done"
             },
             {
               "kind": "review",
-              "node_id": "b",
+              "node_id": "n2",
               "status": "pending"
             },
             {
@@ -1219,7 +1334,7 @@
             },
             {
               "kind": "produce",
-              "node_id": "a",
+              "node_id": "n1",
               "status": "pending"
             },
             {
@@ -1233,19 +1348,19 @@
         "events": [
           {
             "at": 1797778800000,
-            "node_id": "a",
+            "node_id": "n1",
             "profile_id": "perfil-sintetico-d",
             "type": "TEACHING_EXPOSURE"
           },
           {
             "at": 1797778800000,
-            "node_id": "b",
+            "node_id": "n2",
             "profile_id": "perfil-sintetico-d",
             "type": "TEACHING_EXPOSURE"
           },
           {
             "at": 1797778800000,
-            "node_id": "c",
+            "node_id": "n3",
             "profile_id": "perfil-sintetico-d",
             "type": "TEACHING_EXPOSURE"
           },
@@ -1258,7 +1373,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "a",
+            "node_id": "n1",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1283,7 +1398,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "b",
+            "node_id": "n2",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1308,7 +1423,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "c",
+            "node_id": "n3",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1333,7 +1448,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "a",
+            "node_id": "n1",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1358,7 +1473,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "b",
+            "node_id": "n2",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1383,7 +1498,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "c",
+            "node_id": "n3",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1408,7 +1523,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "a",
+            "node_id": "n1",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1433,7 +1548,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "b",
+            "node_id": "n2",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1458,7 +1573,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "c",
+            "node_id": "n3",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1483,7 +1598,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "a",
+            "node_id": "n1",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1508,7 +1623,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "b",
+            "node_id": "n2",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1533,7 +1648,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "c",
+            "node_id": "n3",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1558,7 +1673,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "a",
+            "node_id": "n1",
             "observed_dimensions": [
               "conceptual"
             ],
@@ -1592,39 +1707,154 @@
         "goal": "Pintura en polvo",
         "id": "goal-d",
         "learner": {},
-        "lessons": {},
+        "lessons": {
+          "n1": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Tema A confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Tema A.",
+            "example": "Ejemplo sintético de Tema A.",
+            "explanation": "Tema A: Primer concepto.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema A con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema A a un caso nuevo.",
+              "reference": "Resultado del caso"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Tema A con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          },
+          "n2": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Tema B confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Tema B.",
+            "example": "Ejemplo sintético de Tema B.",
+            "explanation": "Tema B: Segundo concepto.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema B con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema B a un caso nuevo.",
+              "reference": "Resultado del caso"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Tema B con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          },
+          "n3": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Tema C confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Tema C.",
+            "example": "Ejemplo sintético de Tema C.",
+            "explanation": "Tema C: Tercer concepto.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema C con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema C a un caso nuevo.",
+              "reference": "Resultado del caso"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Tema C con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          }
+        },
         "nodes": [
           {
-            "id": "a",
+            "id": "n1",
             "level": 0,
-            "name": "Tema A",
+            "name": "Tema N1",
             "outcome": "Resolver",
             "prerequisites": [],
             "probe": {
               "kind": "explanation",
-              "prompt": "Explica a"
+              "prompt": "Explica n1"
             }
           },
           {
-            "id": "b",
+            "id": "n2",
             "level": 1,
-            "name": "Tema B",
+            "name": "Tema N2",
             "outcome": "Resolver",
             "prerequisites": [],
             "probe": {
               "kind": "explanation",
-              "prompt": "Explica b"
+              "prompt": "Explica n2"
             }
           },
           {
-            "id": "c",
+            "id": "n3",
             "level": 2,
-            "name": "Tema C",
+            "name": "Tema N3",
             "outcome": "Resolver",
             "prerequisites": [],
             "probe": {
               "kind": "explanation",
-              "prompt": "Explica c"
+              "prompt": "Explica n3"
             }
           }
         ],
@@ -1633,19 +1863,19 @@
           {
             "due": 1797951600000,
             "history": [],
-            "id": "a",
+            "id": "n1",
             "step": 0
           },
           {
             "due": 1798038000000,
             "history": [],
-            "id": "b",
+            "id": "n2",
             "step": 0
           },
           {
             "due": 1798653600000,
             "history": [],
-            "id": "c",
+            "id": "n3",
             "step": 0
           }
         ],

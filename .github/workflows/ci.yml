@@ -310,6 +310,9 @@ jobs:
       - name: Walk through the app with a seeded unpredictable persona in a real browser (simulated provider)
         run: node tests/browser_walk.test.js
 
+      - name: Open the states saved by origin/main and finish them in a real browser (lote 5b)
+        run: node tests/browser_actualizar.test.js
+
       - name: Check that app.js is built from web parts
         run: |
           python tools/build_app_js.py --check

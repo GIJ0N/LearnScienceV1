@@ -14,27 +14,120 @@
         "goal": "Pintura en polvo",
         "nodes": [
           {
-            "id": "a",
-            "name": "Tema A",
+            "id": "n1",
+            "name": "Tema N1",
             "level": 0,
             "prerequisites": [],
-            "outcome": "Resolver"
+            "outcome": "Resolver",
+            "probe": {
+              "prompt": "Explica n1",
+              "kind": "explanation",
+              "reference": "Explicación de n1",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            }
           },
           {
-            "id": "b",
-            "name": "Tema B",
+            "id": "n2",
+            "name": "Tema N2",
             "level": 1,
             "prerequisites": [],
-            "outcome": "Resolver"
+            "outcome": "Resolver",
+            "probe": {
+              "prompt": "Explica n2",
+              "kind": "explanation",
+              "reference": "Explicación de n2",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            }
           }
         ],
         "learner": {},
         "reviews": [],
-        "lessons": {},
+        "lessons": {
+          "n1": {
+            "explanation": "Tema A: Resolver con el método de la capa.",
+            "example": "Ejemplo sintético de Tema A.",
+            "common_error": "Confundir el orden de los pasos en Tema A.",
+            "check": {
+              "prompt": "¿Qué idea de Tema A confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Tema A con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Aplica Tema A a un caso nuevo.",
+              "reference": "Resultado del caso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "integration": {
+              "prompt": "Combina Tema A con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          },
+          "n2": {
+            "explanation": "Tema B: Aplicar el segundo paso.",
+            "example": "Ejemplo sintético de Tema B.",
+            "common_error": "Confundir el orden de los pasos en Tema B.",
+            "check": {
+              "prompt": "¿Qué idea de Tema B confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Tema B con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Aplica Tema B a un caso nuevo.",
+              "reference": "Resultado del caso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "integration": {
+              "prompt": "Combina Tema B con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          }
+        },
         "events": [
           {
             "type": "TEACHING_EXPOSURE",
-            "node_id": "a",
+            "node_id": "n1",
             "at": 1798124400000,
             "policy_version": "retrieval_gap_v1"
           },
@@ -43,7 +136,7 @@
             "evidence_id": "e1",
             "attempt_id": "att1",
             "activity_id": "act1",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -67,7 +160,7 @@
             "evidence_id": "e2",
             "attempt_id": "att2",
             "activity_id": "act2",
-            "node_id": "a",
+            "node_id": "n1",
             "phase": "INDEPENDENT",
             "result": "CORRECT",
             "status": "CORRECT",
@@ -88,7 +181,7 @@
           },
           {
             "type": "TRUST_ANCHOR",
-            "node_id": "a",
+            "node_id": "n1",
             "source": "PRODUCTION",
             "source_attempt_id": "att-ancla-ayer",
             "anchor_basis": "numeric",
@@ -99,7 +192,7 @@
         ],
         "coverage": [
           {
-            "id": "a",
+            "id": "n1",
             "name": "Tema A",
             "dimensions": [
               {
@@ -112,7 +205,7 @@
                     "evidence_id": "e1",
                     "attempt_id": "att1",
                     "activity_id": "act1",
-                    "node_id": "a",
+                    "node_id": "n1",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -136,7 +229,7 @@
                     "evidence_id": "e2",
                     "attempt_id": "att2",
                     "activity_id": "act2",
-                    "node_id": "a",
+                    "node_id": "n1",
                     "phase": "INDEPENDENT",
                     "result": "CORRECT",
                     "status": "CORRECT",
@@ -205,7 +298,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "a",
+                    "node_id": "n1",
                     "observed_dimensions": [
                       "direct_application"
                     ],
@@ -229,7 +322,7 @@
                     "evidence_role": "learning",
                     "help_used": 0,
                     "is_independent": true,
-                    "node_id": "a",
+                    "node_id": "n1",
                     "observed_dimensions": [
                       "direct_application"
                     ],
@@ -260,7 +353,7 @@
                 "status": "MASTERED"
               }
             ],
-            "id": "a",
+            "id": "n1",
             "last_evidence": 1798131600000,
             "name": "Tema A",
             "status": "PARTIALLY_UNDERSTOOD"
@@ -269,7 +362,7 @@
         "events": [
           {
             "at": 1798124400000,
-            "node_id": "a",
+            "node_id": "n1",
             "policy_version": "retrieval_gap_v1",
             "profile_id": "perfil-sintetico-b",
             "type": "TEACHING_EXPOSURE"
@@ -283,7 +376,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "a",
+            "node_id": "n1",
             "observed_dimensions": [
               "direct_application"
             ],
@@ -308,7 +401,7 @@
             "evidence_role": "learning",
             "help_used": 0,
             "is_independent": true,
-            "node_id": "a",
+            "node_id": "n1",
             "observed_dimensions": [
               "direct_application"
             ],
@@ -328,7 +421,7 @@
             "anchor_basis": "numeric",
             "anchor_policy_version": "evidence_hardening_v1",
             "at": 1798129800000,
-            "node_id": "a",
+            "node_id": "n1",
             "policy_version": "evidence_hardening_v1",
             "profile_id": "perfil-sintetico-b",
             "source": "PRODUCTION",
@@ -339,21 +432,114 @@
         "goal": "Pintura en polvo",
         "id": "goal-b",
         "learner": {},
-        "lessons": {},
+        "lessons": {
+          "n1": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Tema A confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Tema A.",
+            "example": "Ejemplo sintético de Tema A.",
+            "explanation": "Tema A: Resolver con el método de la capa.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema A con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema A a un caso nuevo.",
+              "reference": "Resultado del caso"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Tema A con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          },
+          "n2": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Tema B confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Tema B.",
+            "example": "Ejemplo sintético de Tema B.",
+            "explanation": "Tema B: Aplicar el segundo paso.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema B con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema B a un caso nuevo.",
+              "reference": "Resultado del caso"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Tema B con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          }
+        },
         "nodes": [
           {
-            "id": "a",
+            "id": "n1",
             "level": 0,
-            "name": "Tema A",
+            "name": "Tema N1",
             "outcome": "Resolver",
-            "prerequisites": []
+            "prerequisites": [],
+            "probe": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Explica n1",
+              "reference": "Explicación de n1"
+            }
           },
           {
-            "id": "b",
+            "id": "n2",
             "level": 1,
-            "name": "Tema B",
+            "name": "Tema N2",
             "outcome": "Resolver",
-            "prerequisites": []
+            "prerequisites": [],
+            "probe": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Explica n2",
+              "reference": "Explicación de n2"
+            }
           }
         ],
         "profile_id": "perfil-sintetico-b",
