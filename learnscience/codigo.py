@@ -237,7 +237,10 @@ def _normalize_answer(kind, data):
     code = data.get('code')
     if not isinstance(code, str) or not code.strip():
         raise ValueError('Escribe el código antes de comprobar.')
-    return {'code': code[:SOURCE_CODE_LIMIT]}, code[:SOURCE_CODE_LIMIT]
+    if len(code) > SOURCE_CODE_LIMIT:
+        # Antes de cortar: un programa recortado daría una evaluación falsa. No se crea intento ni evidencia.
+        raise ValueError('Tu código pasa de ' + str(SOURCE_CODE_LIMIT) + ' caracteres; recórtalo antes de comprobar. No se evaluó ni se guardó nada.')
+    return {'code': code}, code
 
 
 def _grade_predict(private, output):

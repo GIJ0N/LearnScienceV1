@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app_legacy
 from learnscience import criterio, sandbox
 from memory_store import DurableMemory
+from pathlib import Path
 
 
 class CriterionPrivateCacheRemoved(unittest.TestCase):
@@ -134,6 +135,82 @@ class SandboxSignalIsNotTimeout(unittest.TestCase):
         self.assertFalse(result['ok'])
         self.assertNotEqual(result['error'], 'TIMEOUT')
         self.assertEqual(result['error'], 'CRASHED')
+
+
+WRITE_RAW = {
+    'applicable': True, 'prompt': 'Escribe suma_hasta(n).', 'function': 'suma_hasta', 'signature': 'def suma_hasta(n):',
+    'reference': 'def suma_hasta(n):\n    return n * (n + 1) // 2',
+    'cases': [{'args': [0], 'expected': 0}, {'args': [3], 'expected': 6}, {'args': [4], 'expected': 10}, {'args': [10], 'expected': 55}, {'args': [2], 'expected': 3}],
+}
+NODE = {'id': 'n1', 'name': 'Acumular', 'outcome': 'Escribir un acumulador'}
+
+
+class LongCodeIsRejectedNotTruncated(unittest.TestCase):
+    """Punto 6: un código de más de 4000 caracteres se avisa antes de cortarlo; nunca se evalúa un programa cortado."""
+
+    def setUp(self):
+        from learnscience import codigo
+        self.codigo = codigo
+        self.env = patch.dict(__import__('os').environ, {'LEARNSCIENCE_CODE_RUN': '1'}, clear=False)
+        self.env.start()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.mem = DurableMemory(Path(self.tmp.name) / 'codigo.sqlite3')
+        self.old = (app_legacy._MEMORY, app_legacy._TEST_MEMORY)
+        app_legacy.set_memory_for_tests(self.mem)
+        self.pid = self.mem.create_profile('Codigo')['profile_id']
+        with patch.object(app_legacy, 'gemini', return_value=WRITE_RAW):
+            self.item = app_legacy.make_code_item({'profile_id': self.pid, 'goal_id': 'g1', 'goal': 'Python', 'node': NODE, 'kind': 'write'})
+
+    def tearDown(self):
+        app_legacy._MEMORY, app_legacy._TEST_MEMORY = self.old
+        self.tmp.cleanup()
+        self.env.stop()
+
+    def test_code_over_4000_characters_is_refused_before_cutting(self):
+        long_code = 'def suma_hasta(n):\n    return n * (n + 1) // 2\n' + '#' * 4100
+        with self.assertRaises(ValueError) as caught:
+            self.codigo.answer_code_item({'profile_id': self.pid, 'goal_id': 'g1', 'item_id': self.item['item_id'], 'attempt_id': 'largo-1', 'code': long_code})
+        self.assertIn('4000 caracteres', str(caught.exception))
+
+    def test_refused_long_code_creates_no_attempt(self):
+        long_code = 'def suma_hasta(n):\n    return n * (n + 1) // 2\n' + '#' * 4100
+        with self.assertRaises(ValueError):
+            self.codigo.answer_code_item({'profile_id': self.pid, 'goal_id': 'g1', 'item_id': self.item['item_id'], 'attempt_id': 'largo-2', 'code': long_code})
+        result = self.codigo.answer_code_item({'profile_id': self.pid, 'goal_id': 'g1', 'item_id': self.item['item_id'], 'attempt_id': 'largo-2', 'code': 'def suma_hasta(n):\n    return n * (n + 1) // 2'})
+        self.assertEqual(result['status'], 'CORRECT')
+        self.assertFalse(result.get('retry'))
+
+
+class AuditReadsAndSaysWhenPartial(unittest.TestCase):
+    """Punto 9: la auditoría lee hasta 24000 caracteres y un material más largo no queda como revisado completo."""
+
+    def setUp(self):
+        from learnscience import core, proveedor
+        self.core, self.proveedor = core, proveedor
+        self.prompts = []
+
+    def _fake(self, prompt, schema, max_tokens=900):
+        self.prompts.append(prompt)
+        return {'issues': []}
+
+    def _audit(self, material):
+        with patch.object(self.core, 'CONTENT_VERIFY', True), patch.object(self.proveedor, 'audit_gemini', side_effect=self._fake):
+            return self.proveedor.audit_content('Meta', 'Tema', material)
+
+    def test_material_within_window_is_fully_reviewed(self):
+        material = 'a' * 20000 + 'MARCA-FINAL'
+        result = self._audit(material)
+        self.assertIn('MARCA-FINAL', self.prompts[-1])
+        self.assertIs(result['checked'], True)
+        self.assertFalse(result['partial'])
+
+    def test_material_over_window_is_marked_partial(self):
+        material = 'b' * 23000 + 'MARCA-DENTRO' + 'c' * 3000 + 'MARCA-FUERA'
+        result = self._audit(material)
+        self.assertIn('MARCA-DENTRO', self.prompts[-1])
+        self.assertNotIn('MARCA-FUERA', self.prompts[-1])
+        self.assertEqual(result['checked'], 'partial')
+        self.assertTrue(result['partial'])
 
 
 if __name__ == '__main__':
