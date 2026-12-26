@@ -351,6 +351,9 @@ jobs:
           node tests/transfer_probe.test.js
           python tests/transfer_probe_backend.test.py
 
+      - name: Test «Seguir con otro tema» in Primero conviene (lote 5b)
+        run: node tests/seguir_otro_tema_primero.test.js
+
       - name: Run the topic closure tests
         run: |
           node tests/topic_closure.test.js

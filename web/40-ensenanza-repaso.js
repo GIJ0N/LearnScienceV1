@@ -70,7 +70,9 @@ if(d&&d.trigger==='review_failed'){const cur=dailyToday(goal)?dailyCurrent(goal)
 if(!d||DIRECT_PHASES.has(d.phase))s.hints=Math.max(Number(s.hints)||0,Math.max(1,Math.min(2,Number(d&&d.rung)||1)));save();render()}
 function directFull(goal,n){returnToFullSupport(goal,n.id);let d=goal.session.direct;if(d&&d.question&&ladderRung(goal,n.id,d.question)>=1)return openDirect(goal,n.id,d.phase,d.question,d.source_attempt_id,{trigger:'direct_full'});goal.session.direct=null;startTeach(goal,n.id)}
 // Lote 2b4 4: «Seguir con otro tema» pasa por dailyTurn si hay sesión de hoy. Deja el tema pendiente (no lo reabre en modo aprender): si no hay otro tema, la sesión va al cierre.
-function directOther(goal){let d=goal.session.direct;if(d&&d.status==='ready'&&d.rung===3)ladderRegenerate(goal,d);goal.session.direct=null;dailyTurn(goal,()=>continuePending(goal))}
+// Lote 5b 4: si no queda otro tema pendiente, «Seguir con otro tema» cierra la sesión (no deja en Hoy «Sin temas siguientes»).
+function otherTopicLeft(goal,id){const next=selectTutorAction(goal,now(),{reselect:true});return Boolean(next&&next.node_id&&next.node_id!==id)}
+function directOther(goal){let d=goal.session.direct,id=d&&d.node_id||goal.session.node;if(d&&d.status==='ready'&&d.rung===3)ladderRegenerate(goal,d);goal.session.direct=null;if(!otherTopicLeft(goal,id)){continuePending(goal);page='session_close';save();render();return}dailyTurn(goal,()=>continuePending(goal))}
 async function directTeachingView(b,goal,n){
  let s=goal.session,d=s.direct,rung=Number(d.rung)||1;b.append(E('h3',rung===2?'Te lo explico de otra forma':rung===3&&d.status==='prereq'?'Primero conviene: '+(goal.nodes.find(x=>x.id===d.dep)?.name||'un tema previo'):rung===3&&d.status!=='exhausted'?'Respuesta comentada':'Vamos a construirlo'),X('small','Tu pregunta: '+d.question_prompt));
  if(d.reason)b.append(X('p',d.reason));
