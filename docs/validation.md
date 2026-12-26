@@ -1318,3 +1318,6 @@ Cambios en pruebas existentes (y por qué):
 - `tests/browser_days.test.js`: punto 9a (confirmar otro día) y 9b (repaso fallado con otro vencido, medido en el día +10 con `observar`: 20 clics hasta el cierre, máximo 20).
 
 Cambios en la app que motivaron las semillas: zoom del mapa (botones deshabilitados en los límites), «No sé todavía» como interruptor, elección de lugar de misión, «Evaluar esta etapa» con campo vacío, «Guardar caso» deshabilitado sin campos obligatorios con el texto de lo que falta junto al campo, «Generar modelo del sistema» muestra que trabaja, oferta de misión bajo «Terminar», «Seguir con otro tema» deja el tema pendiente, y textos «reparación de reparación» sustituidos.
+- Supervisión final de lote 4: `tests/daily_turn_callers.test.js` esperaba `chooseNext(goal,{reselect:true})` en `directOther`; ahora espera `continuePending(goal)` (el tema queda pendiente, no se reabre). Decisión: el cambio es del código, no de la regla.
+- Supervisión final: `web/00-base.js` añade la clase `.field-hint` (texto de lo que falta junto a «Guardar caso»), para que `visual_theme` la encuentre con estilo.
+- Simulador (`tools/serve_flow_demo.py`): responde el esquema de caso práctico (`CASE_SCHEMA`, `CASE_GRADE_SCHEMA`), para la semilla 206 del recorrido.

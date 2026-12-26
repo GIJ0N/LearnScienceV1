@@ -6,7 +6,7 @@ const path = require('node:path');
 const leer = f => fs.readFileSync(path.join(__dirname, '..', 'web', f), 'utf8');
 const d40 = leer('40-ensenanza-repaso.js'), d87 = leer('87-motivacion.js');
 // directOther («Seguir con otro tema») y «Seguir y volver otro día» de la enseñanza directa.
-assert.match(d40, /function directOther\(goal\)\{[^\n]*dailyTurn\(goal,\(\)=>chooseNext\(goal,\{reselect:true\}\)/, 'directOther pasa por dailyTurn');
+assert.match(d40, /function directOther\(goal\)\{[^\n]*dailyTurn\(goal,\(\)=>continuePending\(goal\)\)/, 'directOther pasa por dailyTurn y deja el tema pendiente (continuePending)');
 assert.match(d40, /B\('Seguir y volver otro día',\(\)=>\{s\.short_offer=null;s\.direct=null;save\(\);dailyTurn\(goal,\(\)=>continuePending\(goal\)\)\}/, 'directTeachingView: «Seguir y volver otro día» pasa por dailyTurn');
 // DIAGNOSTIC correcto dentro de la sesión.
 assert.match(d87, /if\(phase==='DIAGNOSTIC'\)\{if\(event\.result==='CORRECT'\)\{st\.level=Math\.max\(st\.level,3\);dailyTurn\(goal,\(\)=>chooseNext\(goal,\{focus:id,reselect:true\}\)\)\}/, 'DIAGNOSTIC correcto pasa por dailyTurn');
