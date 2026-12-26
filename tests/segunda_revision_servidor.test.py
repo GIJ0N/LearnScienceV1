@@ -461,6 +461,13 @@ class SupervisionFixes(unittest.TestCase):
         web = (Path(app_legacy.__file__).resolve().parent / 'web' / '97-codigo.js').read_text(encoding='utf-8')
         self.assertIn('r.run_error', web)
 
+    @unittest.skipIf(sys.platform == 'win32', 'el límite de CPU por señal es de POSIX')
+    def test_infinite_loop_is_timeout_when_the_cpu_limit_wins(self):
+        # Reloj y CPU tienen el mismo límite: con el reloj más largo, gana siempre el de CPU (termina por señal).
+        with patch.object(sandbox, 'TIMEOUT_S', 20):
+            result = sandbox.run_cases('def f(x):\n    while True:\n        x = x + 1', 'f', [([1], 1)])
+        self.assertEqual(result['error'], 'TIMEOUT')
+
     def test_slow_download_is_not_truncated_by_read_timeout(self):
         import socket
         import time

@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 FLAG_NAME = 'LEARNSCIENCE_CODE_RUN'
 TIMEOUT_S = 2
@@ -235,6 +236,7 @@ def _invoke(src, calls):
         proc = subprocess.Popen([sys.executable, *COMMAND_FLAGS, '-c', WRAPPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, cwd=tmp, env=child_env(), shell=False)
         limit = None
+        started = time.monotonic()
         try:
             limit = _limit_process(proc)  # antes de enviar el código: el hijo espera su entrada
             try:
@@ -251,6 +253,9 @@ def _invoke(src, calls):
             if limit is not None:
                 _close_job(limit)
     if proc.returncode < 0:
+        # El límite de CPU también termina por señal: un ciclo infinito puede agotarlo antes que el reloj. Eso es tiempo agotado.
+        if time.monotonic() - started >= CPU_LIMIT_S * 0.9:
+            return {'ok': False, 'error': 'TIMEOUT', 'stdout': '', 'truncated': False, 'results': []}
         # Terminó por señal sin agotar el tiempo: no es un TIMEOUT (ese caso ya salió arriba con kill).
         return {'ok': False, 'error': 'CRASHED', 'stdout': '', 'truncated': False, 'results': []}
     if len(out) > OUTPUT_LIMIT * 8:
