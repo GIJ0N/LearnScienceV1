@@ -304,6 +304,9 @@ jobs:
       - name: Test «Trabajarlo a fondo» end to end in a real browser (simulated provider)
         run: node tests/browser_fondo.test.js
 
+      - name: Test «Seguir con otro tema» in a real browser (simulated provider)
+        run: node tests/browser_otro_tema.test.js
+
       - name: Walk through the app with a seeded unpredictable persona in a real browser (simulated provider)
         run: node tests/browser_walk.test.js
 
