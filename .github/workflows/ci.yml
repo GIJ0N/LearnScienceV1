@@ -433,3 +433,6 @@ jobs:
 
       - name: Run quota persistence tests (refunded calls, restart, lock, concurrency)
         run: python tests/quota_persist_backend.test.py
+
+      - name: Run restore hardening tests (null profile, brief items of absent goals)
+        run: python tests/restore_hardening.test.py

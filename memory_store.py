@@ -1925,8 +1925,13 @@ class DurableMemory:
         if not isinstance(backup, dict) or backup.get("backup_version") != 1 or not isinstance(backup.get("store"), dict):
             raise ValueError("El respaldo durable es inválido.")
         store, counts = validate_store(backup["store"], profile_id, allow_profile_rebind=True, ctx=self._validation_ctx(profile_id, known_cases=False))
-        raw_preferences = backup.get("profile", {}).get("preferences", {})
+        # restore_hardening_v1: profile nulo, de otro tipo o sin preferencias de diccionario usa las preferencias por defecto.
+        profile = backup.get("profile")
+        profile = profile if isinstance(profile, dict) else {}
+        raw_preferences = profile.get("preferences")
+        raw_preferences = raw_preferences if isinstance(raw_preferences, dict) else {}
         preferences = {key: raw_preferences.get(key) is True for key in DEFAULT_PREFERENCES}
+        goal_ids = [str(goal.get("id")) for goal in store.get("goals", []) if isinstance(goal, dict)]
         rows = self._attempt_rows(profile_id, store)
         now = time.time_ns()
         with self._lock, self._connect() as db:
@@ -1946,4 +1951,11 @@ class DurableMemory:
             db.execute("UPDATE profiles SET preferences_json=?,updated_at=? WHERE profile_id=?", (_json(preferences), now, profile_id))
             db.execute("DELETE FROM attempts WHERE profile_id=?", (profile_id,))
             db.executemany("INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            # restore_hardening_v1: las preguntas rápidas son de una meta; si la meta no está en el respaldo, se borran.
+            # placement_items y excluded_items se conservan: la actividad abierta y las preguntas reportadas necesitan su clave.
+            if goal_ids:
+                marks = ",".join("?" for _ in goal_ids)
+                db.execute(f"DELETE FROM brief_items WHERE profile_id=? AND goal_id NOT IN ({marks})", (profile_id, *goal_ids))
+            else:
+                db.execute("DELETE FROM brief_items WHERE profile_id=?", (profile_id,))
         return {"saved": True, "restored": True, "revision": revision, "updated_at": now, "counts": counts, "preferences": preferences}

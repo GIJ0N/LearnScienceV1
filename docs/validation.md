@@ -1358,3 +1358,10 @@ Límite de tamaño: `web/40-ensenanza-repaso.js` queda en 40 459 bytes (límite 
 
 Ida y vuelta con SQLite: una base creada con 79672e8, abierta con el código nuevo (migra, sin pérdida, integridad ok) y de nuevo con 79672e8 (funciona). Límite de reversión: con el código anterior, las filas devueltas vuelven a contar, porque ese código no conoce la columna.
 
+## Restaurar: perfil nulo y preguntas de metas ausentes (lote 6, punto 7)
+
+`memory_store.restore`: un `profile` nulo o de otro tipo, o `preferences` que no sea diccionario, usa las preferencias por defecto (sin error interno, sin tocar nada antes de validar el respaldo). Ver la decisión de no borrar `placement_items` ni `excluded_items` en la parte de restauración de este documento: la actividad abierta del respaldo necesita su clave para calificarse y las preguntas reportadas deben seguir excluidas.
+
+`tests/restore_hardening.test.py` (Python, en CI): siete casos (perfil nulo, perfil de otro tipo, preferencias válidas, preguntas rápidas de metas ausentes y presentes, respaldo sin metas, `placement_items` y `excluded_items` conservados, respaldo inválido sin cambios). Antes del cambio fallaron cuatro (dos errores internos y dos casos de preguntas rápidas).
+
+Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba que restaurar sobre el mismo perfil conserva la reserva «Tengo prisa». Con el respaldo sin esa meta, la reserva ahora se borra, como decide este lote. Se cambió la aserción por esa regla y se añadió el caso en que el respaldo sí trae la meta (la reserva se conserva).
