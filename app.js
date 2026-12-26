@@ -3489,10 +3489,11 @@ function bitacoraFormView(){
       save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id});
     }catch(e){note(e.message||String(e),true)}
   });
-  const sincronizarGuardarCaso=()=>{guardarCaso.disabled=!fields.title.value.trim()||!fields.symptom.value.trim()};
+  const faltaCaso=E('small');faltaCaso.className='field-hint';
+  const sincronizarGuardarCaso=()=>{const sinTitulo=!fields.title.value.trim(),sinSintoma=!fields.symptom.value.trim();guardarCaso.disabled=sinTitulo||sinSintoma;faltaCaso.textContent=sinTitulo?'Falta: escribe el título.':sinSintoma?'Falta: escribe qué se observó.':''};
   for(const key of ['title','symptom'])fields[key].addEventListener('input',sincronizarGuardarCaso);
   sincronizarGuardarCaso();
-  box.append(guardarCaso,B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
+  box.append(faltaCaso,guardarCaso,B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
 }
 // Confirmación propia antes de enviar: muestra qué texto del caso sale a Gemini. Nada sale hasta «Enviar al tutor».
 function caseDebriefConfirm(goal,rec){
@@ -4806,10 +4807,11 @@ function caseQuickView(){
   };
   // Sin qué pasó o sin causa (ni «No sé todavía») el botón no puede guardar: queda deshabilitado, no repite el mismo aviso.
   const guardar=B('Guardar caso',()=>{try{const rec=save_();if(rec){save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id})}}catch(e){note(e.message||String(e),true)}});
-  const sincronizarGuardar=()=>{guardar.disabled=!what.value.trim()||!why.value.trim()};
+  const falta=E('small');falta.className='field-hint';
+  const sincronizarGuardar=()=>{const sinQue=!what.value.trim(),sinCausa=!why.value.trim();guardar.disabled=sinQue||sinCausa;falta.textContent=sinQue?'Falta: escribe qué pasó.':sinCausa?'Falta: escribe qué crees que lo causó, o «No sé todavía».':''};
   for(const ta of [what,why])ta.addEventListener('input',sincronizarGuardar);
   sincronizarGuardar();
-  box.append(guardar);
+  box.append(falta,guardar);
   const row=E('div');row.className='close-actions pair';
   row.append(B('Completar',()=>{
     const w=what.value.trim(),c=why.value.trim();

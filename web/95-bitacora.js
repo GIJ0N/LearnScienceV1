@@ -217,10 +217,11 @@ function bitacoraFormView(){
       save();caseLogGoto('bitacora_view',{goalId:goal.id,caseId:rec.id});
     }catch(e){note(e.message||String(e),true)}
   });
-  const sincronizarGuardarCaso=()=>{guardarCaso.disabled=!fields.title.value.trim()||!fields.symptom.value.trim()};
+  const faltaCaso=E('small');faltaCaso.className='field-hint';
+  const sincronizarGuardarCaso=()=>{const sinTitulo=!fields.title.value.trim(),sinSintoma=!fields.symptom.value.trim();guardarCaso.disabled=sinTitulo||sinSintoma;faltaCaso.textContent=sinTitulo?'Falta: escribe el título.':sinSintoma?'Falta: escribe qué se observó.':''};
   for(const key of ['title','symptom'])fields[key].addEventListener('input',sincronizarGuardarCaso);
   sincronizarGuardarCaso();
-  box.append(guardarCaso,B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
+  box.append(faltaCaso,guardarCaso,B('Cancelar',()=>caseLogGoto(existing?'bitacora_view':'bitacora',{goalId:goal.id}),true));
 }
 // Confirmación propia antes de enviar: muestra qué texto del caso sale a Gemini. Nada sale hasta «Enviar al tutor».
 function caseDebriefConfirm(goal,rec){
