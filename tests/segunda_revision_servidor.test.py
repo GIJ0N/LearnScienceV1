@@ -464,7 +464,7 @@ class SupervisionFixes(unittest.TestCase):
     @unittest.skipIf(sys.platform == 'win32', 'el límite de CPU por señal es de POSIX')
     def test_infinite_loop_is_timeout_when_the_cpu_limit_wins(self):
         # Reloj y CPU tienen el mismo límite: con el reloj más largo, gana siempre el de CPU (termina por señal).
-        with patch.object(sandbox, 'TIMEOUT_S', 20):
+        with patch.object(sandbox, 'TIMEOUT_S', 20), patch.object(sandbox, 'enabled', lambda: True):
             result = sandbox.run_cases('def f(x):\n    while True:\n        x = x + 1', 'f', [([1], 1)])
         self.assertEqual(result['error'], 'TIMEOUT')
 
