@@ -433,3 +433,15 @@ jobs:
 
       - name: Run server hardening tests (lote 6, servidor)
         run: python tests/segunda_revision_servidor.test.py
+
+      - name: Run quota persistence tests (refunded calls, restart, lock, concurrency)
+        run: python tests/quota_persist_backend.test.py
+
+      - name: Run restore hardening tests (null profile, brief items of absent goals)
+        run: python tests/restore_hardening.test.py
+
+      - name: Run brief refill concurrency tests (real threads, one model call, limit)
+        run: python tests/brief_refill_concurrency.test.py
+
+      - name: Run background backup tests (save-triggered, one flight, real threads)
+        run: python tests/backup_background.test.py

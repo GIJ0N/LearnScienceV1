@@ -128,7 +128,7 @@ function codeResultView(box,goal,node){
  else if(r.evidence_eligible)box.append(E('small','Cuenta como evidencia: escribiste la función sin ayuda y pasaron todos los casos.'));
  else if(codeUI.kind!=='write')box.append(E('small','Esta práctica no crea evidencia de dominio en esta versión.'));
  if(typeof r.passed==='number')box.append(E('p',`Casos que pasan: ${r.passed} de ${r.total}.`));
- for(const c of (r.visible_results||[]))box.append(E('p',`Caso visible: ${codeUI.item.function}(${(c.args||[]).join(', ')}) esperaba ${c.expected}; obtuviste ${c.error?'un error ('+c.error+')':String(c.got)}.`));
+ for(const c of (r.visible_results||[]))box.append(E('p',`Caso visible: ${codeUI.item.function}(${(c.args||[]).join(', ')}) esperaba ${c.expected}; obtuviste ${c.error?({TIMEOUT:'nada: tardó demasiado (revisa si un ciclo no termina)',CRASHED:'nada: el programa se cerró de golpe'}[c.error]||'un error ('+c.error+')'):String(c.got)}.`));
  if(r.hidden_count)box.append(E('small',`Casos ocultos sin mostrar: ${r.hidden_count}.`));
  if(r.correct_output!==undefined&&r.correct_output!==null)box.append(E('p','Salida real del programa:'),X('pre',r.correct_output));
  if(Array.isArray(r.correct_order))box.append(E('p','Orden correcto:'),X('pre',r.correct_order.map(x=>x.text).join('\n')));

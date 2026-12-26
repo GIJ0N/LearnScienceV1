@@ -1362,3 +1362,31 @@ Límite de tamaño: `web/40-ensenanza-repaso.js` queda en 40 459 bytes (límite 
 - Punto 11: tiempo máximo de lectura del socket de 30 s; una respuesta del modelo más lenta que el límite simulado no se corta; el guardado por HTTP exige `expected_revision`.
 - Punto 12: debrief y cierre rechazan casos que contienen predicción, plan o reporte de una misión, sin llamar al modelo.
 - Punto 13: un hijo que termina por señal devuelve `CRASHED`, no `TIMEOUT`.
+
+## Cuota: llamadas devueltas y reinicio (lote 6, punto 2)
+
+`learnscience/core.py` marca como devuelta (`refunded`) la llamada que el proveedor no respondió (red, tiempo o error del proveedor). La tabla `llm_calls` guarda esa marca en una columna nueva `refunded` (migración aditiva; las filas anteriores quedan con `refunded=0` y siguen contando como antes). `llm_calls_on` cuenta solo las no devueltas: una respuesta inválida del modelo (`ok=0`) sí gasta cuota. `core.calls_used_today()` lee el contador con `core.LOCK`; `rapida.calls_left()` lo usa, así que «Tengo prisa» ya no cuenta llamadas devueltas.
+
+`tests/quota_persist_backend.test.py` (Python, en CI): llamadas devueltas que no cuentan tras reiniciar (simulado con una conexión nueva), respuesta inválida que sí cuenta, «Tengo prisa» con cuota intacta tras fallos, la lectura espera al candado y 24 hilos reales con éxitos y fallos a la vez (la cuenta final es exactamente los éxitos, también tras reiniciar). Se vieron fallar antes del cambio: 5 en lugar de 0 tras reiniciar y 26 en lugar de 30 para «Tengo prisa».
+
+Ida y vuelta con SQLite: una base creada con 79672e8, abierta con el código nuevo (migra, sin pérdida, integridad ok) y de nuevo con 79672e8 (funciona). Límite de reversión: con el código anterior, las filas devueltas vuelven a contar, porque ese código no conoce la columna.
+
+## Restaurar: perfil nulo y preguntas de metas ausentes (lote 6, punto 7)
+
+`memory_store.restore`: un `profile` nulo o de otro tipo, o `preferences` que no sea diccionario, usa las preferencias por defecto (sin error interno, sin tocar nada antes de validar el respaldo). Ver la decisión de no borrar `placement_items` ni `excluded_items` en la parte de restauración de este documento: la actividad abierta del respaldo necesita su clave para calificarse y las preguntas reportadas deben seguir excluidas.
+
+`tests/restore_hardening.test.py` (Python, en CI): siete casos (perfil nulo, perfil de otro tipo, preferencias válidas, preguntas rápidas de metas ausentes y presentes, respaldo sin metas, `placement_items` y `excluded_items` conservados, respaldo inválido sin cambios). Antes del cambio fallaron cuatro (dos errores internos y dos casos de preguntas rápidas).
+
+Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba que restaurar sobre el mismo perfil conserva la reserva «Tengo prisa». Con el respaldo sin esa meta, la reserva ahora se borra, como decide este lote. Se cambió la aserción por esa regla y se añadió el caso en que el respaldo sí trae la meta (la reserva se conserva).
+
+## «Tengo prisa»: recargas simultáneas (lote 6, punto 8)
+
+`learnscience/rapida.py`: un candado por perfil y meta. Una recarga que encuentra el candado ocupado no llama al modelo y responde `skipped: 'en_curso'`. El cálculo de la reserva (ready, sin llamar, sin límite) ocurre también dentro del candado, así dos recargas no ven la misma reserva vacía. `memory_store.save_brief_items(..., limit=BRIEF_MAX)` cuenta las preguntas abiertas y solo inserta lo que cabe, en la misma transacción `BEGIN IMMEDIATE`.
+
+`tests/brief_refill_concurrency.test.py` (Python, en CI): dos hilos reales con barrera y un modelo que tarda 0,4 s: una sola llamada al modelo; con dos abiertas, dos recargas no pasan de 12 (antes: 14 abiertas y dos llamadas); el guardado no supera el límite dentro de la transacción. Vistas fallar antes del cambio.
+
+## Copias en segundo plano al guardar (lote 6, punto 10)
+
+`backup.request_background` (llamado desde `DurableMemory.save` cuando la memoria tiene `auto_backup`, que activa `core.memory()`) arranca una copia si la última tiene más de 24 h. Comparte la marca de una sola copia en curso con el arranque (`_claim`/`_release`), así que no hay duplicados ni dos archivos temporales iguales.
+
+`tests/backup_background.test.py` (Python, en CI): copia al guardar con copia vencida, sin copia si la última es reciente, ocho guardados seguidos sin duplicar, guardados en un hilo mientras la copia corre en otro (hay solape real: 13 a 70 guardados durante la copia en las ejecuciones probadas; el guardado más lento tardó unos 0,13 s con una base de 28 MB), arranque y guardado no a la vez, rotación, y memoria sin la marca no copia. Windows no se ha probado.

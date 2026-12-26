@@ -213,7 +213,7 @@ def make_placement_production_items(data):
     if not validated:raise ValueError('Ninguna pregunta de producción cumplió el contrato; no se guardó nada.')
     audit=proveedor.audit_content(goal,goal,'\n'.join(f"{i}. Pregunta: {pub['prompt']}\nPuntos clave: {' | '.join(priv['key_points'])}\nRespuesta de referencia: {priv['reference_answer']}" for i,(pub,priv) in enumerate(validated,1)),numbered=True,note=PRODUCTION_AUDIT_NOTE)
     # La rúbrica decide evidencia: sin auditoría (falla abierta con la verificación activa) o con un aviso general (item 0) se descarta el lote.
-    if core.CONTENT_VERIFY and not audit['checked']:
+    if core.CONTENT_VERIFY and audit['checked'] is not True:  # una revisión parcial no basta para una prueba
         print('Producción del diagnóstico descartada: la auditoría no respondió.',flush=True)
         raise ValueError('La revisión del contenido no respondió; no se guardó nada (los temas quedan por confirmar).')
     if any(n==0 for n in audit['items']):

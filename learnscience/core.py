@@ -143,7 +143,7 @@ def facade_patch(name):
 
 def memory():
     global _MEMORY
-    if _MEMORY is None:_MEMORY=DurableMemory()
+    if _MEMORY is None:_MEMORY=DurableMemory(auto_backup=True)
     return _MEMORY
 
 def set_memory_for_tests(value):
@@ -272,15 +272,23 @@ def _consume_quota():
         if CALLS[today]>=LIMIT:raise ValueError('Límite local alcanzado; continúa con contenido guardado.')
         CALLS[today]+=1
 
-def _refund_quota():
+def _refund_quota(trace=None):
     """Devuelve la llamada descontada cuando el proveedor no respondió (red, tiempo o error del proveedor).
-    Cada fallo cuenta aparte, con su propio tope diario (FAILED_LIMIT)."""
+    Cada fallo cuenta aparte, con su propio tope diario (FAILED_LIMIT). quota_persist_v1: la marca en trace
+    para que el registro de la llamada quede como devuelta y no vuelva a contar tras reiniciar."""
     with LOCK:
         today=date.today().isoformat()
         if CALLS[today]>0:CALLS[today]-=1
         FAILED_CALLS[today]+=1
+    if isinstance(trace,dict):trace['refunded']=True
 
-def _log_call(provider, model, usage, started, ok):
+def calls_used_today():
+    """Llamadas que gastan cuota hoy: la memoria de este proceso o lo registrado (sobrevive al reinicio), con el mismo candado."""
+    today=date.today().isoformat()
+    with LOCK:
+        return max(CALLS[today], memory().llm_calls_on(today))
+
+def _log_call(provider, model, usage, started, ok, refunded=False):
     """usage_telemetry_v1: counts and timings only. Must never break a model call."""
     try:
         if _MEMORY is None:return
@@ -288,7 +296,7 @@ def _log_call(provider, model, usage, started, ok):
         if provider=='anthropic':tokens=(usage.get('input_tokens'),usage.get('output_tokens'),None)
         else:tokens=(usage.get('promptTokenCount'),usage.get('candidatesTokenCount'),usage.get('thoughtsTokenCount'))
         _MEMORY.record_llm_call(date.today().isoformat(),provider,model,getattr(_CALL_CONTEXT,'route','unknown'),
-                                tokens[0],tokens[1],tokens[2],int((time.monotonic()-started)*1000),bool(ok))
+                                tokens[0],tokens[1],tokens[2],int((time.monotonic()-started)*1000),bool(ok),refunded=bool(refunded))
     except Exception:
         pass
 

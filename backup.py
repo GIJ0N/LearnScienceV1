@@ -21,6 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parent
 
 _state_lock = threading.Lock()
 _ran = False
+_inflight = False
 _last_attempt = {"result": "none", "at": None}
 
 
@@ -167,6 +168,27 @@ def is_stale(directory, now=None):
     return (now - _parse(last.name)).total_seconds() > MAX_AGE_SECONDS
 
 
+def _claim():
+    """backup_background_v1: una sola copia en curso a la vez (arranque o guardado). Nunca dos archivos .partial iguales."""
+    global _inflight
+    with _state_lock:
+        if _inflight:
+            return False
+        _inflight = True
+        return True
+
+
+def _release():
+    global _inflight
+    with _state_lock:
+        _inflight = False
+
+
+def inflight():
+    with _state_lock:
+        return _inflight
+
+
 def run_startup_backup(db_path, now=None):
     """Como mucho una vez por ejecución y solo si la última copia tiene más de 24 h."""
     global _ran
@@ -175,14 +197,50 @@ def run_startup_backup(db_path, now=None):
             if _ran:
                 return None
             _ran = True
-        directory = backup_dir(db_path)
-        if not is_stale(directory, now):
-            _last_attempt.update({"result": "skipped"})
+        if not _claim():
             return None
-        return make_backup(db_path, directory, now)
+        try:
+            directory = backup_dir(db_path)
+            if not is_stale(directory, now):
+                _last_attempt.update({"result": "skipped"})
+                return None
+            return make_backup(db_path, directory, now)
+        finally:
+            _release()
     except Exception as exc:
         print(f"Copia de seguridad omitida: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         return None
+
+
+def request_background(db_path, now=None):
+    """backup_background_v1: llamado al guardar. Si la última copia tiene más de 24 h y no hay otra en curso, arranca
+    una copia en un hilo daemon y devuelve True. No espera ni lanza excepciones hacia el guardado."""
+    try:
+        if not _claim():
+            return False
+        try:
+            directory = backup_dir(db_path)
+            if not is_stale(directory, now):
+                _release()
+                return False
+            thread = threading.Thread(target=_run_claimed, args=(db_path, now), name="ruta-backup-guardado", daemon=True)
+            thread.start()
+            return True
+        except Exception:
+            _release()
+            raise
+    except Exception as exc:
+        print(f"Copia de seguridad en segundo plano omitida: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        return False
+
+
+def _run_claimed(db_path, now):
+    try:
+        make_backup(db_path, backup_dir(db_path), now)
+    except Exception as exc:
+        print(f"Copia de seguridad omitida: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+    finally:
+        _release()
 
 
 def start_in_background(db_path):
@@ -193,8 +251,9 @@ def start_in_background(db_path):
 
 
 def reset_for_tests():
-    global _ran, _last_attempt
+    global _ran, _last_attempt, _inflight
     _ran = False
+    _inflight = False
     _last_attempt = {"result": "none", "at": None}
 
 
