@@ -1349,3 +1349,12 @@ Antes: en la enseñanza directa con prerrequisito no firme («Primero conviene: 
 `tests/seguir_otro_tema_primero.test.js` (Node, en CI): cuatro casos (prerrequisito con y sin otro tema; explicación agotada con y sin otro tema). Comprueba que no se crea evidencia, que el tema queda continuado y no reabierto, y que la pantalla de cierre (`.session-close`) aparece solo cuando no queda otro tema. Falla con el `app.js` anterior (verificado) y pasa con el cambio. Los tests relacionados (`daily_turn_callers`, `direct_teaching`, `teaching_ladder`, `lote2f_no_se`, `lote2f_cierre`, `visit_closure`, `session_close`, `stuck_exits`, `daily_next`, `teaching_before_plan`) y `browser_otro_tema` pasan.
 
 Límite de tamaño: `web/40-ensenanza-repaso.js` queda en 40 459 bytes (límite 40 960).
+
+## Cuota: llamadas devueltas y reinicio (lote 6, punto 2)
+
+`learnscience/core.py` marca como devuelta (`refunded`) la llamada que el proveedor no respondió (red, tiempo o error del proveedor). La tabla `llm_calls` guarda esa marca en una columna nueva `refunded` (migración aditiva; las filas anteriores quedan con `refunded=0` y siguen contando como antes). `llm_calls_on` cuenta solo las no devueltas: una respuesta inválida del modelo (`ok=0`) sí gasta cuota. `core.calls_used_today()` lee el contador con `core.LOCK`; `rapida.calls_left()` lo usa, así que «Tengo prisa» ya no cuenta llamadas devueltas.
+
+`tests/quota_persist_backend.test.py` (Python, en CI): llamadas devueltas que no cuentan tras reiniciar (simulado con una conexión nueva), respuesta inválida que sí cuenta, «Tengo prisa» con cuota intacta tras fallos, la lectura espera al candado y 24 hilos reales con éxitos y fallos a la vez (la cuenta final es exactamente los éxitos, también tras reiniciar). Se vieron fallar antes del cambio: 5 en lugar de 0 tras reiniciar y 26 en lugar de 30 para «Tengo prisa».
+
+Ida y vuelta con SQLite: una base creada con 79672e8, abierta con el código nuevo (migra, sin pérdida, integridad ok) y de nuevo con 79672e8 (funciona). Límite de reversión: con el código anterior, las filas devueltas vuelven a contar, porque ese código no conoce la columna.
+

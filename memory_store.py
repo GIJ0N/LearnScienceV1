@@ -1076,21 +1076,28 @@ class DurableMemory:
             columns = {row[1] for row in db.execute("PRAGMA table_info(criterion_evaluations)").fetchall()}
             if "owner_token" not in columns:
                 db.execute("ALTER TABLE criterion_evaluations ADD COLUMN owner_token TEXT")
+            # quota_persist_v1: una llamada devuelta (fallo del proveedor) no gasta cuota. Las filas anteriores
+            # no dicen si fueron devueltas, así que se quedan con refunded=0: siguen contando como antes.
+            llm_columns = {row[1] for row in db.execute("PRAGMA table_info(llm_calls)").fetchall()}
+            if "refunded" not in llm_columns:
+                db.execute("ALTER TABLE llm_calls ADD COLUMN refunded INTEGER NOT NULL DEFAULT 0")
             db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('schema_version',?)", (str(SCHEMA_VERSION),))
 
-    def record_llm_call(self, day, provider, model, route, input_tokens, output_tokens, thinking_tokens, latency_ms, ok):
-        """usage_telemetry_v1: counts and timings only; never prompts, answers, keys or profile ids."""
+    def record_llm_call(self, day, provider, model, route, input_tokens, output_tokens, thinking_tokens, latency_ms, ok, refunded=False):
+        """usage_telemetry_v1: counts and timings only; never prompts, answers, keys or profile ids.
+        quota_persist_v1: refunded marca la llamada que el proveedor no respondió; no cuenta para la cuota diaria."""
         def count(value):
             return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 else None
         with self._lock, self._connect() as db:
             db.execute(
-                "INSERT INTO llm_calls(day,provider,model,route,input_tokens,output_tokens,thinking_tokens,latency_ms,ok,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO llm_calls(day,provider,model,route,input_tokens,output_tokens,thinking_tokens,latency_ms,ok,created_at,refunded) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (str(day), str(provider)[:40], str(model)[:80], str(route or "unknown")[:120], count(input_tokens), count(output_tokens),
-                 count(thinking_tokens), max(0, int(latency_ms or 0)), 1 if ok else 0, time.time_ns()))
+                 count(thinking_tokens), max(0, int(latency_ms or 0)), 1 if ok else 0, time.time_ns(), 1 if refunded else 0))
 
     def llm_calls_on(self, day):
+        """Llamadas que gastan cuota ese día: las devueltas (refunded=1) no cuentan. ok=0 sí cuenta (p. ej. respuesta inválida)."""
         with self._lock, self._connect() as db:
-            return int(db.execute("SELECT COUNT(*) FROM llm_calls WHERE day=?", (str(day),)).fetchone()[0])
+            return int(db.execute("SELECT COUNT(*) FROM llm_calls WHERE day=? AND refunded=0", (str(day),)).fetchone()[0])
 
     def tokens_on(self, day):
         with self._lock, self._connect() as db:

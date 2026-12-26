@@ -9,7 +9,6 @@
 """
 import time
 import uuid
-from datetime import date
 from learnscience import core, diagnostico, proveedor
 
 BRIEF_VERSION = 'brief_quick_v1'
@@ -38,14 +37,9 @@ def _ids(data):
     return profile_id, goal_id
 
 
-def _used_today():
-    today = date.today().isoformat()
-    with core.LOCK:
-        return max(core.CALLS[today], core.memory().llm_calls_on(today))
-
-
 def calls_left():
-    return max(0, core.LIMIT - _used_today())
+    # quota_persist_v1: el mismo cálculo que /api/health (core.calls_used_today), sin contar las llamadas devueltas.
+    return max(0, core.LIMIT - core.calls_used_today())
 
 
 def _ready(item, now):
