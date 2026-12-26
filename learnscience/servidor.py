@@ -33,6 +33,11 @@ def _save_profile(data):
 
 ROUTES['/api/profile/save'] = _save_profile
 
+def _calls_today():
+    # Mismo candado que el resto de escrituras del contador (core.LOCK): la lectura no ve un valor a medio actualizar.
+    with core.LOCK:
+        return core.CALLS[date.today().isoformat()]
+
 class Handler(BaseHTTPRequestHandler):
     # Tiempo máximo de lectura del socket. Solo corta una lectura de cliente que se queda parada: el modelo responde
     # después de leer la petición, así que una respuesta lenta del modelo no se corta.
@@ -100,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
             else:self.respond(200,HTML.replace('</title>','</title>'+hosting.HEAD_EXTRA,1),'text/html; charset=utf-8')
         elif path=='/api/health':
             if core.AUTH_MODE!='off' and not self._authed():self.respond(200,{'ok':True});return
-            self.respond(200,{'ok':True,'configured':bool(os.getenv('ANTHROPIC_API_KEY' if core.PROVIDER=='anthropic' else 'GEMINI_API_KEY')),'provider':core.PROVIDER,'model':core.active_model(),'daily_limit':core.LIMIT,'calls_today':core.CALLS[date.today().isoformat()],'tokens_today':perfiles._tokens_today()})
+            self.respond(200,{'ok':True,'configured':bool(os.getenv('ANTHROPIC_API_KEY' if core.PROVIDER=='anthropic' else 'GEMINI_API_KEY')),'provider':core.PROVIDER,'model':core.active_model(),'daily_limit':core.LIMIT,'calls_today':_calls_today(),'tokens_today':perfiles._tokens_today()})
         elif path=='/api/auth/status':self.respond(200,{'auth':core.AUTH_MODE,'logged_in':self._authed()})
         elif path=='/manifest.webmanifest':self.respond(200,hosting.MANIFEST_JSON,'application/manifest+json; charset=utf-8')
         elif path=='/icon.svg':self.respond(200,hosting.ICON_SVG,'image/svg+xml')

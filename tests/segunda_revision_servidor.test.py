@@ -415,5 +415,32 @@ class MalformedInputIsNeverTypeError(unittest.TestCase):
             server.shutdown()
 
 
+class HealthReadsCounterUnderLock(unittest.TestCase):
+    """Detalle menor de la revisión: /api/health lee el contador de llamadas con el mismo candado que las escrituras."""
+
+    def test_health_takes_the_call_lock_while_reading(self):
+        from learnscience import core
+        server = _serve()
+        try:
+            held = []
+
+            class Spy:
+                def __enter__(self_inner):
+                    held.append(True)
+                    return self_inner
+
+                def __exit__(self_inner, *exc):
+                    held.append(False)
+                    return False
+
+            with patch.object(core, 'LOCK', Spy()):
+                status, raw, _ = _call(server, 'GET', '/api/health')
+            self.assertEqual(status, 200)
+            self.assertIn(True, held)
+            self.assertIn('calls_today', json.loads(raw))
+        finally:
+            server.shutdown()
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
