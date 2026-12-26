@@ -1071,8 +1071,8 @@ function directReturn(goal){let s=goal.session,d=s.direct;if(d&&d.trigger==='fir
 if(d&&d.trigger==='review_failed'){const cur=dailyToday(goal)?dailyCurrent(goal):null;if(cur&&cur.kind==='review'&&cur.node_id===d.node_id&&cur.status==='pending'){cur.status='done';dailyAdvance(goal.daily)}s.mode='DIAGNOSTIC';s.node=null;save();if(dailyToday(goal)){dailyNext(goal);return}page='dashboard';render();return}
 if(!d||DIRECT_PHASES.has(d.phase))s.hints=Math.max(Number(s.hints)||0,Math.max(1,Math.min(2,Number(d&&d.rung)||1)));save();render()}
 function directFull(goal,n){returnToFullSupport(goal,n.id);let d=goal.session.direct;if(d&&d.question&&ladderRung(goal,n.id,d.question)>=1)return openDirect(goal,n.id,d.phase,d.question,d.source_attempt_id,{trigger:'direct_full'});goal.session.direct=null;startTeach(goal,n.id)}
-// Lote 2b4 4: «Seguir con otro tema» pasa por dailyTurn si hay sesión de hoy.
-function directOther(goal){let d=goal.session.direct;if(d&&d.status==='ready'&&d.rung===3)ladderRegenerate(goal,d);goal.session.direct=null;dailyTurn(goal,()=>chooseNext(goal,{reselect:true}))}
+// Lote 2b4 4: «Seguir con otro tema» pasa por dailyTurn si hay sesión de hoy. Deja el tema pendiente (no lo reabre en modo aprender): si no hay otro tema, la sesión va al cierre.
+function directOther(goal){let d=goal.session.direct;if(d&&d.status==='ready'&&d.rung===3)ladderRegenerate(goal,d);goal.session.direct=null;dailyTurn(goal,()=>continuePending(goal))}
 async function directTeachingView(b,goal,n){
  let s=goal.session,d=s.direct,rung=Number(d.rung)||1;b.append(E('h3',rung===2?'Te lo explico de otra forma':rung===3&&d.status==='prereq'?'Primero conviene: '+(goal.nodes.find(x=>x.id===d.dep)?.name||'un tema previo'):rung===3&&d.status!=='exhausted'?'Respuesta comentada':'Vamos a construirlo'),X('small','Tu pregunta: '+d.question_prompt));
  if(d.reason)b.append(X('p',d.reason));
@@ -2102,7 +2102,7 @@ function transitionRepairEpisode(goal,episode,event){
  if(episode.status==='TRANSFER_CHECK'){episode.transfer_check.attempts.push(event);if(episode.transfer_check.novelty_status!=='CONFIRMED')return closeRepairEpisode(goal,episode,'PARTIAL','La novedad de la variante quedó indeterminada.');let completed=event.result==='CORRECT'&&event.is_independent===true&&event.is_novel_variant===true;return closeRepairEpisode(goal,episode,completed?'COMPLETED':'PARTIAL',completed?'Reparación, reintento padre y transferencia verificados.':'La variante no aportó evidencia independiente, novedosa y correcta.')}
  return episode
 }
-function validateRepairTransition(goal,result,prepared){let episode=repairEpisode(goal,result?._episode_id);if(!episode)throw policyError('INVALID_REPAIR_EPISODE','No existe la reparación de reparación.');let current=episodeActivity(episode);if(!current||current.phase!==result._repair_stage||prepared.contract.activity_id!==current.activity.activity_id||prepared.contract.episode_id!==episode.episode_id||prepared.contract.repair_stage!==current.phase||prepared.contract.evidence_scope!==current.activity.evidence_scope)throw policyError('INVALID_REPAIR_STAGE','El resultado no corresponde a la etapa activa de la reparación.');if(episode.status==='REPAIRING'&&episode.activity_count>=REPAIR_LIMITS.max_activities)throw policyError('REPAIR_LIMIT','La reparación alcanzó su límite de actividades.');if(episode.status==='PARENT_RETEST'&&episode.parent_retest.attempts.length>=REPAIR_LIMITS.max_parent_retests)throw policyError('PARENT_RETEST_LIMIT','La reparación alcanzó su límite de reintentos.');if(episode.status==='TRANSFER_CHECK'&&episode.transfer_check.attempts.length>=REPAIR_LIMITS.max_transfer_checks)throw policyError('TRANSFER_LIMIT','La reparación alcanzó su límite de transferencia.');return episode}
+function validateRepairTransition(goal,result,prepared){let episode=repairEpisode(goal,result?._episode_id);if(!episode)throw policyError('INVALID_REPAIR_EPISODE','No existe esa reparación.');let current=episodeActivity(episode);if(!current||current.phase!==result._repair_stage||prepared.contract.activity_id!==current.activity.activity_id||prepared.contract.episode_id!==episode.episode_id||prepared.contract.repair_stage!==current.phase||prepared.contract.evidence_scope!==current.activity.evidence_scope)throw policyError('INVALID_REPAIR_STAGE','El resultado no corresponde a la etapa activa de la reparación.');if(episode.status==='REPAIRING'&&episode.activity_count>=REPAIR_LIMITS.max_activities)throw policyError('REPAIR_LIMIT','La reparación alcanzó su límite de actividades.');if(episode.status==='PARENT_RETEST'&&episode.parent_retest.attempts.length>=REPAIR_LIMITS.max_parent_retests)throw policyError('PARENT_RETEST_LIMIT','La reparación alcanzó su límite de reintentos.');if(episode.status==='TRANSFER_CHECK'&&episode.transfer_check.attempts.length>=REPAIR_LIMITS.max_transfer_checks)throw policyError('TRANSFER_LIMIT','La reparación alcanzó su límite de transferencia.');return episode}
 function nextIntervention(goal,id,phase,result){let e=result?.error_type||'none',c=coverageOf(goal,id);if(result?.status==='CORRECT')return phase==='INTEGRATE'?'SPACED_REVIEW':'ADVANCE';if(e==='prerequisite')return 'PREREQUISITE';if(['algebra','arithmetic','units','formula_selection','variable_identification'].includes(e))return 'TARGETED_MICRO';if(e==='conceptual')return 'EXPLAIN_THEN_MICRO';if(e==='memory')return 'RETRIEVAL_REPAIR';if(e==='transfer'||e==='application')return 'CONTEXTUAL_PRACTICE';return c.status==='LEARNING'?'GUIDED_REPAIR':'TARGETED_MICRO'}
 // Lote 2f 13: si la lección ya no existe (p. ej. tras «Volver a aprender esta habilidad») no hay pregunta original: undefined, sin excepción.
 function originalQuestion(goal,id,phase){let l=goal.lessons?.[id];return phase==='COMPREHENSION'?l?.check:phase==='GUIDED'?l?.guided:phase==='INTEGRATE'?l?.integration:l?.independent}
@@ -2131,7 +2131,7 @@ function confirmationPrompts(goal,id){
  return [...new Set([node?.probe?.prompt,...['check','guided','independent','integration'].map(key=>lesson[key]?.prompt),...(goal.events||[]).filter(e=>e.type==='EVIDENCE'&&e.node_id===id).map(e=>e.question?.prompt)].filter(Boolean))]
 }
 function startConfirmation(goal,id){
- if(topContext(goal)){note('Primero termina o abandona la reparación de reparación activo.',true);return false}
+ if(topContext(goal)){note('Primero termina o abandona la reparación que ya está abierta.',true);return false}
  goal.session.node=id;goal.session.mode='CONFIRMATION';goal.session.confirmation={node_id:id,attempts:0,question:null,target_dimension:null};goal.session.hints=0;goal.session.hint_level_max=null;
  save();page='session';render();return true
 }
@@ -2682,12 +2682,14 @@ function sessionCloseCard(box,goal,at=now()){
  const sec=E('section'),rec=closeRecall(goal,at),extra=Number(goal.daily?.extra_due)||0;
  const answered=closeAnsweredToday(goal,at);sec.className='session-close';sec.append(E('h3',answered?'Listo por hoy ✓':'Sesión terminada'));
  if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('p',`${rec.name}, sin ayuda.`));
- closeAchievementLines(sec,goal,at);missionOfferLine(sec,goal,at);
+ closeAchievementLines(sec,goal,at);
  const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('p',`El diagnóstico ubicó ${placed} ${placed===1?'tema que parece que ya conoces; lo confirmaremos en los repasos.':'temas que parece que ya conoces; los confirmaremos en los repasos.'}`));
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
  if(extra>0)sec.append(E('p',extra===1?'Queda 1 repaso para otro día.':`Quedan ${extra} repasos para otro día.`));
  const terminar=B('Terminar',()=>{page='dashboard';render()});const when=E('div');sec.append(when);closeWhenBlock(when,goal,at,terminar);
  const acciones=E('div');acciones.className='close-actions';acciones.append(terminar,seguirOtroMas(goal));sec.append(acciones);
+ // Lote 4 supervisión B: la oferta de misión va debajo de «Terminar» y «Seguir otros 5 minutos», como línea discreta.
+ missionOfferLine(sec,goal,at);
  box.append(sec);return sec
 }
 // Lote 2b7 3: «Seguir otros 5 minutos» espera a la acción en curso y no se duplica con dos toques.

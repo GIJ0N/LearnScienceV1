@@ -132,6 +132,8 @@ function estadoVisible() {
   // botón, no un campo, así que solo el foco que se lleva a un campo cuenta como efecto.
   const foco = window.__walkFoco || 0;
   const portapapeles = window.__walkPortapapeles || 0;
+  // Zoom y arrastre del mapa: el SVG cambia su transform (no es texto ni botón).
+  const vista = (document.querySelector('.network-viewport [transform]')?.getAttribute('transform')) || '';
   const study = Boolean(document.querySelector('.study-menu'));
   const closing = texts.some(t => /^Listo por hoy|^Hoy trabajaste|^Hoy no respondiste/.test(t));
   const racha = texts.map(t => /[Rr]acha[^0-9]{0,12}(\d+)/.exec(t)).find(Boolean);
@@ -140,7 +142,7 @@ function estadoVisible() {
   const error = texts.find(t => /inválido|Propósito/.test(t)) || null;
   const answerable = (caja && respEnab) || (opcion && respVis);
   return {
-    texts, buttons, menu, menuVisible, respVis, respEnab, caja, opcion, answerable, aviso, foco, portapapeles, seleccion, valores, marcados, study, closing,
+    texts, buttons, menu, menuVisible, respVis, respEnab, caja, opcion, answerable, aviso, foco, portapapeles, vista, seleccion, valores, marcados, study, closing,
     camino: tabVisible('Mi camino'), caminoActual: tabActual('Mi camino'), hoyVisible: tabVisible('Hoy'), hoyActual: tabActual('Hoy'),
     planItems, racha: racha ? Number(racha[1]) : null, question, heading, error, url: location.pathname + location.search
   };
@@ -150,7 +152,7 @@ async function leerPantalla(page) {
 }
 
 // Lo que cambia tras un toque: textos, botones, aviso, foco en un campo y la ruta. Si no cambia nada, el toque no tuvo efecto.
-function clave(s) { return JSON.stringify([s.texts, s.buttons, s.menuVisible, s.aviso, s.foco, s.portapapeles, s.seleccion, s.valores, s.marcados, s.url]); }
+function clave(s) { return JSON.stringify([s.texts, s.buttons, s.menuVisible, s.aviso, s.foco, s.portapapeles, s.vista, s.seleccion, s.valores, s.marcados, s.url]); }
 
 // Acciones con peso. Las que no se pueden hacer en la pantalla actual no se eligen (ver factibles).
 // Botones dentro de una misión (oferta ya abierta, predicción, reporte, salida): la persona los usa al hacer la misión.

@@ -17,7 +17,7 @@ function confirmationPrompts(goal,id){
  return [...new Set([node?.probe?.prompt,...['check','guided','independent','integration'].map(key=>lesson[key]?.prompt),...(goal.events||[]).filter(e=>e.type==='EVIDENCE'&&e.node_id===id).map(e=>e.question?.prompt)].filter(Boolean))]
 }
 function startConfirmation(goal,id){
- if(topContext(goal)){note('Primero termina o abandona la reparación de reparación activo.',true);return false}
+ if(topContext(goal)){note('Primero termina o abandona la reparación que ya está abierta.',true);return false}
  goal.session.node=id;goal.session.mode='CONFIRMATION';goal.session.confirmation={node_id:id,attempts:0,question:null,target_dimension:null};goal.session.hints=0;goal.session.hint_level_max=null;
  save();page='session';render();return true
 }

@@ -117,12 +117,14 @@ function sessionCloseCard(box,goal,at=now()){
  const sec=E('section'),rec=closeRecall(goal,at),extra=Number(goal.daily?.extra_due)||0;
  const answered=closeAnsweredToday(goal,at);sec.className='session-close';sec.append(E('h3',answered?'Listo por hoy ✓':'Sesión terminada'));
  if(rec)sec.append(E('p',`Lo recordaste ${rec.days} días después`),E('p',`${rec.name}, sin ayuda.`));
- closeAchievementLines(sec,goal,at);missionOfferLine(sec,goal,at);
+ closeAchievementLines(sec,goal,at);
  const placed=placedProvenToday(goal,at);if(placed>0)sec.append(E('p',`El diagnóstico ubicó ${placed} ${placed===1?'tema que parece que ya conoces; lo confirmaremos en los repasos.':'temas que parece que ya conoces; los confirmaremos en los repasos.'}`));
  sec.append(E('p',closeTomorrowText(closeTomorrow(goal,at))));
  if(extra>0)sec.append(E('p',extra===1?'Queda 1 repaso para otro día.':`Quedan ${extra} repasos para otro día.`));
  const terminar=B('Terminar',()=>{page='dashboard';render()});const when=E('div');sec.append(when);closeWhenBlock(when,goal,at,terminar);
  const acciones=E('div');acciones.className='close-actions';acciones.append(terminar,seguirOtroMas(goal));sec.append(acciones);
+ // Lote 4 supervisión B: la oferta de misión va debajo de «Terminar» y «Seguir otros 5 minutos», como línea discreta.
+ missionOfferLine(sec,goal,at);
  box.append(sec);return sec
 }
 // Lote 2b7 3: «Seguir otros 5 minutos» espera a la acción en curso y no se duplica con dos toques.
