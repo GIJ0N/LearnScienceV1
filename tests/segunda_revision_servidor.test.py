@@ -258,5 +258,81 @@ class HttpReadTimeoutAndRevision(unittest.TestCase):
             server.shutdown()
 
 
+class MissionTextInCaseIsRefused(unittest.TestCase):
+    """Punto 12: debrief y cierre rechazan un caso que contiene la predicción, el plan o el reporte de una misión
+    del perfil, aunque falte la marca de origen o cambie el id. Cero llamadas al modelo."""
+
+    PREDICTED = 'Si cambio la manguera del gas, la porosidad del cordón desaparecerá por completo.'
+    PLAN = 'Mirar el manómetro del gas y preguntar al turno de noche cómo lo revisan.'
+    REPORTED = 'El manómetro marcaba cero durante todo el turno de la estación tres.'
+
+    def setUp(self):
+        from learnscience import bitacora, core
+        from memory_store import DurableMemory
+        self.bitacora, self.core = bitacora, core
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mem = DurableMemory(Path(self.tmp.name) / 'mision.sqlite')
+        self.pid = self.mem.create_profile('Misiones')['profile_id']
+        self.mem.save(self.pid, {'goals': [{
+            'id': 'g1', 'profile_id': self.pid, 'goal': 'Soldadura TIG', 'context': '', 'depth': 'solido',
+            'domain_profile': 'engineering',
+            'nodes': [{'id': 'n1', 'name': 'Gas de protección', 'outcome': 'Diagnosticar gas', 'level': 0,
+                       'prerequisites': [], 'kind': 'concept', 'probe': {'prompt': 'p', 'reference': 'r', 'kind': 'explanation'}}],
+            'coverage': [], 'learner': {}, 'lessons': {}, 'reviews': [], 'events': [],
+            'missions': [{'id': 'm-1', 'node_id': 'n1', 'place': 'trabajo', 'status': 'closed', 'created_at': 1700000000000,
+                          'predicted': self.PREDICTED, 'plan': self.PLAN, 'observed': self.REPORTED}]}]})
+        self.old = (core._MEMORY, core._TEST_MEMORY)
+        core.set_memory_for_tests(self.mem)
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        self.core._MEMORY, self.core._TEST_MEMORY = self.old
+
+    def _case(self, **fields):
+        base = {'id': 'caso-nuevo', 'title': 'Porosidad en cordón', 'symptom': 'Porosidad visible en la estación 3.',
+                'root_cause': 'Fuga en la manguera del gas de protección', 'node_ids': ['n1']}
+        base.update(fields)
+        return {'profile_id': self.pid, 'goal_id': 'g1', 'domain_profile': 'engineering', 'case': base}
+
+    def _questions(self):
+        return {'questions': ['Qué otra causa era posible antes del gas?', 'Qué señal temprana apuntaba al gas?']}
+
+    def test_debrief_refuses_prediction_without_origin_mark_or_original_id(self):
+        from learnscience import proveedor
+        data = self._case(symptom='Creo que ' + self.PREDICTED, title='Caso libre')
+        with patch.object(proveedor, 'gemini', side_effect=AssertionError('no debe llamar al modelo')) as g:
+            with self.assertRaises(ValueError) as caught:
+                self.bitacora.case_debrief(data)
+        self.assertIn('misión', str(caught.exception))
+        self.assertEqual(g.call_count, 0)
+
+    def test_debrief_refuses_plan_and_report_text(self):
+        from learnscience import proveedor
+        for text in (self.PLAN, self.REPORTED):
+            data = self._case(symptom=f'Anoté: {text}', id='otro-id')
+            with patch.object(proveedor, 'gemini', side_effect=AssertionError('no debe llamar al modelo')) as g:
+                with self.assertRaises(ValueError):
+                    self.bitacora.case_debrief(data)
+            self.assertEqual(g.call_count, 0)
+
+    def test_close_refuses_mission_text_in_case(self):
+        from learnscience import proveedor
+        data = self._case(symptom=self.REPORTED)
+        data['questions'] = ['Qué revisaste primero?']
+        data['answers'] = ['El gas.']
+        with patch.object(proveedor, 'gemini', side_effect=AssertionError('no debe llamar al modelo')) as g:
+            with self.assertRaises(ValueError):
+                self.bitacora.case_close(data)
+        self.assertEqual(g.call_count, 0)
+
+    def test_ordinary_case_still_gets_its_debrief(self):
+        from learnscience import proveedor
+        with patch.object(proveedor, 'gemini', return_value=self._questions()) as g:
+            out = self.bitacora.case_debrief(self._case())
+        self.assertEqual(len(out['questions']), 2)
+        self.assertEqual(g.call_count, 1)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

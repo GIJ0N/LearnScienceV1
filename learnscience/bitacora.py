@@ -25,6 +25,28 @@ def _from_mission(raw, goal):
     return any(c.get('origin') == 'mission' for c in stored)
 
 
+MISSION_ECHO_MIN = 20  # punto 12: textos de misión más cortos son demasiado genéricos para usarlos como señal
+
+
+def _echoes_mission(profile_id, fields):
+    """Punto 12, segunda capa: el caso contiene la predicción, el plan o el reporte de una misión del perfil.
+    No depende de la marca de origen ni del id: mira el texto (normalizado) de todas las misiones guardadas."""
+    store = core.memory().load(profile_id)['store']
+    texts = []
+    for goal in store.get('goals') or []:
+        for mission in goal.get('missions') or []:
+            if not isinstance(mission, dict):
+                continue
+            for key in ('predicted', 'plan', 'observed'):
+                text = comun._norm_statement(mission.get(key))
+                if len(text) >= MISSION_ECHO_MIN:
+                    texts.append(text)
+    if not texts:
+        return False
+    haystack = ' ' + ' '.join(comun._norm_statement(value) for value in fields.values()) + ' '
+    return any(' ' + text + ' ' in haystack for text in texts)
+
+
 def _context(data):
     profile_id = core.compact(data.get('profile_id'), 80)
     goal_id = core.compact(data.get('goal_id'), 100)
@@ -39,6 +61,8 @@ def _context(data):
     fields = {key: core.compact(raw.get(key), limit) for key, limit in CASE_LOG_LIMITS.items()}
     if not fields['title'] or not fields['symptom']:
         raise ValueError('El caso necesita título y síntoma para pedir el debrief.')
+    if _echoes_mission(profile_id, fields):
+        raise ValueError(MISSION_CASE_REFUSED)  # antes de cualquier llamada al modelo
     names = {n.get('id'): core.compact(n.get('name'), 90) for n in goal.get('nodes') or [] if isinstance(n, dict)}
     node_ids = []
     for node_id in raw.get('node_ids') if isinstance(raw.get('node_ids'), list) else []:
