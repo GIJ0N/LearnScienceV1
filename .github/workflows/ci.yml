@@ -301,6 +301,9 @@ jobs:
       - name: Test the dead ends of the walkthrough in a real browser (simulated provider)
         run: node tests/browser_callejones.test.js
 
+      - name: Test «Trabajarlo a fondo» end to end in a real browser (simulated provider)
+        run: node tests/browser_fondo.test.js
+
       - name: Walk through the app with a seeded unpredictable persona in a real browser (simulated provider)
         run: node tests/browser_walk.test.js
 
