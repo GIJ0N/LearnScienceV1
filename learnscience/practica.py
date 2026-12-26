@@ -234,7 +234,7 @@ def make_error_hunt_items(data):
     profile_id=core.compact(data.get('profile_id'),80);goal_id=core.compact(data.get('goal_id'),100);goal=core.compact(data.get('goal'),160)
     if not profile_id or not goal_id or not goal:raise ValueError('Falta perfil o meta para encontrar el error.')
     nodes={}
-    for n in (data.get('nodes') or [])[:ERR_MAX]:
+    for n in core.client_list(data.get('nodes'))[:ERR_MAX]:
         if not isinstance(n,dict):continue
         nid=core.compact(n.get('id'),100);name=core.compact(n.get('name'),90)
         if nid and name and nid not in nodes:nodes[nid]={'id':nid,'name':name,'outcome':core.compact(n.get('outcome'),160)}
@@ -318,7 +318,7 @@ def make_discrimination_items(data):
     profile_id=core.compact(data.get('profile_id'),80);goal_id=core.compact(data.get('goal_id'),100);goal=core.compact(data.get('goal'),160)
     if not profile_id or not goal_id or not goal:raise ValueError('Falta perfil o meta para la práctica intercalada.')
     nodes={}
-    for n in (data.get('nodes') or [])[:DISC_MAX]:
+    for n in core.client_list(data.get('nodes'))[:DISC_MAX]:
         if not isinstance(n,dict):continue
         nid=core.compact(n.get('id'),100);name=core.compact(n.get('name'),90)
         if nid and name and nid not in nodes:nodes[nid]={'id':nid,'name':name,'outcome':core.compact(n.get('outcome'),160)}

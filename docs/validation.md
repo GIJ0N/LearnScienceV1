@@ -1349,3 +1349,16 @@ Antes: en la enseñanza directa con prerrequisito no firme («Primero conviene: 
 `tests/seguir_otro_tema_primero.test.js` (Node, en CI): cuatro casos (prerrequisito con y sin otro tema; explicación agotada con y sin otro tema). Comprueba que no se crea evidencia, que el tema queda continuado y no reabierto, y que la pantalla de cierre (`.session-close`) aparece solo cuando no queda otro tema. Falla con el `app.js` anterior (verificado) y pasa con el cambio. Los tests relacionados (`daily_turn_callers`, `direct_teaching`, `teaching_ladder`, `lote2f_no_se`, `lote2f_cierre`, `visit_closure`, `session_close`, `stuck_exits`, `daily_next`, `teaching_before_plan`) y `browser_otro_tema` pasan.
 
 Límite de tamaño: `web/40-ensenanza-repaso.js` queda en 40 459 bytes (límite 40 960).
+
+## Segunda revisión, lote 6, servidor (C)
+
+`tests/segunda_revision_servidor.test.py` (Python, en CI; sin navegador ni modelo real). Cubre:
+
+- Punto 3: `criterio._CRITERION_PRIVATE` eliminado (nadie lo leía).
+- Punto 4: entradas de lista con número, texto o booleano dan `ValueError` (400) en los sitios alcanzables; `help_used` de tipo incorrecto también; un `TypeError` interno da 500 genérico sin datos de la persona.
+- Punto 5: enrutado y permiso con la ruta sin query string; el token del calendario no aparece en la terminal.
+- Punto 6: código de más de 4000 caracteres se rechaza antes de cortarlo; no crea intento.
+- Punto 9: la auditoría lee 24000 caracteres; un material más largo queda `checked='partial'`.
+- Punto 11: tiempo máximo de lectura del socket de 30 s; una respuesta del modelo más lenta que el límite simulado no se corta; el guardado por HTTP exige `expected_revision`.
+- Punto 12: debrief y cierre rechazan casos que contienen predicción, plan o reporte de una misión, sin llamar al modelo.
+- Punto 13: un hijo que termina por señal devuelve `CRASHED`, no `TIMEOUT`.

@@ -69,7 +69,7 @@ def evaluate_criterion_activity(data):
     if selected not in {option['id'] for option in public.get('options',[])}:
         raise ValueError('CRITERION_OPTION_INVALID: opción ajena al contrato persistido.')
     if not attempt_id: raise ValueError('Falta attempt_id.')
-    help_used=max(0,int(data.get('help_used',0) or 0))
+    help_used=max(0,core.client_help_used(data))
     hint_level_max=normalize_hint_level(data.get('hint_level_max'))
     saved_store=core.memory().load(profile_id)['store']
     saved_goal=next((g for g in saved_store.get('goals',[]) if g.get('id')==goal_id),{})

@@ -203,12 +203,12 @@ def expand_map(data):
     goal=core.compact(data.get('goal'),GOAL_PROMPT_MAX);context=core.compact(data.get('context'),350);area_id=core.compact(data.get('area_id'),40)
     if len(goal)<5 or not area_id:raise ValueError('Falta la meta o el área a abrir.')
     areas=[]
-    for a in (data.get('areas') or [])[:AREA_MAX]:
+    for a in core.client_list(data.get('areas'))[:AREA_MAX]:
         if isinstance(a,dict) and core.compact(a.get('id'),40) and core.compact(a.get('name'),90):areas.append({'id':core.compact(a['id'],40),'name':core.compact(a['name'],90),'outcome':core.compact(a.get('outcome'),200)})
     area=next((a for a in areas if a['id']==area_id),None)
     if not area:raise ValueError('El área no pertenece al mapa de esta meta.')
     existing={}
-    for n in (data.get('existing_nodes') or [])[:EXISTING_NODES_MAX]:
+    for n in core.client_list(data.get('existing_nodes'))[:EXISTING_NODES_MAX]:
         if isinstance(n,dict) and core.compact(n.get('id'),40) and core.compact(n.get('name'),90):existing[core.compact(n['id'],40)]={'name':core.compact(n['name'],90),'outcome':core.compact(n.get('outcome'),160)}
     if any(k.startswith(area_id+'-') for k in existing):raise ValueError('Esta área ya está abierta.')
     depth=core.compact(data.get('depth'),20)

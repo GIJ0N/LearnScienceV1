@@ -123,10 +123,10 @@ def make_placement_items(data):
     profile_id=core.compact(data.get('profile_id'),80);goal_id=core.compact(data.get('goal_id'),100);goal=core.compact(data.get('goal'),160)
     if not profile_id or not goal_id or not goal:raise ValueError('Falta perfil, meta o identidad de meta para el diagnóstico.')
     nodes=_placement_nodes(data)
-    requested=[core.compact(x,100) for x in (data.get('node_ids') or []) if isinstance(x,str)]
+    requested=[core.compact(x,100) for x in core.client_list(data.get('node_ids')) if isinstance(x,str)]
     requested=list(dict.fromkeys(x for x in requested if x in nodes))[:PLACEMENT_BATCH]
     if not requested:raise ValueError('No hay temas válidos para el diagnóstico.')
-    avoid=[core.compact(x,200) for x in (data.get('avoid_prompts') or [])[:20] if isinstance(x,str)]
+    avoid=[core.compact(x,200) for x in core.client_list(data.get('avoid_prompts'))[:20] if isinstance(x,str)]
     avoid+=[core.compact(r['excerpt'],200) for r in core.memory().load_content_reports(profile_id,goal_id) if r['kind']=='placement' and r['excerpt']][-10:]
     topics='; '.join(f"{nodes[i]['id']}: {nodes[i]['name']} (resultado: {nodes[i]['outcome']}; prerrequisitos: {', '.join(nodes[i]['prerequisites']) or 'ninguno'})" for i in requested)
     extra=''
@@ -188,7 +188,7 @@ def make_placement_production_items(data):
     diagnostic=core.compact(data.get('diagnostic'),40)
     if not diagnostic:raise ValueError('Falta la identidad del diagnóstico para la producción.')
     nodes=_placement_nodes(data)
-    requested=[core.compact(x,100) for x in (data.get('node_ids') or []) if isinstance(x,str)]
+    requested=[core.compact(x,100) for x in core.client_list(data.get('node_ids')) if isinstance(x,str)]
     requested=list(dict.fromkeys(x for x in requested if x in nodes))[:PLACEMENT_PRODUCTION_MAX]
     if not requested:raise ValueError('No hay temas válidos para la producción del diagnóstico.')
     # Tope en el SERVIDOR: un solo intento de generación por meta y diagnóstico; repetir la petición devuelve el lote existente y un tema nunca recibe un segundo item_id.

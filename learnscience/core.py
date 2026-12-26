@@ -155,6 +155,28 @@ def set_memory_for_tests(value):
 def compact(value, n=500):
     return str(value or '').strip()[:n]
 
+CLIENT_FORMAT_MSG = 'Los datos de esta acción no llegaron en el formato esperado; recarga la página e inténtalo de nuevo.'
+
+def client_list(value):
+    """Lista enviada por el cliente: vacío → []. Cualquier otra cosa que no sea lista es un error de entrada (400), no un TypeError (500)."""
+    if not value:
+        return []
+    if not isinstance(value, list):
+        raise ValueError(CLIENT_FORMAT_MSG)
+    return value
+
+def client_help_used(data):
+    """help_used llega del cliente: 0/1 válido; un tipo no numérico es un error de entrada, nunca un TypeError."""
+    raw = data.get('help_used')
+    if raw is None or raw is False or raw == '':
+        return 0
+    if isinstance(raw, bool):
+        return int(raw)
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise ValueError(CLIENT_FORMAT_MSG)
+
 def compact_rich(value, n=500):
     # rich_content_v1: SOLO para contenido generado por el modelo que se muestra al aprendiz (ver docs/rich_content_v1.md).
     return explore_expr.clip_rich(value, n)

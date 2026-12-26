@@ -141,8 +141,8 @@ def case_debrief(data):
 def case_close(data):
     """Lecciones para la próxima vez, basadas solo en lo que el aprendiz escribió. Las causas no confirmadas van como «posible»."""
     fields, related, profile = _context(data)
-    questions = [core.compact(x, CASE_DEBRIEF_LIMITS['question']) for x in (data.get('questions') or [])[:3] if isinstance(x, str)]
-    answers = [core.compact(x, CASE_DEBRIEF_LIMITS['answer']) for x in (data.get('answers') or [])[:3] if isinstance(x, str)]
+    questions = [core.compact(x, CASE_DEBRIEF_LIMITS['question']) for x in core.client_list(data.get('questions'))[:3] if isinstance(x, str)]
+    answers = [core.compact(x, CASE_DEBRIEF_LIMITS['answer']) for x in core.client_list(data.get('answers'))[:3] if isinstance(x, str)]
     if not any(questions):
         raise ValueError('Falta el debrief para cerrarlo.')
     prompt = ('Cierre de debrief de un caso real. Escribe de 2 a 4 lecciones para la próxima vez, de máximo 160 caracteres cada una. '

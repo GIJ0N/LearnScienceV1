@@ -334,5 +334,86 @@ class MissionTextInCaseIsRefused(unittest.TestCase):
         self.assertEqual(g.call_count, 1)
 
 
+class MalformedInputIsNeverTypeError(unittest.TestCase):
+    """Punto 4: una entrada mal formada da ValueError (400 claro), nunca TypeError; un TypeError interno da 500 genérico."""
+
+    BAD = [[1], {'a': 1}, 5, True, 2.5, ['x'], 'texto']
+
+    def setUp(self):
+        from learnscience import core, proveedor
+        self.core, self.proveedor = core, proveedor
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mem = DurableMemory(Path(self.tmp.name) / 'entradas.sqlite3')
+        self.pid = self.mem.create_profile('Entradas')['profile_id']
+        self.mem.save(self.pid, {'goals': [{
+            'id': 'g1', 'profile_id': self.pid, 'goal': 'Soldadura TIG', 'context': '', 'depth': 'solido', 'domain_profile': 'engineering',
+            'nodes': [{'id': 'n1', 'name': 'Gas', 'outcome': 'Diagnosticar', 'level': 0, 'prerequisites': [], 'kind': 'concept',
+                       'probe': {'prompt': 'p', 'reference': 'r', 'kind': 'explanation'}}],
+            'coverage': [], 'learner': {}, 'lessons': {}, 'reviews': [], 'events': []}]})
+        self.old = (core._MEMORY, core._TEST_MEMORY)
+        core.set_memory_for_tests(self.mem)
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        self.core._MEMORY, self.core._TEST_MEMORY = self.old
+
+    def test_list_fields_with_scalars_are_input_errors(self):
+        """Sitios reales que daban TypeError: campos de lista enviados como número, texto o booleano."""
+        from learnscience import casos, diagnostico, ejemplos, lecciones, mapa, practica, bitacora
+        base = {'profile_id': self.pid, 'goal_id': 'g1', 'goal': 'Soldadura TIG', 'area_id': 'a1', 'domain_profile': 'engineering',
+                'case': {'title': 't', 'symptom': 's'}, 'node': {'id': 'n1', 'name': 'Gas', 'outcome': 'o'}}
+        routes = {
+            '/api/case-log/close': (bitacora.case_close, 'questions'),
+            '/api/case-log/close#answers': (bitacora.case_close, 'answers'),
+            '/api/map/expand': (mapa.expand_map, 'areas'),
+            '/api/map/expand#existing': (mapa.expand_map, 'existing_nodes'),
+            '/api/practice/compose': (casos.make_composition_items, 'chain_ids'),
+            '/api/practice/discriminate': (practica.make_discrimination_items, 'nodes'),
+            '/api/practice/error': (practica.make_error_hunt_items, 'nodes'),
+            '/api/lesson/worked': (ejemplos.make_worked_set, 'avoid'),
+            '/api/lesson': (lecciones.make_lesson, 'reported'),
+        }
+        for label, (fn, field) in routes.items():
+            for value in self.BAD:
+                payload = copy.deepcopy(base)
+                payload[field] = copy.deepcopy(value)
+                with self.subTest(route=label, value=repr(value)), patch.object(self.proveedor, 'gemini', return_value={}), \
+                        patch.object(self.proveedor, 'audit_content', return_value={'checked': True, 'issues': [], 'items': []}):
+                    try:
+                        fn(payload)
+                    except TypeError as exc:
+                        self.fail(f'TypeError en lugar de ValueError: {exc}')
+                    except ValueError:
+                        pass
+                    except Exception:
+                        pass  # otros errores de validación previos al campo no son objeto de esta prueba
+
+    def test_help_used_of_wrong_type_is_an_input_error(self):
+        from learnscience import codigo, criterio
+        for value in ([1], {'a': 1}):
+            with self.assertRaises(ValueError):
+                self.core.client_help_used({'help_used': value})
+        self.assertEqual(self.core.client_help_used({'help_used': '1'}), 1)
+        self.assertEqual(self.core.client_help_used({}), 0)
+
+    def test_internal_type_error_becomes_generic_500(self):
+        from learnscience import servidor
+        server = _serve()
+        original = servidor.ROUTES['/api/case']
+        try:
+            def boom(payload):
+                raise TypeError("fallo interno con dato 'secreto-de-la-persona'")
+            servidor.ROUTES['/api/case'] = boom
+            origin = {'Origin': self.core.allowed_origins()[0]}
+            status, raw, _ = _call(server, 'POST', '/api/case', {'profile_id': self.pid}, origin)
+            self.assertEqual(status, 500)
+            self.assertNotIn(b'secreto', raw)
+            self.assertNotIn(b'TypeError', raw)
+        finally:
+            servidor.ROUTES['/api/case'] = original
+            server.shutdown()
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

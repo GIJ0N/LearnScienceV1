@@ -302,7 +302,7 @@ def answer_code_item(data):
     public, private = stored['public'], stored['private']
     kind = public['kind']
     shown, payload = _normalize_answer(kind, data)
-    help_used = 1 if int(data.get('help_used') or 0) > 0 else 0
+    help_used = 1 if core.client_help_used(data) > 0 else 0
     result = {'schema_version': CODE_VERSION, 'item_id': item_id, 'node_id': stored['node_id'], 'kind': kind, 'evaluator_version': CODE_EVALUATOR}
     if shown.get('unknown'):
         status, error, extra = 'UNKNOWN', 'none', {}

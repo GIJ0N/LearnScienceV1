@@ -325,7 +325,7 @@ def make_worked_set(data):
     memory_result=core.memory().relevant_memory(profile_id,goal_id,node_id,target_dimension or None,5)
     adaptation_mode,_reason,_depth=lecciones.lesson_adaptation(memory_result.get('attempts',[]),target_dimension or None)
     if adaptation_mode=='consolidate' and not learner_requested:return {'code':'WORKED_NOT_NEEDED','set':None}
-    avoid=[core.compact(x,600) for x in (data.get('avoid') or [])[:12] if isinstance(x,str)]
+    avoid=[core.compact(x,600) for x in core.client_list(data.get('avoid'))[:12] if isinstance(x,str)]
     lesson=(comun._case_goal(profile_id,goal_id).get('lessons') or {}).get(node_id)
     if isinstance(lesson,dict):avoid+=[core.compact(lesson[k]['prompt'],600) for k in ('check','guided','independent','integration') if isinstance(lesson.get(k),dict) and lesson[k].get('prompt')]
     avoid=[x for x in avoid if x]
