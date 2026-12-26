@@ -15,6 +15,7 @@ CASE_LABELS = (('title', 'Título'), ('symptom', 'Qué se observó'), ('context'
 
 
 MISSION_CASE_REFUSED = 'Este caso viene de una misión: no se envía a la IA.'
+MISSION_ECHO_REFUSED = 'Este caso repite algo que escribiste en una misión, y eso no se envía a la IA. Si quieres enviarlo, escribe esa parte con otras palabras.'
 
 
 def _from_mission(raw, goal):
@@ -37,7 +38,7 @@ def _echoes_mission(profile_id, fields):
         for mission in goal.get('missions') or []:
             if not isinstance(mission, dict):
                 continue
-            for key in ('predicted', 'plan', 'observed'):
+            for key in ('predicted', 'plan', 'observed', 'why'):
                 text = comun._norm_statement(mission.get(key))
                 if len(text) >= MISSION_ECHO_MIN:
                     texts.append(text)
@@ -62,7 +63,7 @@ def _context(data):
     if not fields['title'] or not fields['symptom']:
         raise ValueError('El caso necesita título y síntoma para pedir el debrief.')
     if _echoes_mission(profile_id, fields):
-        raise ValueError(MISSION_CASE_REFUSED)  # antes de cualquier llamada al modelo
+        raise ValueError(MISSION_ECHO_REFUSED)  # antes de cualquier llamada al modelo
     names = {n.get('id'): core.compact(n.get('name'), 90) for n in goal.get('nodes') or [] if isinstance(n, dict)}
     node_ids = []
     for node_id in raw.get('node_ids') if isinstance(raw.get('node_ids'), list) else []:

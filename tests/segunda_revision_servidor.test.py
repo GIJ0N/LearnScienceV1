@@ -326,6 +326,12 @@ class MissionTextInCaseIsRefused(unittest.TestCase):
                 self.bitacora.case_close(data)
         self.assertEqual(g.call_count, 0)
 
+    def test_echo_message_is_true_for_a_normal_case(self):
+        with self.assertRaises(ValueError) as caught:
+            self.bitacora.case_debrief(self._case(symptom=self.PLAN))
+        self.assertIn('repite', str(caught.exception))
+        self.assertNotIn('viene de una misión', str(caught.exception))
+
     def test_ordinary_case_still_gets_its_debrief(self):
         from learnscience import proveedor
         with patch.object(proveedor, 'gemini', return_value=self._questions()) as g:
@@ -438,6 +444,41 @@ class HealthReadsCounterUnderLock(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertIn(True, held)
             self.assertIn('calls_today', json.loads(raw))
+        finally:
+            server.shutdown()
+
+
+class SupervisionFixes(unittest.TestCase):
+    """Correcciones de la supervisión: lo que la persona ve y una descarga lenta."""
+
+    def test_whole_run_failure_reaches_the_person(self):
+        from learnscience import codigo
+        private = {'function': 'f', 'cases': [([1], 1), ([2], 2)], 'visible': 1}
+        for error in ('TIMEOUT', 'CRASHED'):
+            with patch.object(sandbox, 'run_cases', return_value={'ok': False, 'error': error, 'results': []}):
+                status, _, extra = codigo._grade_write(private, 'def f(x):\n    return x')
+            self.assertEqual((status, extra['run_error']), ('MISCONCEPTION', error))
+        web = (Path(app_legacy.__file__).resolve().parent / 'web' / '97-codigo.js').read_text(encoding='utf-8')
+        self.assertIn('r.run_error', web)
+
+    def test_slow_download_is_not_truncated_by_read_timeout(self):
+        import socket
+        import time
+        server = _serve()
+        body = 'x' * (24 * 1024 * 1024)  # más de lo que absorben los búferes del sistema
+        try:
+            with patch.object(app_legacy.Handler, 'timeout', 0.5), \
+                 patch.object(app_legacy.Handler, 'do_GET', lambda self: self.respond(200, body, 'text/plain')):
+                with socket.create_connection(server.server_address[:2], timeout=20) as client:
+                    client.sendall(b'GET / HTTP/1.0\r\nHost: localhost\r\n\r\n')
+                    time.sleep(1.5)  # mala señal: tarda más que el plazo de lectura
+                    received = 0
+                    while True:
+                        chunk = client.recv(1 << 20)
+                        if not chunk:
+                            break
+                        received += len(chunk)
+            self.assertGreaterEqual(received, len(body))
         finally:
             server.shutdown()
 

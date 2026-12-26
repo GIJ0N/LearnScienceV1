@@ -38,6 +38,9 @@ def _calls_today():
     with core.LOCK:
         return core.CALLS[date.today().isoformat()]
 
+SEND_TIMEOUT = 300
+BODY_TIMEOUT = 120
+
 class Handler(BaseHTTPRequestHandler):
     # Tiempo máximo de lectura del socket. Solo corta una lectura de cliente que se queda parada: el modelo responde
     # después de leer la petición, así que una respuesta lenta del modelo no se corta.
@@ -50,7 +53,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Security-Policy',"default-src 'self' 'unsafe-inline';connect-src 'self';base-uri 'none';frame-ancestors 'none'")
         self.send_header('X-Frame-Options','DENY')
         for name,value in headers:self.send_header(name,value)
-        self.end_headers();self.wfile.write(raw)
+        self._socket_time(SEND_TIMEOUT)  # con mala señal, una respuesta grande tarda más que el plazo de lectura
+        try:self.end_headers();self.wfile.write(raw)
+        finally:self._socket_time(self.timeout)
+    def _socket_time(self,seconds):
+        connection=getattr(self,'connection',None)
+        if connection is not None:connection.settimeout(seconds)
     def log_message(self,format,*args):
         # El token del calendario viaja en la ruta: es una credencial, no se escribe en la terminal.
         super().log_message(format,*[re.sub(r'/calendar/[^\s"?]+','/calendar/<oculto>.ics',a) if isinstance(a,str) else a for a in args])
@@ -160,6 +168,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/logout/all':self._logout(True);return
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<=5*1024*1024:raise ValueError('Solicitud vacía o demasiado grande.')
+            self._socket_time(BODY_TIMEOUT)  # el iPhone puede pausar una subida con mala señal
             try:payload=json.loads(self.rfile.read(size))
             except ValueError:raise ValueError('El cuerpo de la solicitud no es JSON válido.')
             core._CALL_CONTEXT.route=path

@@ -1390,3 +1390,9 @@ Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba qu
 `backup.request_background` (llamado desde `DurableMemory.save` cuando la memoria tiene `auto_backup`, que activa `core.memory()`) arranca una copia si la última tiene más de 24 h. Comparte la marca de una sola copia en curso con el arranque (`_claim`/`_release`), así que no hay duplicados ni dos archivos temporales iguales.
 
 `tests/backup_background.test.py` (Python, en CI): copia al guardar con copia vencida, sin copia si la última es reciente, ocho guardados seguidos sin duplicar, guardados en un hilo mientras la copia corre en otro (hay solape real: 13 a 70 guardados durante la copia en las ejecuciones probadas; el guardado más lento tardó unos 0,13 s con una base de 28 MB), arranque y guardado no a la vez, rotación, y memoria sin la marca no copia. Windows no se ha probado.
+
+### Supervisión del lote 6
+- Una copia fallida espera una hora antes de reintentar (`tests/backup_background.test.py`).
+- El rechazo por texto repetido de una misión dice lo que pasa. Es una barrera contra copias textuales, no una garantía: la garantía es la marca de origen.
+- «Tardó demasiado» y «se cerró de golpe» llegan a la pantalla (`run_error`).
+- El envío de respuestas tiene su propio plazo (300 s) y la subida del cuerpo, 120 s; 30 s queda para el resto de la lectura.

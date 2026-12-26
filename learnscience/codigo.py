@@ -284,7 +284,9 @@ def _grade_write(private, code):
     total = len(private['cases'])
     status = 'CORRECT' if passed == total else 'MISCONCEPTION'
     return status, ('none' if status == 'CORRECT' else 'application'), {'passed': passed, 'total': total, 'visible_results': rows,
-                                                                       'hidden_count': total - private['visible'], 'code_cases': total}
+                                                                       'hidden_count': total - private['visible'], 'code_cases': total,
+                                                                       # El fallo de la ejecución entera no trae casos: se dice aparte para que la persona sepa qué pasó.
+                                                                       'run_error': run.get('error') if not results and run.get('error') in ('TIMEOUT', 'CRASHED') else None}
 
 
 def answer_code_item(data):

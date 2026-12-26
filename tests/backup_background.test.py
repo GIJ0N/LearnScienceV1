@@ -58,6 +58,21 @@ class BackgroundBackup(unittest.TestCase):
         self.assertTrue(backup.integrity_ok(self.dir / self.backups()[0]))
         self.assertEqual(self.tmp_files(), [], 'no quedan archivos a medias')
 
+    # Una copia que falla no se reintenta en cada guardado: espera una hora.
+    def test_failed_backup_waits_before_retrying(self):
+        calls = []
+        def broken(*args, **kwargs):
+            calls.append(1)
+            return False
+        with patch.object(backup, 'integrity_ok', broken):
+            for _ in range(5):
+                self.memory.save(self.profile, {'goals': []})
+                self.assertTrue(wait_idle())
+        self.assertEqual(len(calls), 1, 'un solo intento aunque haya cinco guardados')
+        later = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=backup.RETRY_AFTER_FAILURE_SECONDS + 5)
+        self.assertTrue(backup.request_background(self.db, later), 'pasada la hora, vuelve a intentarlo')
+        self.assertTrue(wait_idle())
+
     # 2. Con copia reciente, guardar no crea nada.
     def test_save_does_nothing_when_last_backup_is_recent(self):
         self.memory.save(self.profile, {'goals': []})

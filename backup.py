@@ -212,11 +212,20 @@ def run_startup_backup(db_path, now=None):
         return None
 
 
+RETRY_AFTER_FAILURE_SECONDS = 3600
+
+
+def _failed_recently(now=None):
+    # Una copia que falla (disco casi lleno, base dañada) no se reintenta en cada guardado: ocuparía el espacio que el guardado necesita.
+    moment = (now or datetime.datetime.now(datetime.timezone.utc)).timestamp()
+    return _last_attempt.get("result") == "failed" and 0 <= moment - (_last_attempt.get("at") or 0) < RETRY_AFTER_FAILURE_SECONDS
+
+
 def request_background(db_path, now=None):
     """backup_background_v1: llamado al guardar. Si la última copia tiene más de 24 h y no hay otra en curso, arranca
     una copia en un hilo daemon y devuelve True. No espera ni lanza excepciones hacia el guardado."""
     try:
-        if not _claim():
+        if _failed_recently(now) or not _claim():
             return False
         try:
             directory = backup_dir(db_path)
