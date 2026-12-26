@@ -104,6 +104,7 @@ node tests/worked_examples.test.js
 node tests/open_answer_trust.test.js
 node tests/daily_session.test.js
 node tests/daily_next.test.js
+node tests/learn_block_v1.test.js
 node tests/discrimination_daily.test.js
 python tests/expert_profile_backend.test.py
 node tests/expert_profile.test.js
@@ -1349,3 +1350,24 @@ Antes: en la enseñanza directa con prerrequisito no firme («Primero conviene: 
 `tests/seguir_otro_tema_primero.test.js` (Node, en CI): cuatro casos (prerrequisito con y sin otro tema; explicación agotada con y sin otro tema). Comprueba que no se crea evidencia, que el tema queda continuado y no reabierto, y que la pantalla de cierre (`.session-close`) aparece solo cuando no queda otro tema. Falla con el `app.js` anterior (verificado) y pasa con el cambio. Los tests relacionados (`daily_turn_callers`, `direct_teaching`, `teaching_ladder`, `lote2f_no_se`, `lote2f_cierre`, `visit_closure`, `session_close`, `stuck_exits`, `daily_next`, `teaching_before_plan`) y `browser_otro_tema` pasan.
 
 Límite de tamaño: `web/40-ensenanza-repaso.js` queda en 40 459 bytes (límite 40 960).
+
+## Lote 6, punto 1: browser_days en rojo (repaso fallado con otro vencido)
+
+Causa comprobada: el paso «hasta el cierre» del recorrido 9b tenía dos rutas posibles según el estado de la visita. En la ruta buena se cuentan 20 toques (el toque 20 es «Seguir con otro tema», con el aviso «Por hoy llegamos al límite»). En la ruta mala se cuentan 23: después del toque 19 vuelve a aparecer la pregunta de repaso «En un lote nuevo…» (toques 20 y 21), aparece «Preparando evidencia adicional», y el bloque de aprendizaje pide sus respuestas completas con «Continuar la ruta con pendientes visibles» y «Seguir» de cierre de tema (toques 22 y 23). Es el mismo recorrido; cambia el estado previo del tema en la visita. Lo que no está demostrado todavía: qué registro concreto del perfil produce la repetición de la pregunta de repaso.
+
+Medidas (recuento de clics del usuario desde la carga de la página, con el registro por clic del propio test):
+- Local, sin carga: 10 de 10 ejecuciones con 20 toques.
+- Con fuente DejaVu (FONTCONFIG) y dos procesos de CPU en segundo plano: 2 de 18 ejecuciones con 23 toques (la primera serie y la segunda); el resto, 20.
+- El registro de cada clic (botón, pantalla y avisos de #status) y de las llamadas de repaso, enseñanza, evaluación y guardado queda en la salida del test cuando la medida falla.
+
+Cambio de producto (decisión de producto del coordinador de la revisión; web/85 y web/87): después de una enseñanza, la sesión ya gastó su tiempo. Si hoy un repaso falló y pasó por enseñanza directa o reparación (un intento fallado con `pass=false` en `reviews[].history` desde el inicio de la sesión), el bloque «Siguiente paso de la ruta» termina con la primera respuesta calificada desde que empezó. UNKNOWN no cuenta. Si esa respuesta falla, su explicación va antes del cierre, porque la enseñanza abierta bloquea el plan. Sin enseñanza previa siguen siendo tres respuestas. Además, el «Repaso hecho» que solo tenía «Seguir» no se muestra si el plan de hoy tiene otro bloque pendiente; el repaso y su próxima fecha quedan en Hoy. No cambian evidencia, repasos ni cobertura.
+
+Pruebas:
+- `tests/learn_block_v1.test.js` (Node, en CI): con repaso fallado hoy, una respuesta calificada cierra el bloque con tema fresco y con respuestas anteriores del mismo tema; UNKNOWN no cuenta; sin fallo, tres respuestas. Comprobado: sin la regla nueva falla en el primer caso.
+- `tests/browser_days.test.js`: el registro por clic se imprime siempre en el caso 9b. Tras el cambio, 9b mide 16 toques en la ejecución local. El estado previo malo no se fija a propósito: no se pudo reproducir el perfil exacto de la ruta de 23 toques, así que el margen se mide en el recorrido real bajo carga, no en un estado sembrado.
+
+Límite: no se han validado Gemini real, Windows ni Safari.
+
+## Lote 6, punto 14: acciones de CI con Node 24
+
+`actions/checkout@v5` (runs.using node24, comprobado en su action.yml), `actions/setup-node@v5` (paso a Node 24 según sus notas de versión) y `actions/setup-python@v6` (paso a Node 24 según sus notas de versión). Se mantiene el fijado por etiqueta de versión que ya usaba el workflow. `node-version: 22.x` del entorno de pruebas no cambia.

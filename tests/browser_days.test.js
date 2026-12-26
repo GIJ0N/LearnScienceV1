@@ -95,10 +95,31 @@ function medir(nombre) { medida = nombre; medidas[nombre] = { toques: 0, llamada
 function marcarPaso(nombre) { paso = nombre; if (medida) medidas[medida].pasos[nombre] = 0; }
 // Cuenta los clics del usuario (confiables, isTrusted) de toda la página; los toques de tap() son solo una parte.
 async function observar_toques(page) {
-  await page.addInitScript(() => { window.__toques = 0; document.addEventListener('click', e => { if (e.isTrusted) window.__toques++; }, true); });
+  // Registro de cada clic del usuario: botón o campo tocado y el título visible de la pantalla. Sirve para ver de dónde sale un toque de más.
+  await page.addInitScript(() => {
+    window.__toques = 0; window.__log = [];
+    document.addEventListener('click', e => {
+      if (!e.isTrusted) return;
+      window.__toques++;
+      const b = e.target.closest('button,textarea,input,a,[role=button]');
+      const quien = b ? (b.tagName.toLowerCase() + (b.classList.contains('quiet') ? '.quiet' : '') + ' «' + (b.textContent || b.getAttribute('placeholder') || '').trim().slice(0, 40) + '»') : e.target.tagName.toLowerCase();
+      const titulo = [...document.querySelectorAll('h1,h2,h3')].find(h => h.getClientRects().length);
+      window.__log.push(window.__toques + '. ' + quien + ' | pantalla: ' + (titulo ? titulo.textContent.trim().slice(0, 40) : '-'));
+    }, true);
+    // Avisos de la app (#status): cada cambio de texto queda en el registro, para ver si un repaso se reutilizó o falló.
+    document.addEventListener('DOMContentLoaded', () => {
+      const st = document.getElementById('status');
+      if (st) new MutationObserver(() => window.__log.push('   aviso: ' + st.textContent.trim().slice(0, 90))).observe(st, { childList: true, characterData: true, subtree: true });
+    });
+  });
 }
 async function cerrarMedida(page) {
-  if (medida) medidas[medida].toques_totales = await page.evaluate(() => window.__toques || 0).catch(() => null);
+  if (medida) {
+    medidas[medida].toques_totales = await page.evaluate(() => window.__toques || 0).catch(() => null);
+    medidas[medida].detalle = await page.evaluate(() => window.__log || []).catch(() => []);
+    if (medidas[medida].errores) medidas[medida].detalle.push('respuestas con error: ' + medidas[medida].errores.join(', '));
+    if (medidas[medida].red) medidas[medida].detalle.push('red (sin reloj del clic): ' + medidas[medida].red.join(' | '));
+  }
   medida = null;
 }
 function observar(page) {
@@ -106,6 +127,21 @@ function observar(page) {
   page.on('request', r => {
     const u = new URL(r.url());
     if (medida && u.pathname.startsWith('/api/') && r.method() === 'POST') medidas[medida].llamadas[u.pathname] = (medidas[medida].llamadas[u.pathname] || 0) + 1;
+  });
+  const RED = /^\/api\/(review|brief\/refill|evaluate|confirmation|profile\/save)$/;
+  const t0 = Date.now();
+  page.on('request', r => {
+    const u = new URL(r.url());
+    if (medida && RED.test(u.pathname) && r.method() === 'POST') {
+      let cuerpo = ''; try { const j = JSON.parse(r.postData() || '{}'); cuerpo = (j.concept || j.goal_id || j.node_id || (j.store ? 'store' : '')) + ''; } catch {}
+      medidas[medida].red = [...(medidas[medida].red || []), '  → ' + (Date.now() - t0) + ' ms ' + u.pathname + ' ' + cuerpo.slice(0, 40)];
+    }
+  });
+  page.on('response', async r => {
+    const u = new URL(r.url());
+    if (!medida) return;
+    if (u.pathname.startsWith('/api/') && r.status() >= 400) medidas[medida].errores = [...(medidas[medida].errores || []), r.status() + ' ' + u.pathname];
+    if (RED.test(u.pathname) && r.request().method() === 'POST') medidas[medida].red = [...(medidas[medida].red || []), '  ← ' + (Date.now() - t0) + ' ms ' + r.status() + ' ' + u.pathname];
   });
 }
 async function tap(locator) {
@@ -641,7 +677,9 @@ async function main() {
       await waitVisible(page.locator('.session-close'), 'repaso fallado y otro vencido: cierre', 25000);
       await cerrarMedida(page);
       const toques = medidas[MEDIDA_9B].toques_totales;
-      assert.ok(typeof toques === 'number' && toques <= 20, MEDIDA_9B + ': ' + toques + ' toques hasta el cierre (máximo 20)');
+      const detalle = (medidas[MEDIDA_9B].detalle || []).join('\n    ');
+      console.log('detalle ' + MEDIDA_9B + ':\n    ' + detalle);
+      assert.ok(typeof toques === 'number' && toques <= 20, MEDIDA_9B + ': ' + toques + ' toques hasta el cierre (máximo 20)\n    ' + detalle);
       registro.push('9b: repaso fallado con otro vencido: ' + toques + ' toques hasta el cierre (máximo 20)');
       await ctx.close();
     }
