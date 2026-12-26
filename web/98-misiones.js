@@ -112,7 +112,7 @@ function missionPredictScreen(box,goal,rec){
   const copy=missionCopy(goal,rec.place,rec.mission);const instr=[para(copy.text)];if(copy.trabajo)instr.push(para(MISSION_WORKPLACE_TEXT));
   // Las cajas empiezan con una fila y crecen con el texto (como el caso rápido): la pantalla cabe sin perder lo que se escribe.
   const grow=ta=>{if(ta.style&&ta.scrollHeight){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}};
-  for(const ta of [plan,predict]){ta.rows=1;if(ta.style)ta.style.minHeight='64px';ta.addEventListener('input',()=>grow(ta))}
+  for(const ta of [plan,predict]){ta.rows=1;if(ta.style)ta.style.minHeight='48px';ta.addEventListener('input',()=>grow(ta))}
   const ask=t=>{const q=para(t);if(q.style)q.style.margin='4px 0 0';return q};for(const ta of [plan,predict])if(ta.style)ta.style.margin='6px 0';
   box.append(...instr,ask(rec.mission.plan_q),plan,ask(rec.mission.predict_q),predict);
   for(const ta of [plan,predict])grow(ta);
@@ -164,7 +164,7 @@ function missionPage(){
   // lote 3d 9: «Esto está mal» en una misión reporta la misión (no una lección): el tipo es «mission» y el texto, su instrucción.
   const src=rec?rec.mission:missionUI.offer?.mission||null;
   const act={kind:'mission',node_id:rec?rec.node_id:(missionUI.offer?.node_id||missionTopic(goal)?.id||null),excerpt:src?String(src.observe||''):''};
-  const box=studyBlock(goal,missionLabel(rec?rec.place:missionPlace(goal)),act);
+  const box=studyBlock(goal,missionLabel(rec?rec.place:missionPlace(goal)),act);box.classList?.add('mission-panel');
   if(missionUI.step==='place'){missionPlaceScreen(box,goal);return}
   if(missionUI.step==='offer'){
     if(!missionUI.offer&&!missionUI.loading&&!missionUI.failed){missionUI.loading=true;missionLoadOffer(goal)}
