@@ -12,6 +12,7 @@ import sqlite3
 import threading
 import time
 import uuid
+import backup
 import explore_expr
 from contextlib import contextmanager
 from pathlib import Path
@@ -854,10 +855,12 @@ def _question_for(goal, event):
 
 
 class DurableMemory:
-    def __init__(self, path=None):
+    def __init__(self, path=None, auto_backup=False):
         self.path = database_path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        # backup_background_v1: el servidor activa la copia diaria al guardar; las pruebas y usos internos no.
+        self.auto_backup = bool(auto_backup)
         self.initialize()
 
     @contextmanager
@@ -1841,6 +1844,9 @@ class DurableMemory:
             db.execute("UPDATE profiles SET updated_at=? WHERE profile_id=?", (now, profile_id))
             db.execute("DELETE FROM attempts WHERE profile_id=?", (profile_id,))
             db.executemany("INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        if self.auto_backup:
+            # Fuera del bloqueo y de la transacción: la copia (si toca) corre en otro hilo y nunca retrasa ni hace fallar el guardado.
+            backup.request_background(self.path)
         return {"saved": True, "revision": revision, "updated_at": now, "counts": counts}
 
     def set_preferences(self, profile_id, preferences):

@@ -1371,3 +1371,9 @@ Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba qu
 `learnscience/rapida.py`: un candado por perfil y meta. Una recarga que encuentra el candado ocupado no llama al modelo y responde `skipped: 'en_curso'`. El cálculo de la reserva (ready, sin llamar, sin límite) ocurre también dentro del candado, así dos recargas no ven la misma reserva vacía. `memory_store.save_brief_items(..., limit=BRIEF_MAX)` cuenta las preguntas abiertas y solo inserta lo que cabe, en la misma transacción `BEGIN IMMEDIATE`.
 
 `tests/brief_refill_concurrency.test.py` (Python, en CI): dos hilos reales con barrera y un modelo que tarda 0,4 s: una sola llamada al modelo; con dos abiertas, dos recargas no pasan de 12 (antes: 14 abiertas y dos llamadas); el guardado no supera el límite dentro de la transacción. Vistas fallar antes del cambio.
+
+## Copias en segundo plano al guardar (lote 6, punto 10)
+
+`backup.request_background` (llamado desde `DurableMemory.save` cuando la memoria tiene `auto_backup`, que activa `core.memory()`) arranca una copia si la última tiene más de 24 h. Comparte la marca de una sola copia en curso con el arranque (`_claim`/`_release`), así que no hay duplicados ni dos archivos temporales iguales.
+
+`tests/backup_background.test.py` (Python, en CI): copia al guardar con copia vencida, sin copia si la última es reciente, ocho guardados seguidos sin duplicar, guardados en un hilo mientras la copia corre en otro (hay solape real: 13 a 70 guardados durante la copia en las ejecuciones probadas; el guardado más lento tardó unos 0,13 s con una base de 28 MB), arranque y guardado no a la vez, rotación, y memoria sin la marca no copia. Windows no se ha probado.

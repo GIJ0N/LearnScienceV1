@@ -439,3 +439,6 @@ jobs:
 
       - name: Run brief refill concurrency tests (real threads, one model call, limit)
         run: python tests/brief_refill_concurrency.test.py
+
+      - name: Run background backup tests (save-triggered, one flight, real threads)
+        run: python tests/backup_background.test.py

@@ -143,7 +143,7 @@ def facade_patch(name):
 
 def memory():
     global _MEMORY
-    if _MEMORY is None:_MEMORY=DurableMemory()
+    if _MEMORY is None:_MEMORY=DurableMemory(auto_backup=True)
     return _MEMORY
 
 def set_memory_for_tests(value):
