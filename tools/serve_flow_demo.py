@@ -901,6 +901,20 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
                 'evidence_fields': [{'id': 'mediciones', 'label': 'Mediciones en micras (tres puntos)'}, {'id': 'comparacion', 'label': 'Qué pasó frente a tu predicción'}],
                 'safety_note': 'Trabaja con guantes y en un área ventilada.',
                 'success_criteria': 'Tres mediciones anotadas y una comparación con la predicción.'}
+    # Lote 4 (recorrido, semilla 206): caso práctico («Registrar un caso» con paquete de caso): un caso con una etapa y criterios.
+    if schema is autentico.CASE_SCHEMA:
+        return {'title': 'Una capa con piel de naranja a la salida del horno',
+                'situation': 'En la línea sale una capa de polvo con textura de piel de naranja tras el curado.',
+                'data': [{'label': 'Temperatura de curado', 'value': '180 °C durante 20 min'}, {'label': 'Espesor medido', 'value': '65 micras'}],
+                'irrelevant_labels': ['Color del turno'],
+                'ambiguity': 'No hay registro de la carga electrostática de la pieza.',
+                'stages': [{'kind': 'diagnosis', 'prompt': '¿Qué revisarías primero y por qué?',
+                            'criteria': [{'id': 'causa', 'label': 'Causa probable', 'description': 'Nombra una causa posible con su razón.', 'typical_errors': 'Culpar al color del turno.', 'node_id': ''}],
+                            'model_answer': 'Revisaría el curado y el espesor: una capa demasiado fina o un curado irregular dejan piel de naranja.',
+                            'commentary': 'Los datos del turno no explican la textura.'}],
+                'citations': []}
+    if schema is autentico.CASE_GRADE_SCHEMA:
+        return {'criteria': [{'id': 'causa', 'verdict': 'MET', 'quote': '', 'comment': 'Nombra una causa posible.'}], 'feedback': 'Tu análisis recoge una causa posible.'}
     # Lote 2f 13: el mensaje dice qué esquema falta (nombre del esquema en su módulo), para cubrirlo sin adivinar.
     nombre = next((f'{m.__name__}.{k}' for m in (practica, reparacion, diagnostico, autentico, core) for k, v in vars(m).items() if v is schema and k.endswith('SCHEMA')), 'desconocido')
     raise ValueError('DEMO: esta operación no está en el simulador del recorrido (esquema ' + nombre + '); no se llamó a ningún proveedor.')
