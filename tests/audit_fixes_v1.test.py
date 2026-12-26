@@ -85,10 +85,10 @@ class GoalRelationLabels(unittest.TestCase):
 
 class DashboardTools(unittest.TestCase):
     def test_motor_card_is_conditional_and_tools_are_folded(self):
-        src = part('85-sesion-diaria.js')
+        src = part('88-hoy-camino.js')  # lote 1b: las herramientas viven en Más (masView)
         self.assertIn("goal.domain_profile==='motor'", src)
-        self.assertIn("'Más herramientas'", src)
-        self.assertIn("['engineering','science'].includes(domainProfileOf(goal))", src)
+        self.assertIn("'Ajustes y cuenta'", src)  # lote 1b: las herramientas viven en Más
+        # lote 1b: Más lista todas las herramientas; ya no se pliegan según el perfil (ver docs/validation.md).
         self.assertIn("min.setAttribute('inputmode','decimal')", part('97-motor.js'))
 
 

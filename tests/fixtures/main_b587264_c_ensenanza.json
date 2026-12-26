@@ -1,0 +1,354 @@
+{
+  "fixture": "main_b587264_c_ensenanza",
+  "source": {
+    "ref": "origin/main",
+    "sha": "b587264694c395ea7319dd0d15524b743d35e5e0",
+    "generator": "tools/gen_main_fixtures.js"
+  },
+  "profile_id": "perfil-sintetico-c",
+  "store": {
+    "goals": [
+      {
+        "id": "goal-c",
+        "profile_id": "perfil-sintetico-c",
+        "goal": "Pintura",
+        "nodes": [
+          {
+            "id": "n1",
+            "name": "Espesor de película",
+            "level": 0,
+            "prerequisites": [],
+            "outcome": "Explicar el espesor",
+            "probe": {
+              "prompt": "¿Qué controla el espesor de película?",
+              "kind": "explanation",
+              "reference": "La cobertura y el curado",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            }
+          }
+        ],
+        "learner": {},
+        "reviews": [],
+        "events": [
+          {
+            "type": "EVIDENCE",
+            "evidence_id": "fail-c",
+            "attempt_id": "att-c1",
+            "activity_id": "act-c",
+            "node_id": "n1",
+            "phase": "INDEPENDENT",
+            "result": "MISCONCEPTION",
+            "status": "MISCONCEPTION",
+            "is_independent": false,
+            "help_used": 0,
+            "observed_dimensions": [
+              "conceptual"
+            ],
+            "answer": "La carga de la pistola",
+            "question": {
+              "prompt": "¿Qué controla el espesor de película?",
+              "reference": "La cobertura y el curado",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "activity_id": "act-c"
+            },
+            "timestamp": 1798149600000,
+            "evidence_role": "learning",
+            "evaluator_trust": "deterministic",
+            "evaluator_version": "local-production-v1",
+            "production_kind": "explanation",
+            "purpose": "practice"
+          },
+          {
+            "type": "DIRECT_TEACHING",
+            "node_id": "n1",
+            "phase": "INDEPENDENT",
+            "source_attempt_id": "att-c1",
+            "at": 1798221600000
+          }
+        ],
+        "coverage": [
+          {
+            "id": "n1",
+            "name": "Espesor de película",
+            "status": "UNKNOWN",
+            "confidence": 0,
+            "dimensions": [
+              {
+                "id": "conceptual",
+                "name": "Concepto",
+                "required": true,
+                "status": "UNKNOWN",
+                "evidence": []
+              }
+            ]
+          }
+        ],
+        "lessons": {
+          "n1": {
+            "explanation": "Espesor de película: El espesor es la altura de la capa curada.",
+            "example": "Ejemplo sintético de Espesor de película.",
+            "common_error": "Confundir el orden de los pasos en Espesor de película.",
+            "check": {
+              "prompt": "¿Qué idea de Espesor de película confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Espesor de película con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "¿Qué controla el espesor de película?",
+              "reference": "La cobertura y el curado",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "activity_id": "act-c"
+            },
+            "integration": {
+              "prompt": "Combina Espesor de película con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          }
+        },
+        "session": {
+          "mode": "INDEPENDENT",
+          "node": "n1",
+          "stack": [],
+          "tries": 0,
+          "hints": 0,
+          "ladder": {
+            "n1|¿Qué controla el espesor de película?": {
+              "rung": 0,
+              "avoid": [],
+              "via": null,
+              "model_shown": false
+            }
+          },
+          "direct_prompts": [
+            "n1|¿Qué controla el espesor de película?"
+          ],
+          "direct": {
+            "version": "direct_teaching_v1",
+            "node_id": "n1",
+            "phase": "INDEPENDENT",
+            "question_prompt": "¿Qué controla el espesor de película?",
+            "source_attempt_id": "att-c1",
+            "stage": 0,
+            "question": {
+              "prompt": "¿Qué controla el espesor de película?",
+              "reference": "La cobertura y el curado",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "activity_id": "act-c"
+            },
+            "trigger": "repair_partial",
+            "misconception": "Confunde el espesor con el color",
+            "reason": null,
+            "rung": 1,
+            "status": "pending",
+            "avoid": []
+          }
+        },
+        "contextStack": []
+      }
+    ],
+    "active": "goal-c"
+  },
+  "local_storage": {},
+  "validated_by_main": {
+    "active": "goal-c",
+    "goal_relations": [],
+    "goals": [
+      {
+        "contextStack": [],
+        "coverage": [
+          {
+            "confidence": 0,
+            "dimensions": [
+              {
+                "evidence": [],
+                "id": "conceptual",
+                "name": "Concepto",
+                "required": true,
+                "status": "UNKNOWN"
+              }
+            ],
+            "id": "n1",
+            "name": "Espesor de película",
+            "status": "UNKNOWN"
+          }
+        ],
+        "events": [
+          {
+            "activity_id": "act-c",
+            "answer": "La carga de la pistola",
+            "attempt_id": "att-c1",
+            "evaluator_trust": "deterministic",
+            "evaluator_version": "local-production-v1",
+            "evidence_id": "fail-c",
+            "evidence_role": "learning",
+            "help_used": 0,
+            "is_independent": false,
+            "node_id": "n1",
+            "observed_dimensions": [
+              "conceptual"
+            ],
+            "phase": "INDEPENDENT",
+            "production_kind": "explanation",
+            "profile_id": "perfil-sintetico-c",
+            "purpose": "practice",
+            "question": {
+              "activity_id": "act-c",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué controla el espesor de película?",
+              "reference": "La cobertura y el curado"
+            },
+            "result": "MISCONCEPTION",
+            "status": "MISCONCEPTION",
+            "timestamp": 1798149600000,
+            "type": "EVIDENCE"
+          },
+          {
+            "at": 1798221600000,
+            "node_id": "n1",
+            "phase": "INDEPENDENT",
+            "profile_id": "perfil-sintetico-c",
+            "source_attempt_id": "att-c1",
+            "type": "DIRECT_TEACHING"
+          }
+        ],
+        "goal": "Pintura",
+        "id": "goal-c",
+        "learner": {},
+        "lessons": {
+          "n1": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Espesor de película confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Espesor de película.",
+            "example": "Ejemplo sintético de Espesor de película.",
+            "explanation": "Espesor de película: El espesor es la altura de la capa curada.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Espesor de película con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "activity_id": "act-c",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué controla el espesor de película?",
+              "reference": "La cobertura y el curado"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Espesor de película con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          }
+        },
+        "nodes": [
+          {
+            "id": "n1",
+            "level": 0,
+            "name": "Espesor de película",
+            "outcome": "Explicar el espesor",
+            "prerequisites": [],
+            "probe": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué controla el espesor de película?",
+              "reference": "La cobertura y el curado"
+            }
+          }
+        ],
+        "profile_id": "perfil-sintetico-c",
+        "reviews": [],
+        "session": {
+          "direct": {
+            "avoid": [],
+            "misconception": "Confunde el espesor con el color",
+            "node_id": "n1",
+            "phase": "INDEPENDENT",
+            "question": {
+              "activity_id": "act-c",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué controla el espesor de película?",
+              "reference": "La cobertura y el curado"
+            },
+            "question_prompt": "¿Qué controla el espesor de película?",
+            "reason": null,
+            "rung": 1,
+            "source_attempt_id": "att-c1",
+            "stage": 0,
+            "status": "pending",
+            "trigger": "repair_partial",
+            "version": "direct_teaching_v1"
+          },
+          "direct_prompts": [
+            "n1|¿Qué controla el espesor de película?"
+          ],
+          "hints": 0,
+          "ladder": {
+            "n1|¿Qué controla el espesor de película?": {
+              "avoid": [],
+              "model_shown": false,
+              "rung": 0,
+              "via": null
+            }
+          },
+          "mode": "INDEPENDENT",
+          "node": "n1",
+          "profile_id": "perfil-sintetico-c",
+          "stack": [],
+          "tries": 0
+        }
+      }
+    ],
+    "profile_id": "perfil-sintetico-c",
+    "schema_version": 5
+  }
+}

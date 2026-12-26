@@ -1,0 +1,617 @@
+{
+  "fixture": "main_b587264_a_reparacion",
+  "source": {
+    "ref": "origin/main",
+    "sha": "b587264694c395ea7319dd0d15524b743d35e5e0",
+    "generator": "tools/gen_main_fixtures.js"
+  },
+  "profile_id": "perfil-sintetico-a",
+  "store": {
+    "goals": [
+      {
+        "id": "goal-a",
+        "profile_id": "perfil-sintetico-a",
+        "goal": "Álgebra",
+        "nodes": [
+          {
+            "id": "n1",
+            "name": "Operaciones inversas",
+            "outcome": "Aislar variables",
+            "prerequisites": [],
+            "kind": "procedure",
+            "probe": {
+              "prompt": "¿Qué operación deshace sumar cinco?",
+              "reference": "Restar cinco",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            }
+          },
+          {
+            "id": "n2",
+            "name": "Ecuaciones",
+            "outcome": "Resolver ecuaciones",
+            "prerequisites": [
+              "n1"
+            ],
+            "kind": "procedure",
+            "probe": {
+              "prompt": "Resuelve 2x + 3 = 7",
+              "reference": "x = 2",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            }
+          }
+        ],
+        "coverage": [
+          {
+            "id": "n2",
+            "name": "Ecuaciones",
+            "kind": "procedure",
+            "priority": "important",
+            "prerequisites": [
+              "n1"
+            ],
+            "contexts": [],
+            "status": "UNKNOWN",
+            "confidence": 0,
+            "last_evidence": null,
+            "dimensions": [
+              {
+                "id": "conceptual",
+                "name": "Comprensión",
+                "required": true,
+                "status": "UNKNOWN",
+                "evidence": []
+              },
+              {
+                "id": "direct_application",
+                "name": "Aplicación",
+                "required": true,
+                "status": "UNKNOWN",
+                "evidence": []
+              }
+            ],
+            "updates": []
+          }
+        ],
+        "learner": {},
+        "reviews": [],
+        "lessons": {
+          "n1": {
+            "explanation": "Operaciones inversas: Se deshace cada operación en orden inverso.",
+            "example": "Ejemplo sintético de Operaciones inversas.",
+            "common_error": "Confundir el orden de los pasos en Operaciones inversas.",
+            "check": {
+              "prompt": "¿Qué idea de Operaciones inversas confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Operaciones inversas con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Aplica Operaciones inversas a un caso nuevo.",
+              "reference": "Resultado del caso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "integration": {
+              "prompt": "Combina Operaciones inversas con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          },
+          "n2": {
+            "explanation": "Ecuaciones: Se despeja la incógnita.",
+            "example": "Ejemplo sintético de Ecuaciones.",
+            "common_error": "Confundir el orden de los pasos en Ecuaciones.",
+            "check": {
+              "prompt": "¿Qué idea de Ecuaciones confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Ecuaciones con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Resuelve 2x + 3 = 7",
+              "reference": "x = 2",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "activity_id": "parent-activity"
+            },
+            "integration": {
+              "prompt": "Combina Ecuaciones con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          }
+        },
+        "events": [
+          {
+            "type": "EVIDENCE",
+            "evidence_id": "evidence-parent",
+            "attempt_id": "attempt-parent",
+            "activity_id": "parent-activity",
+            "node_id": "n2",
+            "phase": "INDEPENDENT",
+            "result": "PARTIAL",
+            "status": "PARTIAL",
+            "error_type": "prerequisite",
+            "help_used": 0,
+            "answer": "Sumé tres",
+            "observed_dimensions": [],
+            "timestamp": 1798128000000
+          },
+          {
+            "type": "REPAIR_EPISODE_OPENED",
+            "episode_id": "repair-381d4cff-12f4-4d68-81ed-1404409561a7",
+            "parent_attempt_id": "attempt-parent",
+            "parent_node_id": "n2",
+            "decision": "PREREQUISITE",
+            "at": 1798221600000
+          }
+        ],
+        "repairEpisodes": [
+          {
+            "episode_id": "repair-381d4cff-12f4-4d68-81ed-1404409561a7",
+            "parent_activity_id": "parent-activity",
+            "parent_attempt_id": "attempt-parent",
+            "parent_node_id": "n2",
+            "parent_question": {
+              "prompt": "Resuelve 2x + 3 = 7",
+              "reference": "x = 2",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "activity_id": "parent-activity"
+            },
+            "parent_response": "Sumé tres",
+            "parent_evaluation": {
+              "status": "PARTIAL",
+              "error_type": "prerequisite",
+              "feedback": "Revisa la operación inversa"
+            },
+            "parent_help_used": 0,
+            "parent_context_snapshot": {
+              "mode": "INDEPENDENT",
+              "node": "n2",
+              "stack": [],
+              "stage": "teach",
+              "tries": 0
+            },
+            "plan_version": "repair_teaching_v2",
+            "suspected_gaps": [
+              {
+                "gap_id": "gap-inverse",
+                "node_id": "n1",
+                "concept": "Operaciones inversas",
+                "reason": "Confundió la operación inversa",
+                "motivating_evidence": "Sumó en vez de restar",
+                "confidence": 0.9,
+                "status": "SUSPECTED"
+              }
+            ],
+            "diagnostic_checks": [
+              {
+                "gap_id": "gap-inverse",
+                "question": {
+                  "prompt": "¿Qué operación deshace sumar cinco?",
+                  "reference": "Restar cinco",
+                  "kind": "explanation",
+                  "observable_dimensions": [
+                    "conceptual"
+                  ],
+                  "activity_id": "activity-836ad8e8-1fbf-4638-844c-dc776ba78bf5"
+                },
+                "evidence": []
+              }
+            ],
+            "repair_activities": {
+              "CHECK": null,
+              "GUIDED": null,
+              "INDEPENDENT": null
+            },
+            "independent_retries": [],
+            "parent_retest": null,
+            "transfer_check": null,
+            "teaching_package": null,
+            "teaching_status": "PENDING",
+            "status": "DIAGNOSING",
+            "stage": "DIAGNOSTIC",
+            "created_at": 1798221600000,
+            "policy_version": "microtutoring_repair_episode_v1",
+            "diagnostic_index": 0,
+            "selected_gap": null,
+            "plan_gap_id": null,
+            "teaching_progress": {
+              "content_opened": false,
+              "check_started": false,
+              "skipped_explanation": false,
+              "explanation_shown_at": null,
+              "example_shown_at": null,
+              "expansion_shown_at": null,
+              "paused_at": null
+            },
+            "independent_index": 0,
+            "attempt_checkpoint": null,
+            "repair_evidence": [],
+            "activity_count": 0,
+            "current_help_used": 0,
+            "current_hint_level_max": null,
+            "hint_history": [],
+            "closed_at": null,
+            "close_reason": null,
+            "context_history": [],
+            "limits": {
+              "max_depth": 4,
+              "max_activities": 6,
+              "max_diagnostics": 3,
+              "max_parent_retests": 2,
+              "max_transfer_checks": 1
+            }
+          }
+        ],
+        "contextStack": [
+          {
+            "context_id": "context-03d88325-ba23-40b6-babd-750fad66830b",
+            "episode_id": "repair-381d4cff-12f4-4d68-81ed-1404409561a7",
+            "parent_context_id": null,
+            "status": "ACTIVE",
+            "history": []
+          }
+        ],
+        "session": {
+          "mode": "CONTEXT",
+          "node": "n2",
+          "stack": [],
+          "stage": "teach",
+          "tries": 0
+        },
+        "pending_repair_diagnosis": null
+      }
+    ],
+    "active": "goal-a"
+  },
+  "local_storage": {},
+  "validated_by_main": {
+    "active": "goal-a",
+    "goal_relations": [],
+    "goals": [
+      {
+        "contextStack": [
+          {
+            "context_id": "context-03d88325-ba23-40b6-babd-750fad66830b",
+            "episode_id": "repair-381d4cff-12f4-4d68-81ed-1404409561a7",
+            "history": [],
+            "parent_context_id": null,
+            "status": "ACTIVE"
+          }
+        ],
+        "coverage": [
+          {
+            "confidence": 0,
+            "contexts": [],
+            "dimensions": [
+              {
+                "evidence": [],
+                "id": "conceptual",
+                "name": "Comprensión",
+                "required": true,
+                "status": "UNKNOWN"
+              },
+              {
+                "evidence": [],
+                "id": "direct_application",
+                "name": "Aplicación",
+                "required": true,
+                "status": "UNKNOWN"
+              }
+            ],
+            "id": "n2",
+            "kind": "procedure",
+            "last_evidence": null,
+            "name": "Ecuaciones",
+            "prerequisites": [
+              "n1"
+            ],
+            "priority": "important",
+            "status": "UNKNOWN",
+            "updates": []
+          }
+        ],
+        "events": [
+          {
+            "activity_id": "parent-activity",
+            "answer": "Sumé tres",
+            "attempt_id": "attempt-parent",
+            "error_type": "prerequisite",
+            "evidence_id": "evidence-parent",
+            "help_used": 0,
+            "node_id": "n2",
+            "observed_dimensions": [],
+            "phase": "INDEPENDENT",
+            "profile_id": "perfil-sintetico-a",
+            "result": "PARTIAL",
+            "status": "PARTIAL",
+            "timestamp": 1798128000000,
+            "type": "EVIDENCE"
+          },
+          {
+            "at": 1798221600000,
+            "decision": "PREREQUISITE",
+            "episode_id": "repair-381d4cff-12f4-4d68-81ed-1404409561a7",
+            "parent_attempt_id": "attempt-parent",
+            "parent_node_id": "n2",
+            "profile_id": "perfil-sintetico-a",
+            "type": "REPAIR_EPISODE_OPENED"
+          }
+        ],
+        "goal": "Álgebra",
+        "id": "goal-a",
+        "learner": {},
+        "lessons": {
+          "n1": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Operaciones inversas confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Operaciones inversas.",
+            "example": "Ejemplo sintético de Operaciones inversas.",
+            "explanation": "Operaciones inversas: Se deshace cada operación en orden inverso.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Operaciones inversas con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Operaciones inversas a un caso nuevo.",
+              "reference": "Resultado del caso"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Operaciones inversas con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          },
+          "n2": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Ecuaciones confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Ecuaciones.",
+            "example": "Ejemplo sintético de Ecuaciones.",
+            "explanation": "Ecuaciones: Se despeja la incógnita.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Ecuaciones con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "activity_id": "parent-activity",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Resuelve 2x + 3 = 7",
+              "reference": "x = 2"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Ecuaciones con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          }
+        },
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "procedure",
+            "name": "Operaciones inversas",
+            "outcome": "Aislar variables",
+            "prerequisites": [],
+            "probe": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué operación deshace sumar cinco?",
+              "reference": "Restar cinco"
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "procedure",
+            "name": "Ecuaciones",
+            "outcome": "Resolver ecuaciones",
+            "prerequisites": [
+              "n1"
+            ],
+            "probe": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Resuelve 2x + 3 = 7",
+              "reference": "x = 2"
+            }
+          }
+        ],
+        "pending_repair_diagnosis": null,
+        "profile_id": "perfil-sintetico-a",
+        "repairEpisodes": [
+          {
+            "activity_count": 0,
+            "attempt_checkpoint": null,
+            "close_reason": null,
+            "closed_at": null,
+            "context_history": [],
+            "created_at": 1798221600000,
+            "current_help_used": 0,
+            "current_hint_level_max": null,
+            "diagnostic_checks": [
+              {
+                "evidence": [],
+                "gap_id": "gap-inverse",
+                "question": {
+                  "activity_id": "activity-836ad8e8-1fbf-4638-844c-dc776ba78bf5",
+                  "kind": "explanation",
+                  "observable_dimensions": [
+                    "conceptual"
+                  ],
+                  "prompt": "¿Qué operación deshace sumar cinco?",
+                  "reference": "Restar cinco"
+                }
+              }
+            ],
+            "diagnostic_index": 0,
+            "episode_id": "repair-381d4cff-12f4-4d68-81ed-1404409561a7",
+            "hint_history": [],
+            "independent_index": 0,
+            "independent_retries": [],
+            "limits": {
+              "max_activities": 6,
+              "max_depth": 4,
+              "max_diagnostics": 3,
+              "max_parent_retests": 2,
+              "max_transfer_checks": 1
+            },
+            "parent_activity_id": "parent-activity",
+            "parent_attempt_id": "attempt-parent",
+            "parent_context_snapshot": {
+              "mode": "INDEPENDENT",
+              "node": "n2",
+              "stack": [],
+              "stage": "teach",
+              "tries": 0
+            },
+            "parent_evaluation": {
+              "error_type": "prerequisite",
+              "feedback": "Revisa la operación inversa",
+              "status": "PARTIAL"
+            },
+            "parent_help_used": 0,
+            "parent_node_id": "n2",
+            "parent_question": {
+              "activity_id": "parent-activity",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Resuelve 2x + 3 = 7",
+              "reference": "x = 2"
+            },
+            "parent_response": "Sumé tres",
+            "parent_retest": null,
+            "plan_gap_id": null,
+            "plan_version": "repair_teaching_v2",
+            "policy_version": "microtutoring_repair_episode_v1",
+            "profile_id": "perfil-sintetico-a",
+            "repair_activities": {
+              "CHECK": null,
+              "GUIDED": null,
+              "INDEPENDENT": null
+            },
+            "repair_evidence": [],
+            "selected_gap": null,
+            "stage": "DIAGNOSTIC",
+            "status": "DIAGNOSING",
+            "suspected_gaps": [
+              {
+                "concept": "Operaciones inversas",
+                "confidence": 0.9,
+                "gap_id": "gap-inverse",
+                "motivating_evidence": "Sumó en vez de restar",
+                "node_id": "n1",
+                "reason": "Confundió la operación inversa",
+                "status": "SUSPECTED"
+              }
+            ],
+            "teaching_package": null,
+            "teaching_progress": {
+              "check_started": false,
+              "content_opened": false,
+              "example_shown_at": null,
+              "expansion_shown_at": null,
+              "explanation_shown_at": null,
+              "paused_at": null,
+              "skipped_explanation": false
+            },
+            "teaching_status": "PENDING",
+            "transfer_check": null
+          }
+        ],
+        "reviews": [],
+        "session": {
+          "mode": "CONTEXT",
+          "node": "n2",
+          "profile_id": "perfil-sintetico-a",
+          "stack": [],
+          "stage": "teach",
+          "tries": 0
+        }
+      }
+    ],
+    "profile_id": "perfil-sintetico-a",
+    "schema_version": 5
+  }
+}

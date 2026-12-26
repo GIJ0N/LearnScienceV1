@@ -1,4 +1,4 @@
-const MAP_AREAS_VERSION='map_areas_v1',AREA_AUTO_EXPAND_REMAINING=2,AREA_RETRY_MS=60000,expandingAreas=new Set(),expandFailures=new Map();
+const MAP_AREAS_VERSION='map_areas_v1',AREA_AUTO_EXPAND_REMAINING=2,AREA_RETRY_MS=600000,expandingAreas=new Set(),expandFailures=new Map();
 function goalAreas(goal){return Array.isArray(goal?.areas)?goal.areas.filter(a=>a&&a.id&&a.name):[]}
 function pendingAreas(goal){return goalAreas(goal).filter(a=>a.status!=='expanded')}
 function incompleteTopics(goal){let open=new Set(goalAreas(goal).filter(a=>a.status==='expanded').flatMap(a=>Array.isArray(a.node_ids)?a.node_ids:[]));return goal.nodes.filter(n=>open.has(n.id)&&!settled(goal,n.id)&&!curriculumContinued(goal,n.id))}
@@ -33,7 +33,14 @@ function studyPlan(goal,at){
 }
 const planNames=list=>list.map(x=>x.name).join(', ');
 function planCanStart(goal){let blocker=blockingRepairGoal();return !(blocker&&blocker.id!==goal.id)}
-function focusTopic(goal,id){chooseNext(goal,{focus:id,reselect:true,newVisit:true})}
+// Lote 2d 8: elegir un tema a mano lo vuelve el bloque de aprendizaje de hoy (node_id y started_at; sin steps_done_at anterior).
+// Lote 2f 2: el tema elegido a mano (Mi camino) pasa a ser el bloque learn de hoy. Si el bloque ya terminó
+// («Dejar este tema»), vuelve a estar pendiente, siempre que no haya un bloque pendiente anterior que saltar.
+function setTodayLearnTopic(goal,id){const d=dailyToday(goal);if(!d||!Array.isArray(d.plan))return false;const plan=d.plan;let i=plan.findIndex(x=>x&&x.kind==='learn'&&x.status==='pending');
+ if(i<0){for(let k=plan.length-1;k>=0;k--)if(plan[k]&&plan[k].kind==='learn'){i=k;break}if(i<0)return false;if(plan.slice(0,i).some(x=>x&&x.status==='pending'))return false;plan[i].status='pending';d.index=i}
+ const b=plan[i];b.node_id=id;b.started_at=now();delete b.steps_done_at;delete b.learn_end;save();return true}
+// Lote 2f 2: «Retomar habilidad» limpia la enseñanza pendiente del tema que se deja y pasa el tema elegido a ser el de hoy.
+function focusTopic(goal,id){clearTeachingFor(goal,goal.session?.node);setTodayLearnTopic(goal,id);chooseNext(goal,{focus:id,reselect:true,newVisit:true})}
 function planOverride(goal,t){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type:'PLAN_OVERRIDE',node_id:t.node_id,missing:t.missing.map(x=>x.id),at:now()});focusTopic(goal,t.node_id)}
 function planHeader(box,goal,plan,canStart=true,primary=true){
  const t=plan.next&&plan.groups.flatMap(x=>x.topics).find(x=>x.node_id===plan.next.node_id);
@@ -60,7 +67,7 @@ function planRow(goal,t,canStart=true){
 let pathDrawn=false;
 function pathNode(goal,t,isNext,canStart,reason,primary=true){
  const li=E('li'),dot=E('span'),label=planTopicLabel(t);li.className='path-node is-'+t.state+(isNext?' is-next':'');dot.className='path-dot';dot.setAttribute?.('aria-hidden','true');
- if(isNext){const name=X('p',t.name);name.className='path-name';li.append(dot,name,E('small',label+' · es el siguiente paso'));if(t.review_reason&&!reason)li.append(X('p',t.review_reason));if(reason)li.append(E('p','Por qué: '+humanReason(reason)));planTopicBody(li,goal,t,canStart,false);if(canStart)li.append(B('Seguir: '+t.name,()=>chooseNext(goal,{reselect:true,newVisit:true}),!primary))}
+ if(isNext){const name=X('p',t.name);name.className='path-name';li.append(dot,name,E('small',label+' · es el siguiente paso'));if(t.review_reason&&!reason)li.append(X('p',t.review_reason));planTopicBody(li,goal,t,canStart,false);if(canStart)li.append(B('Seguir: '+t.name,()=>chooseNext(goal,{reselect:true,newVisit:true}),!primary))}
  else{const det=E('details');det.className='path-more';det.append(X('summary',t.name+' · '+label));if(t.review_reason)det.append(X('small',t.review_reason));planTopicBody(det,goal,t,canStart);li.append(dot,det)}
  const related=caseRelatedLine(goal,t.id);if(related)li.append(related);// case_log_v1: enlace a los casos del tema (sin efecto en progreso)
  return li;

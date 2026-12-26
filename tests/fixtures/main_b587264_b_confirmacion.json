@@ -1,0 +1,560 @@
+{
+  "fixture": "main_b587264_b_confirmacion",
+  "source": {
+    "ref": "origin/main",
+    "sha": "b587264694c395ea7319dd0d15524b743d35e5e0",
+    "generator": "tools/gen_main_fixtures.js"
+  },
+  "profile_id": "perfil-sintetico-b",
+  "store": {
+    "goals": [
+      {
+        "id": "goal-b",
+        "profile_id": "perfil-sintetico-b",
+        "goal": "Pintura en polvo",
+        "nodes": [
+          {
+            "id": "n1",
+            "name": "Tema N1",
+            "level": 0,
+            "prerequisites": [],
+            "outcome": "Resolver",
+            "probe": {
+              "prompt": "Explica n1",
+              "kind": "explanation",
+              "reference": "Explicación de n1",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            }
+          },
+          {
+            "id": "n2",
+            "name": "Tema N2",
+            "level": 1,
+            "prerequisites": [],
+            "outcome": "Resolver",
+            "probe": {
+              "prompt": "Explica n2",
+              "kind": "explanation",
+              "reference": "Explicación de n2",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            }
+          }
+        ],
+        "learner": {},
+        "reviews": [],
+        "lessons": {
+          "n1": {
+            "explanation": "Tema A: Resolver con el método de la capa.",
+            "example": "Ejemplo sintético de Tema A.",
+            "common_error": "Confundir el orden de los pasos en Tema A.",
+            "check": {
+              "prompt": "¿Qué idea de Tema A confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Tema A con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Aplica Tema A a un caso nuevo.",
+              "reference": "Resultado del caso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "integration": {
+              "prompt": "Combina Tema A con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          },
+          "n2": {
+            "explanation": "Tema B: Aplicar el segundo paso.",
+            "example": "Ejemplo sintético de Tema B.",
+            "common_error": "Confundir el orden de los pasos en Tema B.",
+            "check": {
+              "prompt": "¿Qué idea de Tema B confirma que la entendiste?",
+              "reference": "Describir el paso principal",
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ]
+            },
+            "guided": {
+              "prompt": "Aplica Tema B con el primer paso dado.",
+              "reference": "Completar el segundo paso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "independent": {
+              "prompt": "Aplica Tema B a un caso nuevo.",
+              "reference": "Resultado del caso",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "integration": {
+              "prompt": "Combina Tema B con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado",
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ]
+            },
+            "adaptation_mode": "initial"
+          }
+        },
+        "events": [
+          {
+            "type": "TEACHING_EXPOSURE",
+            "node_id": "n1",
+            "at": 1798124400000,
+            "policy_version": "retrieval_gap_v1"
+          },
+          {
+            "type": "EVIDENCE",
+            "evidence_id": "e1",
+            "attempt_id": "att1",
+            "activity_id": "act1",
+            "node_id": "n1",
+            "phase": "INDEPENDENT",
+            "result": "CORRECT",
+            "status": "CORRECT",
+            "is_independent": true,
+            "help_used": 0,
+            "observed_dimensions": [
+              "direct_application"
+            ],
+            "question": {
+              "prompt": "Problema sintético 1"
+            },
+            "timestamp": 1798128000000,
+            "evidence_role": "learning",
+            "evaluator_trust": "deterministic",
+            "evaluator_version": "local-production-v1",
+            "production_kind": "numeric",
+            "purpose": "practice"
+          },
+          {
+            "type": "EVIDENCE",
+            "evidence_id": "e2",
+            "attempt_id": "att2",
+            "activity_id": "act2",
+            "node_id": "n1",
+            "phase": "INDEPENDENT",
+            "result": "CORRECT",
+            "status": "CORRECT",
+            "is_independent": true,
+            "help_used": 0,
+            "observed_dimensions": [
+              "direct_application"
+            ],
+            "question": {
+              "prompt": "Problema sintético 2"
+            },
+            "timestamp": 1798131600000,
+            "evidence_role": "learning",
+            "evaluator_trust": "deterministic",
+            "evaluator_version": "local-production-v1",
+            "production_kind": "numeric",
+            "purpose": "practice"
+          },
+          {
+            "type": "TRUST_ANCHOR",
+            "node_id": "n1",
+            "source": "PRODUCTION",
+            "source_attempt_id": "att-ancla-ayer",
+            "anchor_basis": "numeric",
+            "anchor_policy_version": "evidence_hardening_v1",
+            "at": 1798129800000,
+            "policy_version": "evidence_hardening_v1"
+          }
+        ],
+        "coverage": [
+          {
+            "id": "n1",
+            "name": "Tema A",
+            "dimensions": [
+              {
+                "id": "direct_application",
+                "name": "Aplicación",
+                "required": true,
+                "evidence": [
+                  {
+                    "type": "EVIDENCE",
+                    "evidence_id": "e1",
+                    "attempt_id": "att1",
+                    "activity_id": "act1",
+                    "node_id": "n1",
+                    "phase": "INDEPENDENT",
+                    "result": "CORRECT",
+                    "status": "CORRECT",
+                    "is_independent": true,
+                    "help_used": 0,
+                    "observed_dimensions": [
+                      "direct_application"
+                    ],
+                    "question": {
+                      "prompt": "Problema sintético 1"
+                    },
+                    "timestamp": 1798128000000,
+                    "evidence_role": "learning",
+                    "evaluator_trust": "deterministic",
+                    "evaluator_version": "local-production-v1",
+                    "production_kind": "numeric",
+                    "purpose": "practice"
+                  },
+                  {
+                    "type": "EVIDENCE",
+                    "evidence_id": "e2",
+                    "attempt_id": "att2",
+                    "activity_id": "act2",
+                    "node_id": "n1",
+                    "phase": "INDEPENDENT",
+                    "result": "CORRECT",
+                    "status": "CORRECT",
+                    "is_independent": true,
+                    "help_used": 0,
+                    "observed_dimensions": [
+                      "direct_application"
+                    ],
+                    "question": {
+                      "prompt": "Problema sintético 2"
+                    },
+                    "timestamp": 1798131600000,
+                    "evidence_role": "learning",
+                    "evaluator_trust": "deterministic",
+                    "evaluator_version": "local-production-v1",
+                    "production_kind": "numeric",
+                    "purpose": "practice"
+                  },
+                  {
+                    "type": "TRUST",
+                    "status": "CORRECT",
+                    "source": "PRODUCTION",
+                    "source_attempt_id": "att-ancla-ayer",
+                    "timestamp": 1798129800000,
+                    "anchor_basis": "numeric",
+                    "anchor_policy_version": "evidence_hardening_v1"
+                  }
+                ],
+                "status": "MASTERED"
+              }
+            ],
+            "last_evidence": 1798131600000,
+            "confidence": 1,
+            "status": "PARTIALLY_UNDERSTOOD"
+          }
+        ],
+        "session": {
+          "mode": "DIAGNOSTIC",
+          "node": null,
+          "stack": [],
+          "tries": 0,
+          "hints": 0
+        }
+      }
+    ],
+    "active": "goal-b"
+  },
+  "local_storage": {},
+  "validated_by_main": {
+    "active": "goal-b",
+    "goal_relations": [],
+    "goals": [
+      {
+        "coverage": [
+          {
+            "confidence": 1,
+            "dimensions": [
+              {
+                "evidence": [
+                  {
+                    "activity_id": "act1",
+                    "attempt_id": "att1",
+                    "evaluator_trust": "deterministic",
+                    "evaluator_version": "local-production-v1",
+                    "evidence_id": "e1",
+                    "evidence_role": "learning",
+                    "help_used": 0,
+                    "is_independent": true,
+                    "node_id": "n1",
+                    "observed_dimensions": [
+                      "direct_application"
+                    ],
+                    "phase": "INDEPENDENT",
+                    "production_kind": "numeric",
+                    "purpose": "practice",
+                    "question": {
+                      "prompt": "Problema sintético 1"
+                    },
+                    "result": "CORRECT",
+                    "status": "CORRECT",
+                    "timestamp": 1798128000000,
+                    "type": "EVIDENCE"
+                  },
+                  {
+                    "activity_id": "act2",
+                    "attempt_id": "att2",
+                    "evaluator_trust": "deterministic",
+                    "evaluator_version": "local-production-v1",
+                    "evidence_id": "e2",
+                    "evidence_role": "learning",
+                    "help_used": 0,
+                    "is_independent": true,
+                    "node_id": "n1",
+                    "observed_dimensions": [
+                      "direct_application"
+                    ],
+                    "phase": "INDEPENDENT",
+                    "production_kind": "numeric",
+                    "purpose": "practice",
+                    "question": {
+                      "prompt": "Problema sintético 2"
+                    },
+                    "result": "CORRECT",
+                    "status": "CORRECT",
+                    "timestamp": 1798131600000,
+                    "type": "EVIDENCE"
+                  },
+                  {
+                    "anchor_basis": "numeric",
+                    "anchor_policy_version": "evidence_hardening_v1",
+                    "source": "PRODUCTION",
+                    "source_attempt_id": "att-ancla-ayer",
+                    "status": "CORRECT",
+                    "timestamp": 1798129800000,
+                    "type": "TRUST"
+                  }
+                ],
+                "id": "direct_application",
+                "name": "Aplicación",
+                "required": true,
+                "status": "MASTERED"
+              }
+            ],
+            "id": "n1",
+            "last_evidence": 1798131600000,
+            "name": "Tema A",
+            "status": "PARTIALLY_UNDERSTOOD"
+          }
+        ],
+        "events": [
+          {
+            "at": 1798124400000,
+            "node_id": "n1",
+            "policy_version": "retrieval_gap_v1",
+            "profile_id": "perfil-sintetico-b",
+            "type": "TEACHING_EXPOSURE"
+          },
+          {
+            "activity_id": "act1",
+            "attempt_id": "att1",
+            "evaluator_trust": "deterministic",
+            "evaluator_version": "local-production-v1",
+            "evidence_id": "e1",
+            "evidence_role": "learning",
+            "help_used": 0,
+            "is_independent": true,
+            "node_id": "n1",
+            "observed_dimensions": [
+              "direct_application"
+            ],
+            "phase": "INDEPENDENT",
+            "production_kind": "numeric",
+            "profile_id": "perfil-sintetico-b",
+            "purpose": "practice",
+            "question": {
+              "prompt": "Problema sintético 1"
+            },
+            "result": "CORRECT",
+            "status": "CORRECT",
+            "timestamp": 1798128000000,
+            "type": "EVIDENCE"
+          },
+          {
+            "activity_id": "act2",
+            "attempt_id": "att2",
+            "evaluator_trust": "deterministic",
+            "evaluator_version": "local-production-v1",
+            "evidence_id": "e2",
+            "evidence_role": "learning",
+            "help_used": 0,
+            "is_independent": true,
+            "node_id": "n1",
+            "observed_dimensions": [
+              "direct_application"
+            ],
+            "phase": "INDEPENDENT",
+            "production_kind": "numeric",
+            "profile_id": "perfil-sintetico-b",
+            "purpose": "practice",
+            "question": {
+              "prompt": "Problema sintético 2"
+            },
+            "result": "CORRECT",
+            "status": "CORRECT",
+            "timestamp": 1798131600000,
+            "type": "EVIDENCE"
+          },
+          {
+            "anchor_basis": "numeric",
+            "anchor_policy_version": "evidence_hardening_v1",
+            "at": 1798129800000,
+            "node_id": "n1",
+            "policy_version": "evidence_hardening_v1",
+            "profile_id": "perfil-sintetico-b",
+            "source": "PRODUCTION",
+            "source_attempt_id": "att-ancla-ayer",
+            "type": "TRUST_ANCHOR"
+          }
+        ],
+        "goal": "Pintura en polvo",
+        "id": "goal-b",
+        "learner": {},
+        "lessons": {
+          "n1": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Tema A confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Tema A.",
+            "example": "Ejemplo sintético de Tema A.",
+            "explanation": "Tema A: Resolver con el método de la capa.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema A con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema A a un caso nuevo.",
+              "reference": "Resultado del caso"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Tema A con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          },
+          "n2": {
+            "adaptation_mode": "initial",
+            "check": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "conceptual"
+              ],
+              "prompt": "¿Qué idea de Tema B confirma que la entendiste?",
+              "reference": "Describir el paso principal"
+            },
+            "common_error": "Confundir el orden de los pasos en Tema B.",
+            "example": "Ejemplo sintético de Tema B.",
+            "explanation": "Tema B: Aplicar el segundo paso.",
+            "guided": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema B con el primer paso dado.",
+              "reference": "Completar el segundo paso"
+            },
+            "independent": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Aplica Tema B a un caso nuevo.",
+              "reference": "Resultado del caso"
+            },
+            "integration": {
+              "kind": "application",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Combina Tema B con un paso previo y explica el resultado.",
+              "reference": "Resultado combinado"
+            }
+          }
+        },
+        "nodes": [
+          {
+            "id": "n1",
+            "level": 0,
+            "name": "Tema N1",
+            "outcome": "Resolver",
+            "prerequisites": [],
+            "probe": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Explica n1",
+              "reference": "Explicación de n1"
+            }
+          },
+          {
+            "id": "n2",
+            "level": 1,
+            "name": "Tema N2",
+            "outcome": "Resolver",
+            "prerequisites": [],
+            "probe": {
+              "kind": "explanation",
+              "observable_dimensions": [
+                "direct_application"
+              ],
+              "prompt": "Explica n2",
+              "reference": "Explicación de n2"
+            }
+          }
+        ],
+        "profile_id": "perfil-sintetico-b",
+        "reviews": [],
+        "session": {
+          "hints": 0,
+          "mode": "DIAGNOSTIC",
+          "node": null,
+          "profile_id": "perfil-sintetico-b",
+          "stack": [],
+          "tries": 0
+        }
+      }
+    ],
+    "profile_id": "perfil-sintetico-b",
+    "schema_version": 5
+  }
+}

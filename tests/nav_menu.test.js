@@ -20,8 +20,7 @@ const settle = async (n = 10) => { for (let i = 0; i < n; i++) await new Promise
 const walk = (root, fn) => { fn(root); for (const c of (root && root.children) || []) walk(c, fn); };
 const findAll = (pred, root = roots.app) => { const out = []; walk(root, e => { if (pred(e)) out.push(e); }); return out; };
 const cls = (c, root = roots.app) => findAll(e => String(e.className || '').split(/\s+/).includes(c), root);
-const button = text => { const b = findAll(e => e.type === 'button' && e.textContent === text); assert.equal(b.length, 1, 'un botón «' + text + '»: ' + b.length); return b[0]; };
-const navButtons = () => cls('nav-button').map(b => b.textContent);
+const button = (text, root = roots.app) => { const b = findAll(e => e.type === 'button' && e.textContent === text, root); assert.equal(b.length, 1, 'un botón «' + text + '»: ' + b.length); return b[0]; };
 
 const node = id => ({ id, name: 'Tema ' + id, outcome: 'Resultado ' + id, level: 0, prerequisites: [], kind: 'procedure', probe: { prompt: 'Sonda', reference: 'r', kind: 'explanation' } });
 const goal = { id: 'g1', profile_id: 'profile-test', goal: 'Pintura en polvo', nodes: [node('a')], learner: {}, reviews: [], events: [],
@@ -31,79 +30,53 @@ p.setProfileForTests({ profile_id: 'profile-test', name: 'Sintético', preferenc
 p.setStoreForTests({ goals: [goal], active: goal.id });
 
 (async () => {
-  p.home();
-  // 1. Todos los botones de navegación de antes siguen, con su texto, dentro de .nav-links.
-  const expected = ['Perfiles', 'Metas', 'Aprendizaje', 'Preferencias', 'Plan', 'Ruta y mapa', 'Nivel experto', 'Fuentes', 'Informe'];
-  const names = navButtons();
-  for (const t of expected) assert.ok(names.includes(t), 'falta «' + t + '»');
-  assert.ok(names.some(t => t.startsWith('Tema: ')), 'falta el botón de tema');
-  const links = cls('nav-links');
-  assert.equal(links.length, 1);
-  for (const t of [...expected]) assert.equal(findAll(e => e.type === 'button' && e.textContent === t, links[0]).length, 1, '«' + t + '» dentro de .nav-links');
-  assert.ok(findAll(e => e.type === 'button' && e.textContent.startsWith('Tema: '), links[0]).length === 1);
+  // Lote 1b: la navegación es una barra inferior de pestañas (nav.app-tabs). No hay botón «Menú».
+  p.setPageForTests('mas'); p.masView();
+  const tabBars = cls('app-tabs');
+  assert.equal(tabBars.length, 1, 'una sola barra de pestañas');
+  assert.equal(findAll(e => e.type === 'button' && e.textContent === 'Menú').length, 0, 'sin botón «Menú»');
+  const tabNames = () => findAll(e => e.type === 'button' && String(e.className).includes('nav-button'), tabBars[0]).map(b => b.textContent);
+  assert.deepEqual(tabNames(), ['Hoy', 'Mi camino', 'Más'], 'pestañas con profile y meta');
+  const current = () => findAll(e => e.attrs && e.attrs['aria-current'] === 'page').map(e => e.textContent);
+  assert.deepEqual(current(), ['Más'], 'Más marcada en su página');
 
-  // 2. «Menú»: cerrado al inicio, con aria-controls hacia el contenedor.
-  let menu = button('Menú');
-  assert.equal(menu.attrs['aria-expanded'], 'false');
-  assert.equal(menu.attrs['aria-controls'], links[0].id);
-  assert.ok(String(menu.className).split(/\s+/).includes('nav-toggle'));
-  assert.ok(!String(links[0].className).split(/\s+/).includes('is-open'));
-
-  // 3. Abrir: aria-expanded=true y .is-open; no toca la meta ni escribe eventos.
-  menu.onclick(); await settle();
-  menu = button('Menú');
-  assert.equal(menu.attrs['aria-expanded'], 'true');
-  assert.ok(String(cls('nav-links')[0].className).split(/\s+/).includes('is-open'));
-  for (const t of expected) assert.ok(navButtons().includes(t), 'sigue «' + t + '» abierto');
-  // 4. Alternar de nuevo cierra.
-  menu.onclick(); await settle();
-  assert.equal(button('Menú').attrs['aria-expanded'], 'false');
-  assert.ok(!String(cls('nav-links')[0].className).split(/\s+/).includes('is-open'));
-  // 5. Abrir y navegar: se cierra.
-  button('Menú').onclick(); await settle();
-  assert.equal(button('Menú').attrs['aria-expanded'], 'true');
-  button('Metas').onclick(); await settle();
-  assert.equal(button('Menú').attrs['aria-expanded'], 'false', 'al navegar el menú se cierra');
-  assert.ok(!String(cls('nav-links')[0].className).split(/\s+/).includes('is-open'));
-  // 6. Cada botón de navegación lleva a su página (la página activa se marca con aria-current) y cierra el menú,
-  // también al pulsar el de la página actual (así se prueba el cierre del propio botón, no solo el cambio de página).
-  const pages = [['Metas', 'Metas'], ['Metas', 'Metas'], ['Aprendizaje', 'Aprendizaje'], ['Preferencias', 'Preferencias'], ['Plan', 'Plan'], ['Ruta y mapa', 'Ruta y mapa'], ['Nivel experto', 'Nivel experto'], ['Fuentes', 'Fuentes'], ['Informe', 'Informe']];
-  for (const [label, current] of pages) {
-    button('Menú').onclick(); await settle();
-    assert.equal(button('Menú').attrs['aria-expanded'], 'true', 'abierto antes de «' + label + '»');
-    button(label).onclick(); await settle();
-    assert.equal(button('Menú').attrs['aria-expanded'], 'false', 'tras «' + label + '» el menú se cierra');
-    assert.ok(!String(cls('nav-links')[0].className).split(/\s+/).includes('is-open'), 'sin is-open tras «' + label + '»');
-    assert.equal(button(current).attrs['aria-current'], 'page', '«' + label + '» lleva a su página');
-    assert.equal(findAll(e => e.attrs && e.attrs['aria-current'] === 'page').length, 1, 'una sola página marcada tras «' + label + '»');
+  // Cada pestaña lleva a su página, la marca con aria-current y no deja más de una marcada.
+  for (const [label, expect] of [['Hoy', 'Hoy'], ['Mi camino', 'Mi camino'], ['Más', 'Más'], ['Hoy', 'Hoy']]) {
+    button(label, tabBars[0]).onclick(); await settle();
+    const bars = cls('app-tabs');
+    assert.equal(bars.length, 1, 'la barra sigue visible tras «' + label + '»');
+    assert.deepEqual(findAll(e => e.attrs && e.attrs['aria-current'] === 'page', bars[0]).map(e => e.textContent), [expect], '«' + label + '» marcada');
   }
-  // «Perfiles» vuelve a la lista de perfiles, que no pinta la barra.
-  button('Menú').onclick(); await settle(); button('Perfiles').onclick(); await settle();
-  assert.equal(cls('nav-links').length, 0, '«Perfiles» lleva a la pantalla de perfiles');
-  p.home();
-  button('Metas').onclick(); await settle();
-  assert.equal(button('Metas').attrs['aria-current'], 'page');
-  // 7. Nada escrito: «Metas» puede registrar su propia decisión del tutor (comportamiento previo),
-  // pero alternar el menú no modifica la meta, no añade eventos y no guarda.
+
+  // Alternar páginas no escribe nada: sin evidencia, sin cambios en la meta, sin guardados.
   assert.equal(goal.events.filter(e => e.type === 'EVIDENCE').length, 0);
   const before = JSON.stringify(goal), eventsBefore = goal.events.length, saves = fetchCalls.length;
-  for (let i = 0; i < 4; i++) { button('Menú').onclick(); await settle(); }
-  assert.equal(button('Menú').attrs['aria-expanded'], 'false');
-  button('Menú').onclick(); await settle();
-  assert.equal(button('Menú').attrs['aria-expanded'], 'true');
-  assert.equal(JSON.stringify(goal), before, 'la meta no cambia al alternar el menú');
+  button('Mi camino', cls('app-tabs')[0]).onclick(); await settle();
+  button('Más', cls('app-tabs')[0]).onclick(); await settle();
+  assert.equal(JSON.stringify(goal), before, 'la meta no cambia al navegar');
   assert.equal(goal.events.length, eventsBefore);
-  assert.equal(fetchCalls.length, saves, 'alternar el menú no guarda nada');
-  // 8. «Reintentar guardado» queda en la barra junto a «Menú», nunca dentro de .nav-links (oculto en móvil).
+  assert.equal(fetchCalls.length, saves, 'navegar no guarda nada');
+
+  p.setPageForTests('mas');
+  // «Reintentar guardado» queda en la barra superior, nunca dentro de .nav-links.
   assert.equal(findAll(e => e.type === 'button' && e.textContent === 'Reintentar guardado').length, 0, 'sin cambios pendientes no aparece');
   failSave = true;
   await p.save().catch(() => {}); await settle();
   p.home(); await settle();
   const retry = button('Reintentar guardado');
-  const bar = findAll(e => e.type === 'nav')[0] || roots.app.children.find(c => String(c.className).includes('app-nav'));
-  assert.ok(bar, 'existe la barra');
-  assert.ok(bar.children.includes(retry), '«Reintentar guardado» es hijo directo de la barra');
+  const bar = roots.app.children.find(c => String(c.className).includes('app-nav'));
+  assert.ok(bar, 'existe la barra superior');
+  assert.ok(bar.children.includes(retry) || findAll(e => e === retry, bar).length === 1, '«Reintentar guardado» está en la barra superior');
   assert.equal(findAll(e => e === retry, cls('nav-links')[0]).length, 0, '«Reintentar guardado» no está dentro de .nav-links');
   assert.ok(String(retry.className).split(/\s+/).includes('nav-retry'));
+  failSave = false;
+
+  // Lote 1b: lo que estaba en la navegación sigue alcanzable desde las páginas.
+  {
+    const saved = [...roots.app.children], reach = new Set();
+    for (const view of [() => p.dashboard(), () => p.caminoView(), () => p.masView()]) { roots.app.children = []; view(); findAll(() => true).forEach(e => reach.add(String(e.textContent || ''))); }
+    for (const t of ['Perfiles', 'Metas', 'Aprendizaje', 'Preferencias', 'Ver el plan completo', 'Mapa de habilidades y evidencia', 'Nivel experto', 'Fuentes', 'Informe']) assert.ok(reach.has(t), 'sigue alcanzable: ' + t);
+    roots.app.children = saved;
+  }
   console.log('nav_menu.test.js OK');
 })().catch(e => { console.error = console.log; console.error(e); process.exit(1); });

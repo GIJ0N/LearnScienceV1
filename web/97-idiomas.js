@@ -193,7 +193,7 @@ function langWritingBlock(goal){
   text.oninput=()=>{langUI={...(langUI||{}),draft:text.value};draftSave(langDp,langDk,text.value)};
   box.append(text);
   let out=E('div');box.append(out);
-  box.append(B('Pedir revisión',()=>task('Revisando…',async()=>{
+  box.append(B('Pedir revisión',answerTap('Revisando…',async()=>{
     let draft=text.value;
     let res=await api('/api/lang/feedback',{goal_id:goal.id,text:draft});
     langUI={...(langUI||{}),draft,feedback:{text:draft,errors:res.errors,corrected:draft,results:null}};
@@ -206,7 +206,7 @@ function langWritingBlock(goal){
     let corrected=langInput(E('textarea'),goal.language.target);corrected.maxLength=600;corrected.value=fb.corrected||fb.text;
     corrected.oninput=()=>{langUI={...langUI,feedback:{...langUI.feedback,corrected:corrected.value}}};
     box.append(E('p','Corrige tu texto, sin ver la respuesta:'),corrected);
-    box.append(B('Comprobar mi corrección',()=>task('Comprobando…',async()=>{
+    box.append(B('Comprobar mi corrección',answerTap('Comprobando…',async()=>{
       let cur=langUI.feedback;
       let res=await api('/api/lang/feedback/recheck',{goal_id:goal.id,text:cur.text,corrected:corrected.value,errors:cur.errors});
       let merged=langRecheckMerge(cur.errors,res.results);

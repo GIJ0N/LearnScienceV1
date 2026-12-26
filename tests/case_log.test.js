@@ -361,3 +361,6 @@ archive();
 legacy();
 screens();
 requests().then(() => console.log('OK: bitácora de casos, repaso espaciado, sesión diaria y debrief (cliente).'), e => { console.error(e); process.exit(1); });
+
+// lote 1b: el aviso de envío a Gemini va junto a «Profundizar con el tutor».
+{ const fs = require('node:fs'), path = require('node:path'); const src = fs.readFileSync(path.join(__dirname, '../web/95-bitacora.js'), 'utf8'); if (!src.includes('Esto envía el texto de tu caso a Gemini (Google).')) throw new Error('falta el aviso de envío a Gemini junto a Profundizar con el tutor'); }

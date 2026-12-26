@@ -103,6 +103,7 @@ python tests/worked_examples_backend.test.py
 node tests/worked_examples.test.js
 node tests/open_answer_trust.test.js
 node tests/daily_session.test.js
+node tests/daily_next.test.js
 node tests/discrimination_daily.test.js
 python tests/expert_profile_backend.test.py
 node tests/expert_profile.test.js
@@ -731,3 +732,620 @@ Contrato: `docs/code_practice_v1.md`. Base: informe por dominio, programación.
 - `python tests/code_practice_backend.test.py` (Gemini simulado, SQLite temporal, sin red): la clave de predecir es la salida real; código inválido no se guarda; Parsons descarta casos que no coinciden; cualquier orden que pase cuenta; casos ocultos no salen; evidencia solo en la primera respuesta, sin ayuda y con todos los casos; idempotencia; aislamiento por perfil.
 - `python tests/code_practice_mutations.test.py` (copia del repo, sin red): aplica trece defectos (permitir import, quitar el tiempo límite, usar la salida del modelo como clave, contar ayuda, revelar ocultos, contar reintentos, ignorar el apagado, quitar el límite de memoria, pasar el entorno del padre, quitar la prueba de determinismo, igualdad sin tipo, confirmar con otro evaluador, …) y exige que la suite falle en cada uno. Tarda unos 2 min.
 - Sin verificar: Gemini real; pantalla en navegador; Windows real (el Job Object se prueba con la API simulada, sin ejecutar en Windows); pistas (no existen en v1).
+
+## browser_flow_v1 (recorrido completo en navegador, lote 1a)
+
+Prueba: `node tests/browser_flow.test.js` (Playwright con Chrome, 390×844). Servidor real con proveedor simulado: `tools/serve_flow_demo.py` (sin Gemini ni proveedor de pago; SQLite temporal fuera del repo; orden de opciones con semilla fija). Incluye un segundo arranque con el reloj adelantado un día para los repasos. Límite de la prueba: 3 minutos.
+
+Controles del simulador (solo para la prueba): `GET /__control?delay=/api/lesson:5000&fail=/api/lesson:1` retrasa o hace fallar la primera llamada al proveedor de cada petición; `GET /__control?reset=1` lo limpia. Las peticiones HTTP a `/api/lesson` se cuentan en el navegador, no las llamadas al proveedor: una microlección hace generación y auditoría (dos llamadas al proveedor por petición).
+
+Salida antes del arreglo (`web/` y `app.js` del commit base `b587264`, misma prueba):
+
+```
+browser_flow_v1 FALLO: no apareció «Paso 1 de la lección por pasos o Empezar por» en 25000 ms. Botones visibles: Menú | Continuar con pendientes | Esto está mal | Ahora lo intento | Probar la lección por pasos otra vez
+Llamadas al modelo simulado: {"/api/goal/expert-profile":2,"/api/lesson":3,"/api/map":2,"/api/map/expand":1,"/api/placement/items":4,"/api/placement/production/answer":3,"/api/placement/production/items":2}
+```
+
+Salida después del arreglo:
+
+```
+browser_flow_v1: OK
+```
+
+Estabilidad: 15 ejecuciones seguidas, 15 OK (cada una 42 llamadas simuladas y unos 12 s). Una ejecución previa falló en «fin del tema»: la vuelta de respuestas salía al ver la caja de respuesta deshabilitada mientras el servidor calificaba; el bucle ahora espera a un estado estable (caja habilitada, resultado o fin del tema).
+
+Medidas (una de las 15 ejecuciones correctas):
+
+| etapa | toques | alto/844 | botones | llamadas | rutas | ms |
+|---|---|---|---|---|---|---|
+| perfil nuevo | 1 | 2.1× | 4 | 0 | - | 172 |
+| crear meta | 1 | 1.3× | 3 | 4 | goal/expert-profile 2, map 2 | 114 |
+| diagnóstico | 25 | 1.3× | 2 | 10 | map/expand 1, placement/items 4, placement/production/answer 3, placement/production/items 2 | 1717 |
+| primera lección | 7 | 1.8× | 5 | 5 | lesson 3, lesson/steps 2 | 5697 |
+| pasos | 22 | 1.5× | 3 | 1 | lesson/step/repair 1 | 1075 |
+| fallo y reparación | 24 | 2.0× | 6 | 10 | context/create 2, context/step 6, evaluate 1, graph/extract 1 | 1461 |
+| acierto y fin del tema | 21 | 2.0× | 4 | 10 | confirmation 3, evaluate 7 | 1481 |
+| día siguiente: repasos | 6 | 2.4× | 7 | 2 | evaluate 1, review 1 | 498 |
+
+Qué comprueba la etapa «primera lección»: con `/api/lesson` retrasado 5 s, «Menú» abre, «Aprendizaje» se abre y se navega, y la meta responde; con el primer intento fallando, el aviso del proveedor aparece en el estado de la página, `/api/lesson` se pidió una sola vez hasta ese punto, y el reintento abre la lección en «Paso 1».
+
+Qué comprueba «día siguiente»: el repaso se responde en la interfaz y se espera un resultado y una llamada a `/api/evaluate`.
+
+Cambios de código asociados:
+
+- `web/07-explorar-expresiones.js`: `task()` devuelve `false` si la acción se descarta por estar ocupado. Una vista que recibe `false` llama a `markViewPending` y, al terminar la acción en curso, `repaintDiscarded` repinta solo si seguimos en el mismo perfil, página, meta y tema, y no hay un aviso de error.
+- `web/90-cierre-hosting.js`: `render()` vuelve a pintar siempre (sin aplazamiento global).
+- Llamadores que tomaban el descarte por fallo del contenido y ahora lo distinguen: `fadedStage` y `workedStage` (`web/30`; antes ponían `l.faded`/`l.worked` a `null`), explicación directa (`web/40`; antes la marcaba `failed`), otra explicación de un paso (`web/40`), práctica y reto (`web/55`), caso práctico (`web/65`), comprobación de confirmación (`web/79`), microlección y lección por pasos (`web/85`), pregunta de diagnóstico (`web/20`, `ensurePlacementItem`, que devuelve `'busy'`) y pregunta abierta del diagnóstico (`web/20`, `ensurePlacementProduction`, que antes saltaba la pregunta sin aviso).
+- `tests/reachable_dimensions_runner.js`: la sesión pide `/api/lesson/steps` tras generar la microlección. La aserción de peticiones es un cambio de comportamiento deliberado.
+
+Mutaciones comprobadas (cada una hace fallar la prueba):
+
+- Volver a aplazar `render()` mientras hay una tarea: falla al crear el perfil (la vista no se repinta).
+- Repintar siempre al terminar una tarea, sin `viewPending` ni comprobación de error: falla porque el aviso del proveedor se borra.
+
+Sin validar:
+
+- Gemini real: todo lo anterior usa proveedor simulado.
+- Safari, iPhone y teléfono real: solo Chrome de escritorio con viewport 390×844.
+- Los descartes de `fadedStage`, `workedStage`, explicación directa, práctica, reto, caso y confirmación no tienen prueba de navegador propia; solo los cubre la revisión de código.
+- Fallo de paso con PARTIAL o MISCONCEPTION: en esta versión ambos abren reparación; el recorrido lo cubre así y no se cambió en el lote 1a.
+
+## lote 1b (Hoy, Mi camino, Más y pantalla de estudio)
+
+Medidas en `tests/browser_flow.test.js` con Chrome real y proveedor simulado, viewport 390×844 (`SHOTS_DIR=/home/claude/lotes/shots_1b`):
+toques, alto de la página en múltiplos de 844 px, botones visibles y llamadas al simulador por etapa. Comparación con la tabla del lote 1a (misma prueba de navegador; los milisegundos varían entre ejecuciones y no se comparan):
+
+| etapa | toques 1a → 1b | alto/844 1a → 1b | botones 1a → 1b | llamadas 1a → 1b |
+|---|---|---|---|---|
+| perfil nuevo | 1 → 1 | 2.1× → 2.1× | 4 → 4 | 0 → 0 |
+| crear meta | 1 → 1 | 1.3× → 1.3× | 3 → 3 | 4 → 4 |
+| diagnóstico | 25 → 25 | 1.3× → 1.3× | 2 → 2 | 10 → 10 |
+| primera lección | 7 → 11 | 1.8× → 1.2× | 5 → 6 | 5 → 5 |
+| pasos | 22 → 22 | 1.5× → 1.0× | 3 → 4 | 1 → 1 |
+| fallo y reparación | 24 → 24 | 2.0× → 1.1× | 6 → 6 | 10 → 10 |
+| acierto y fin del tema | 21 → 21 | 2.0× → 1.4× | 4 → 5 | 10 → 10 |
+| día siguiente: repasos | 6 → 5 | 2.4× → 1.6× | 7 → 8 | 2 → 2 |
+| mi camino y más | (no existía) → 6 | — → 3.0× | — → 21 | — → 0 |
+
+Lectura: la altura de cada pantalla baja salvo en «Mi camino y más», que ahora reúne en una página lo que antes estaba en Hoy. «Primera lección» sube de 7 a 11 toques y los botones de «Pasos» y «Acierto» suben en uno; no se investigó la causa en este lote, queda registrado como coste pendiente.
+Capturas: `/home/claude/lotes/shots_1b/` (viewport, 390×844) y `oscuro/` (modo oscuro). Revisadas: cortes de texto, solapes, botones fuera de pantalla y contraste.
+
+Comportamientos nuevos y su prueba:
+- Hoy: una pantalla, una acción principal, resumen del camino (`browser_flow`, `path_ui`).
+- Pantalla de estudio sin barra; «⋯» con las salidas («Salir a Hoy», «Dejar este tema por ahora», «Esto está mal») y «Piensa en voz alta» en `<details>` (`browser_flow`).
+- Veredicto por opción con color y símbolo (✓ / ✗), tras responder (`browser_flow`).
+- Espera al modelo: el texto escrito y la respuesta se conservan; el botón queda desactivado (`browser_flow`, `answerWhileWaiting`).
+- `isStudyAnswer` (racha y meta diaria): cuenta diagnóstico, pasos, comprobaciones y ejemplos worked, una vez por ítem; «No sé», lecturas y evidencia de auditoría no cuentan (`study_effort.test.js`). Sin uso en evidencia: solo `web/87` (racha, meta) y `reminderNoticeInfo` en `web/90`.
+- «Desde cero» + «Empezar desde el principio»: el primer tema enseña sin pregunta abierta y sin evidencia (`desde_cero_start.test.js`).
+- «Empezar a aprender ya» desde la 4.ª pregunta del diagnóstico; el máximo no baja (`browser_flow`).
+- Bitácora: «Esto envía el texto de tu caso a Gemini (Google).» junto a «Profundizar con el tutor» (`case_log.test.js`).
+- Palabras internas: «Demora no verificable», «memoria durable», «problema padre», «Práctica mixta» y «Continuar con pendientes» cambian por frases llanas (`durable_memory_frontend`, `microtutoring_repair_episode`, `daily_session`, `lesson_ui`).
+- Petición de área que falla: espera de 10 minutos; «Abrir ahora» la repite al momento (`area_retry_throttle.test.js`).
+- Cuota: una llamada que falla por red, tiempo o error del proveedor no descuenta cuota; una respuesta recibida sí, aunque se rechace (`quota_refund_backend.test.py`).
+
+Pruebas existentes que cambiaron, y por qué (ninguna aserción de evidencia ni de seguridad se debilitó):
+- `tests/nav_menu.test.js`: la barra tiene tres pestañas. Lo que antes estaba en la barra se comprueba ahora como alcanzable desde Hoy, Mi camino o Más. Empieza en Más porque la pantalla de estudio no muestra la barra.
+- `tests/browser_smoke.test.js`: «Plan» pasa a «Mi camino»; «Preferencias» se abre desde «Más»; el botón de Hoy tiene otro texto; tras elegir el contenido, la barra puede no existir (pantalla de estudio).
+- `tests/browser_flow.test.js`: los textos de Hoy y las medidas nuevas; `COLOR_SCHEME` opcional para la revisión en modo oscuro.
+- `tests/worked_examples.test.js`: un hueco worked cuenta para racha (antes no). Es el cambio de `isStudyAnswer` pedido por el lote.
+- `tests/motivation.test.js`: el anillo diario sale de Hoy; la constancia se comprueba en Mi camino.
+- `tests/path_ui.test.js`: el camino con nodos vive en Mi camino; Hoy tiene una sola acción principal.
+- `tests/study_plan.test.js`: el resumen del plan está en Hoy («Camino · X de Y») y la página completa en Mi camino.
+- `tests/lesson_ui.test.js`: «Continuar con pendientes» pasa a «Dejar este tema por ahora» (en el menú «⋯»).
+- `tests/rich_content.test.js`: la explicación del diagnóstico pasa por `verdictPanel` (un único punto de texto).
+- `tests/placement.test.js`: el selector de confianza y el campo de razonamiento van dentro de «Piensa en voz alta»; la comprobación busca en el árbol.
+- `tests/stuck_exits.test.js`: «Abandonar reparación» se ofrece en Mi camino, no en Hoy.
+- `tests/domain_profiles.test.js`, `tests/audit_fixes_v1.test.py`, `tests/hosting_ready.test.js`, `tests/usage_report.test.js`, `tests/durable_memory_frontend.test.js`, `tests/microtutoring_repair_episode.test.js`, `tests/qa_round4.test.js`: literales y lugares de las pantallas (Más, Mi camino) y textos nuevos. En `tests/audit_fixes_v1.test.py` las herramientas de Más ya no se pliegan según el perfil.
+
+Límites conocidos: los términos internos de la reparación («laguna», «episodio») siguen en textos del flujo de reparación; no se tocaron en este lote. El límite de 30 llamadas de fábrica no cambió (no estaba en la lista del lote).
+
+## lote 1b2 (correcciones R1–R8 y D1–D9 del lote 1b)
+
+Capturas a 390×844 con el proveedor simulado: `SHOTS_DIR=/home/claude/lotes/shots_1b2` (claro) y `SHOTS_DIR=/home/claude/lotes/shots_1b2/oscuro COLOR_SCHEME=dark` (oscuro). Lista: perfil nuevo, Hoy primer día, Hoy día siguiente, Mi camino, Más, pregunta del diagnóstico, paso antes de responder, acertado, fallado, respuesta escrita acertada, reparación, práctica mezclada, cálculo y espera al modelo (`0_perfil_nuevo`, `1_hoy_primer_dia`, `2_hoy_dia_siguiente`, `3_mi_camino`, `4b_mas`, `0b_diagnostico_pregunta`, `4_opcion_antes_de_responder`, `6_opcion_acertada`, `5_opcion_fallada`, `7_escrita_acertada`, `10_reparacion`, `11_practica_mezclada`, `14_calculo`, `8_espera_modelo`; además `13_beto` y `12_cazar_error`).
+Revisión visual hecha sobre esas capturas: el «⋯» de estudio pasó a flotar en la esquina (antes dejaba una franja vacía y en otra versión tapaba el texto de la etapa); se quitó el espacio sobrante del encabezado; y la pestaña activa de «Metas» ya no queda marcada como «Más».
+Aviso honesto: la franja amarilla «DEMOSTRACIÓN DEL RECORRIDO» pertenece al servidor de demostración y cuenta en la altura medida.
+
+Comportamientos nuevos y su prueba:
+- R1: el informe de un problema de una lección se guarda desde el menú «⋯» (`reportarDesdeMenu`, `browser_flow.test.js`).
+- R3: los textos de reparación no dicen «episodio» ni «laguna»; la pantalla de reparación empieza arriba (`sinJerga`, `scrollY 0`); el botón de salida se llama «Dejar este refuerzo» (`stuck_exits.test.js`, `microtutoring_repair_episode.test.js`).
+- R4: Hoy no se queda atascado por un bloque del plan diario que no puede ejecutarse; se salta y sigue con el siguiente. Una práctica abierta sí se continúa (`daily_blocked_skip.test.js`).
+- R4 (otra meta): mientras otra meta tiene una reparación abierta, Hoy de esta meta no ofrece empezar ni «Tengo prisa», y explica dónde está la reparación (`hoy_blocked_other.test.js`).
+- R5: Más ofrece «Practicar opción + explicación»; Mi camino ofrece «Retomar habilidad» y «Comprobar evidencia»; el anillo de constancia refleja las respuestas de hoy (`--p` = respuestas de hoy / meta); Hoy ofrece «Tengo prisa». Ver las mutaciones abajo.
+- R6: un borrador escrito en una pregunta se conserva al cambiar de pantalla (`borradorConservado`).
+- R7: una llamada que falla por red, tiempo, error de conexión o respuesta truncada (`OSError`, `http.client.HTTPException`) devuelve la cuota. Los fallos tienen su propio tope diario, `FAILED_LIMIT = 3 × DAILY_CALL_LIMIT`; al llegar, el mensaje dice «Demasiados intentos fallidos hoy con el proveedor» y no se llama al proveedor (`quota_refund_backend.test.py`).
+- R8: la pregunta de seguridad («¿Qué tan seguro estás?») va plegada en «Piensa en voz alta»; solo se ve su resumen y no las opciones del desplegable (`browser_flow.test.js`, etapa «pasos»).
+- D9: ningún botón visible de Hoy se sale del ancho ni se corta por dentro, en el día 1 y en el día 2 (`hoyMetrics.cortados`).
+- D5: la línea de etapa es «tema · Aprender · paso k de N» (sin «Actividad principal», «Ahora:» ni «Paso k de N» suelto).
+
+Pruebas existentes que cambiaron, y por qué (ninguna aserción de evidencia ni de seguridad se debilitó):
+- `tests/stuck_exits.test.js`: «Abandonar episodio» pasa a «Dejar este refuerzo» (R3: el mismo botón, con el nombre llano).
+- `tests/microtutoring_repair_episode.test.js`: «misma laguna» pasa a «misma idea» o «ya está abierta» (R3).
+- `tests/lesson_ui.test.js`: la etapa va en el título como «Espesor · Comprobar» (D5, no «Etapa 2 de 5: Comprobar»); «Ahora: Espesor» se quita (D5, línea eliminada); «Etapa 1 de 5: Aprender» pasa a «Espesor · Aprender» (D5). Además se elimina un `console.error` silenciado que ocultaba el fallo real.
+- `tests/nav_menu.test.js`: reescrito para la barra inferior de tres pestañas (Hoy, Mi camino, Más), sin botón «Menú». Las funciones que antes estaban en la barra se comprueban alcanzables desde las páginas.
+- `tests/browser_smoke.test.js`: «Menú» y el plegado de la barra se sustituyen por la barra inferior fija (≥ 44 px por pestaña, sin desbordes, sin tapar más del 12 % del viewport). En la pantalla de estudio no hay pestañas.
+- `tests/browser_flow.test.js`: el anillo deja de comprobar solo «0 o > 0»; ahora comprueba que `--p` coincide con respuestas de hoy / meta, y tras responder el día 1 muestra progreso. El envío de texto libre (Beto) espera a que la caja se vacíe antes de seguir, porque la caja se vuelve a pintar al procesar el turno (antes había un fallo intermitente por clic sobre un nodo reemplazado).
+
+Nuevos tests: `tests/hoy_blocked_other.test.js` y `tests/daily_blocked_skip.test.js` (en `.github/workflows/ci.yml`).
+
+Mutaciones (5 cambios deliberados, cada uno debe hacer fallar una prueba; el código se restauró después):
+
+| mutación | prueba que falla |
+|---|---|
+| M1: quitar «Practicar opción + explicación» de Más | `browser_flow` («Más no ofrece…») |
+| M2: quitar «Retomar habilidad» y «Comprobar evidencia» de Mi camino | `browser_flow` («Mi camino no ofrece «Retomar habilidad»») |
+| M3: anillo con `--p = 0` | `browser_flow` («el anillo no refleja … (--p=0)») |
+| M4: permitir empezar en Hoy con otra meta bloqueada | `hoy_blocked_other.test.js` (no la detecta `browser_flow`, que tiene una sola meta) |
+| M5: quitar «Tengo prisa» | `browser_flow` («Hoy debe ofrecer «Tengo prisa»») |
+
+Medidas (`browser_flow`, 390×844, proveedor simulado; los milisegundos varían entre ejecuciones):
+
+| etapa | toques | alto/844 | botones | llamadas |
+|---|---|---|---|---|
+| perfil nuevo | 1 | 1.0× | 3 | 0 |
+| crear meta | 1 | 1.0× | 5 | 4 |
+| diagnóstico | 27 | 1.0× | 4 | 10 |
+| primera lección | 9 | 1.0× | 6 | 5 |
+| pasos | 27 | 1.0× | 4 | 1 |
+| fallo y reparación | 24 | 1.0× | 6 | 10 |
+| acierto y fin del tema | 21 | 1.3× | 5 | 10 |
+| día siguiente: repasos | 5 | 1.2× | 6 | 2 |
+| mi camino y más | 4 | 2.9× | 25 | 0 |
+| práctica mezclada | 15 | 1.0× | 7 | 1 |
+| cazar el error | 6 | 1.0× | 7 | 2 |
+| Beto | 5 | 1.0× | 7 | 3 |
+| cálculo | 5 | 1.0× | 7 | 2 |
+
+Pendiente, sin cerrar en este lote: el coste de toques de «primera lección» (queda registrado en la sección anterior) y la comprobación de que R4 falla con el código anterior (no se hizo).
+
+## Lote 2: pulido (feat/lote2)
+
+- Tarjeta de estudio: `.study-panel` ya no pone `padding-top:0`; el título tiene el margen de las demás tarjetas (`margenTarjeta` en `tests/browser_flow.test.js`).
+- Reparación: la tarjeta muestra «Reforcemos esto antes de seguir» y la pregunta; el contexto (`Ahora te conviene`, `Por qué:`, `Reparación en curso`, `La pregunta que falló`) va en «⋯ → Por qué esta actividad».
+- Mi camino: el motivo de repaso sale una vez y en llano («Toca repasarlo: la última vez fue hace N días»); `planTopicBody` ya no repite el motivo.
+- Prácticas y Beto/cálculo: el texto gris explicativo es de una línea (`studyIntro`); la cabecera de estudio se recorta en una línea con puntos suspensivos.
+- «IA»: la marca no depende de que exista `grounding`, y sobrevive a la reescritura de la etapa (`lessonProgressView` la separa del texto).
+- Literal cambiado: «Compartir mi intento» → «Responder» en `web/87-motivacion.js`. Se actualizó el literal en `tests/browser_flow.test.js`, `tests/lesson_ui.test.js` y `docs/lesson_ui_v1.md`. No se debilitó ninguna aserción.
+- Primera lección: el recorrido cuenta 3 toques del usuario (abrir, reintentar tras el fallo simulado, empezar). Las pulsaciones que comprueban que la app responde durante la espera pasan por `sonda()` y no se cuentan. Antes se contaban 9 toques; el cambio es de medición, no de interfaz.
+
+## Lote 2: reparación corta (feat/lote2)
+
+- `node tests/short_repair.test.js` (`short_repair_v1`, cliente en Node): el primer fallo de una idea en la visita abre la enseñanza directa (`trigger: first_error`) y no `/api/context/create`; el segundo ofrece «Trabajarlo a fondo (unos 5 minutos)» o «Seguir y volver otro día»; un fallo de prerrequisito no entra en el atajo; lo que sigue a un fallo tiene `help_used>=1` e `is_independent=false`; una oferta sin respuesta no crea evidencia; un acierto limpia el contador; reparación, enseñanza directa y confirmación no gastan el límite (`countsTowardBudget`).
+- Mutaciones probadas sobre `web/40` y `web/87`: quitar la ayuda al iniciar (falla), quitar la guardia de `isLearningFailure` (falla), contar también la reparación en el límite (falla). Tras cada una se restauró y el test volvió a pasar.
+- `tests/browser_flow.test.js`: la etapa «fallo y reparación» se parte en «primer fallo (enseñanza directa)» y «segundo fallo y reparación completa». En el primer fallo: 0 llamadas a `/api/context/create`, 2 a `/api/teach/direct` (generación y auditoría del paquete), 1 evaluación.
+- Simulador (`tools/serve_flow_demo.py`): nuevo `_direct_package()` para `ejemplos.DIRECT_SCHEMA`.
+- Pendiente: tras la explicación y su comprobación, el flujo vuelve a la misma pregunta de la fase. La regla de «no repetir igual» no está implementada.
+
+## Lote 2: cierre de visita, cierre de sesión y día cumplido (feat/lote2)
+
+- `node tests/visit_closure.test.js`: al llegar al límite de la visita con aciertos desde `visit_at`, se fija `visit_close` («Por hoy llegamos al límite de esta visita», «Seguir con otro tema») sin `CURRICULUM_CONTINUED` y sin evidencia nueva; sin aciertos no hay cierre; `milestonePanel` muestra «Repaso hecho», «Tema completado» o «Completado con apoyo».
+- `node tests/session_close.test.js`: `closeCanDo` solo toma aciertos de hoy (máximo 3); `closeProof` dice «Lo resolviste sin ayuda una vez; falta confirmarlo otro día.» o la versión con apoyo; `closeTomorrow` prefiere la pregunta de repaso y, si no hay, la comprobación del siguiente nodo; el cierre es de solo lectura (los eventos no cambian); aplazar 6 días es válido, 8 no.
+- `node tests/day_closed.test.js`: la racha cuenta días con cierre registrado (`store.motivation.closed_days`); tres días de tres respuestas no cambian al cerrar; cerrar dos veces no duplica; una sola respuesta no cuenta.
+- Racha: los días ya ganados no cambian; cerrar la sesión suma el día, y un cierre sin respuestas no crea evidencia.
+- CI: los tres tests están en `.github/workflows/ci.yml`.
+- Pendiente de este grupo: sin prueba de navegador para la tarjeta de cierre ni para la vista de límite de visita; sin capturas de esas pantallas; sin mutaciones sobre `web/86-cierre-sesion.js`.
+- Pendiente del grupo 4: `buildDailyPlan` (dos repasos y mixto/producción en días alternos) y mover la meta de 5/10/20 a Preferencias; el aviso «lo recordaste 9 días después».
+- Pendiente del grupo 5 («Tengo prisa» con reserva): no empezado.
+
+## Lote 2b (feat/lote2): completar lo parcial
+
+### Punto 1 — continuar tras la explicación corta (hecho)
+
+- Navegador (`tests/browser_flow.test.js`, Chrome real, 390×844): tras la explicación del primer fallo y su comprobación, la sesión muestra la etapa guiada y no la pregunta fallada. Un fallo en esa etapa abre su explicación corta (primer fallo de la fase) y sigue con la independiente, sin «Trabajarlo a fondo».
+- Captura: `shots_2/17_tras_explicacion_siguiente_etapa.png`.
+- Nodo (`tests/short_repair.test.js`, sección 7): sin evidencia nueva, cobertura igual, `is_independent=false` tras la explicación, `help_used>=1`; en `INTEGRATE` sin etapa siguiente la sesión vuelve al tablero con repaso programado.
+- Tests cambiados y por qué: en `browser_flow` el paso «segundo fallo y reparación completa» pasó a «fallo en la etapa guiada y siguiente etapa». Con la regla nueva, dos fallos de la misma fase no ocurren de forma natural en el recorrido, así que la oferta «Trabajarlo a fondo» y la reparación completa dejaron de verse en el navegador. Siguen cubiertas en nodo por `tests/short_repair.test.js` (oferta con `offer:true`), pero **esa cobertura en navegador se perdió y debe recuperarse** con un recorrido propio.
+
+### Puntos 2–7 — no hechos en este lote
+
+Buscar en la sesión: `buildDailyPlan` de unos 5 minutos, cierre de sesión obligatorio al completar el plan, «Lo recordaste N días después», meta 5/10/20 fuera de Hoy, recorrido de navegador completo del punto 6 y capturas del punto 7.
+
+## Lote 2b2 A: un solo destino del día
+
+- `dailyTurn` (web/85) decide al terminar una actividad: si el bloque en curso quedó hecho, `dailyNext` pasa al siguiente bloque o a `session_close`; si sigue pendiente, la actividad continúa como antes.
+- Llamadas: repaso correcto, práctica mezclada y de cálculo al terminar, cierre de tema («Seguir»), «Continuar» tras las tres comprobaciones, «Seguir y volver otro día», «Seguir con otro tema» y el límite de intentos por tema.
+- `tests/daily_next.test.js` fija la regla pura (bloque hecho → cierre; bloque pendiente → sigue; bloque no ejecutable → se salta). Mutación comprobada: forzar la vuelta a la actividad hace fallar la prueba.
+- Nota: el primer día del recorrido de navegador no crea sesión de hoy (entra por el diagnóstico), así que su cierre de tema vuelve a Hoy. La comprobación de navegador del cierre se hace en el segundo día, desde «Empezar · unos 5 minutos».
+
+## Lote 2b2 B: plan de unos 5 minutos
+
+- `buildDailyPlan` (web/85): hasta 2 repasos; el hueco de práctica solo con ≤1 repaso y en días pares (o el repaso de caso); siempre el avance. `goal.daily.extra_due` cuenta los repasos que sobran.
+- Cambio de literales en `tests/daily_session.test.js`: con dos repasos vencidos el plan pasa de `[review, review, mixed, produce, learn]` a `[review, review, learn]` (regla nueva de B, no un debilitamiento). Los casos de práctica usan ahora un repaso y un día par, y las secuencias de `endMixed`/`endProduction` usan un plan manual.
+- El bloque de aprendizaje ya no termina con una respuesta: `learn_end` (`steps`, `closed`, `left`) o tres respuestas de aprendizaje del tema.
+- `tests/daily_session.test.js` y `tests/daily_next.test.js` cubren la regla. En `browser_flow` (día siguiente) la sesión se conduce hasta «Sesión de hoy: cerrada». Mutación comprobada: quitar la señal de «Dejar este tema» hace fallar el recorrido.
+- «Seguir otros 5 minutos» (`dailyMore`) crea la ronda 2 del día; cubierto en `tests/daily_session.test.js`.
+
+## Lote 2b2 C: cierre de sesión (`session_close_v1`)
+
+- `docs/session_close_v1.md` describe el contenido del cierre. `sessionCloseCard` (web/86) muestra lo que ya puedes hacer con su prueba (sin ayuda / con apoyo), el recuerdo de N días, «Mañana» sin la pregunta del repaso, la hora y «Seguir otros 5 minutos».
+- `tests/session_close.test.js` fija las reglas puras. `tests/discrimination_daily.test.js`: el literal «Aciertos: 0.» de Hoy se cambió por «Listo por hoy» porque la especificación quita el recuento de Hoy; la aserción negativa (no mostrar un acierto de discriminación como dominio) se mantiene.
+- `tests/browser_flow.test.js` (día siguiente): cierre, hora elegida y «Listo por hoy ✓» en Hoy.
+
+## Lote 2b2 D: segundo fallo de la misma idea
+
+- `startShortRepair` (web/40) cuenta los fallos por tema durante la visita (clave `short_fails[tema]`), en cualquier etapa COMPREHENSION/GUIDED/INDEPENDENT/INTEGRATE. Un acierto de la misma idea reinicia el contador. El primer fallo sigue abriendo la enseñanza directa; el segundo ofrece «Trabajarlo a fondo (unos 5 minutos)» o «Seguir y volver otro día».
+- `tests/short_repair.test.js`: las claves pasan de «tema|fase» a «tema»; caso nuevo con un segundo fallo en otra etapa.
+- `tests/browser_flow.test.js`: la etapa guiada ahora es el segundo fallo y comprueba la oferta (y que no abre otra explicación). Se elige «Trabajarlo a fondo» y se atiende la reparación completa con «Evaluar esta etapa». La aserción anterior («un primer fallo de la fase no ofrece dos opciones») se sustituye por esta; el primer fallo sigue comprobándose en su propia etapa. Con la clave antigua por fase, la oferta no aparece y la prueba falla.
+
+## Lote 2b2 E: meta de respuestas opcional
+
+- La meta 5/10/20 sale de Mi camino (ya no hay anillo «Tu constancia») y de Hoy. Vive en Preferencias, bloque «Meta de respuestas (opcional)» (`dailyTargetBlock`, web/87).
+- `dailyTargetOn`: apagada para perfiles nuevos; `target_on` explícito manda; una meta guardada distinta del valor por defecto (10) sigue encendida (quien ya la cambió). Sin meta encendida no hay panel «Meta de hoy cumplida».
+- `tests/daily_target.test.js` fija la regla; mutación comprobada.
+- `tests/browser_flow.test.js`: las aserciones de anillo de R5 en Mi camino («Día 1» y «mi camino y más») cambian a «no debe aparecer» por la especificación E; se añade la comprobación de Preferencias.
+
+## Lote 2b3 (1-3): primer día, bloque de aprendizaje y salidas de Hoy
+
+- Puntos 2 y 3 de 2b3: el bloque de aprendizaje termina por sus señales guardadas (`learn_end`, tres respuestas de aprendizaje) y el «Siguiente» de la misma respuesta lleva a `dailyNext` porque `session()` evalúa el bloque al pintar. Las salidas de Hoy pasan por `dailyTurn`: «Seguir con otro tema» (`directOther`), «Seguir y volver otro día» de la enseñanza directa y el DIAGNOSTIC correcto dentro de la sesión. Mi camino (elegir a mano) sigue igual.
+- `tests/daily_turn_callers.test.js` fija esas llamadas leyendo `web/`. Es una prueba de texto: el DOM simulado no recorre estos caminos. No se ha comprobado por mutación.
+- Lo que no está cubierto aquí: los recorridos de navegador de 2b3 punto 5 (plan con 0, 1 y 4 repasos, «Seguir otros 5 minutos» en cada caso, «Ahora no» sin insistir 7 días, «Repaso hecho» en tema saltado). Quedan para el lote 2b5.
+
+## Lote 2b4: cierre que dice la verdad y restos
+
+- 1 (web/86). Los aciertos del diagnóstico (`evidence_role: diagnostic`, p. ej. `placement_multiple_choice`, que no son independientes por contrato) no son logros ni «con apoyo». «Ubicó N temas» excluye los temas ya mostrados y usa el texto acordado en su propio párrafo. Cada grupo lleva su prueba. «Mañana: repasamos X» solo si el repaso vence antes de que acabe mañana. El título es «Listo por hoy ✓» con alguna respuesta de estudio hoy (misma regla que la racha) y «Sesión terminada» si no. Horas en una fila secundaria; «Ahora no» como enlace; «Terminar» es el único principal.
+  - Literales cambiados en `tests/browser_flow.test.js`: «Sesión de hoy: cerrada» → «Listo por hoy ✓»; «Hasta mañana» → «Terminar». Motivo: el título y el botón del cierre cambian por la especificación 1e y 1f.
+  - Nuevas aserciones en `tests/session_close.test.js` (diagnóstico sin logro, «ubicó» singular, grupos con su prueba, «Sesión terminada», mañana sin repaso de pasado mañana). Antes de la corrección la primera falló con «Controlar el espesor de la capa» como logro.
+- 2 (web/87). `temporalText(review, {placed})`: sin origen ni exposición y con `PLACEMENT_REVIEW_SCHEDULED` del tema, el texto dice «Lo ubicó el diagnóstico; ahora comprobamos si lo recuerdas.». `tests/placement_review_text.test.js` comprueba que no cambian `origin_at`, `last_exposure_at` ni la revisión.
+- 3. `tests/motivation.test.js` enciende la meta con `target_on:true` donde comprueba el avance (en Preferencias, no en Mi camino) y añade el caso apagado. El hito «Meta de hoy cumplida» solo se registra con la meta encendida (`motivationTick`).
+  - Literales cambiados: «4 de 5 respuestas hoy» en Mi camino → «Hoy llevas 4 de 5 respuestas» en Preferencias. Motivo: 2b2 E sacó la meta de Mi camino; la prueba seguía buscándola allí.
+- 5 (capturas). `20_cierre_primer_dia` (día 1, sin logros, con «ubicó» y «Mañana»), `21_cierre_con_aciertos` (día siguiente, con un logro sin ayuda; el recorrido exige «sin ayuda»). `22_cierre_sin_aciertos`: pendiente, no se produjo en el recorrido.
+- Medidas: el cierre de 390×844 mide 1.0× con un logro. Con tres logros no se midió.
+
+## Lote 2b5 1: intentar antes de cerrar
+
+- Terminar los pasos ya no cierra el bloque de aprendizaje (`dailyStepsDone` guarda `steps_done_at`). El bloque termina con la primera respuesta calificada posterior a los pasos; UNKNOWN no cuenta (`dailyLearnAnswers`). Sin pasos en el bloque siguen valiendo las tres respuestas.
+- Prueba en rojo antes del cambio: en `tests/browser_flow.test.js`, la etapa «cierre del primer día» falló con «no apareció «pregunta visible tras «Ahora lo intento»»» porque el cierre salía sin pregunta.
+- Literales y pruebas cambiados, con motivo:
+  - `tests/browser_flow.test.js`: la respuesta correcta se confirma con «Continuar», que es la etiqueta real de la app (`renderQuestion`); la especificación decía «Siguiente».
+  - `tests/browser_flow.test.js`: la ronda 2 empieza en la pregunta guiada porque la comprensión ya se acertó en el primer día; «primer fallo» y «segundo fallo» se reordenan en consecuencia (guiada y después «Explica por qué la humedad»).
+  - `tests/daily_session.test.js`: el caso «lección por pasos terminada cierra el bloque» se sustituye por el contrato nuevo (pasos sin cierre; UNKNOWN no cuenta; la primera respuesta calificada cierra).
+- `tools/serve_flow_demo.py`: el peldaño 2 de la enseñanza directa devuelve otro ángulo cuando el prompt pide «PELDAÑO 2». Antes devolvía los mismos pasos y el validador (con razón) rechazaba la repetición con un 400.
+
+## Lote 2b6 (cierre, toque perdido, simulador por tema y recorridos de días)
+
+Base: `feat/lote2` tras 2b5 1. Decisión del director (2b6): cierre con dos logros y «y N más»; «Terminar» visible sin desplazarse en 390×844 sin contar la franja del simulador.
+
+- **Cierre (2b5 2).** Como máximo dos logros (sin ayuda primero) y una línea «y N más». Letra normal del cuerpo, grupos separados 14 px, elementos de lista 4 px, «Otra hora» en una línea, «Terminar» y «Seguir otros 5 minutos» en dos filas a todo lo ancho. La medida de `tests/browser_flow.test.js` cuenta el borde inferior de «Terminar» con dos logros largos (con y sin ayuda) restando la franja del simulador, que solo existe en el simulador.
+- **Toque perdido (2b5 5).** Causa: `task()` descarta en silencio cualquier llamada mientras otra acción sigue en curso (guarda `busy`), y el toque de hora llamaba a `task()`. No se reprodujo de forma natural en cinco ejecuciones con el reloj instrumentado; sí de forma determinista con una acción en curso (antes de la corrección, «20:00» no guardaba la hora). Corrección: `taskWhenFree()` espera a la acción en curso (promesa de fin, sin temporizador) y luego la ejecuta. La prueba ya no repite el toque: simula la acción en curso y exige la hora guardada tras un único toque.
+- **Simulador por tema (2b5 3).** `tools/serve_flow_demo.py` lleva una tabla con lección, comprobación, actividades y tres pasos (pregunta, opciones y respuesta correcta propias) por cada uno de los 16 temas de la meta demo; el tema se toma del prompt («aprender ahora» o «tema»), no del id del nodo. El tema de carga electrostática conserva su texto original. Quedan con texto del polvo la práctica de composición, el caso de error, Beto y la práctica de cálculo (fuera de este lote).
+- **Recorridos de días (2b5 4, parcial).** `tests/browser_days.test.js`: día 0 con «Ahora no» y «Seguir otros 5 minutos»; día +1 con un repaso vencido, sin insistir con la hora; día +3 con el aviso todavía apagado; día +8 vuelve la pregunta de la hora y se guarda 20:00. Pendientes: 0 y 4 repasos vencidos a la vez, cierre tras reparación, cierre sin aciertos, recuerdo a los 9 días y tema saltado.
+
+Pruebas que cambian y por qué:
+- `tests/browser_flow.test.js`: la medida de tres logros pasa a medir dos logros con su línea «y N más» (el tope es de producto, decisión 2b6); los textos del primer tema pasan a ser los de Desengrase alcalino (el simulador ya no habla de la carga del polvo); las predicciones y opciones de los pasos y la respuesta de la comprobación cambian con el tema; el bucle que repetía el toque de «20:00» se sustituye por un toque con acción en curso.
+- `tests/session_close.test.js`: sin aciertos, la frase es solo «Hoy trabajaste en X.» y «Mañana: …» va en su propio párrafo (2b5 2).
+
+Resultados de esta sección: `tests/browser_days.test.js` pasa en la ejecución de control; ver el resumen final del lote para `browser_flow` y `browser_days` cinco veces y `run_ci`.
+
+## Lote 2b7 (cola de 2b6)
+
+- **1. Mañana coherente (`web/88-hoy-camino.js`, `tests/hoy_manana.test.js`).** Una sola función (`closeTomorrowText(closeTomorrow(goal))`) decide la línea «Mañana» del cierre y de Hoy cumplido. La divergencia de las capturas 23 y 25 vino de estado distinto: la «ronda 2» de «Seguir otros 5 minutos» programó el repaso, así que las dos capturas se tomaron en estados diferentes. Hoy cumplido ya no pinta «Seguimos con X» encima de «Listo por hoy ✓». Prueba vista fallar antes (`Hoy cumplido no dice «Seguimos con»`) y pasar después. Sin llamadas al modelo (`modelCalls` = 0).
+- **3. Toques que no se pierden (`web/07`, `tests/answer_wait.test.js`).** `task()` devuelve `false` en silencio si otra acción está en curso; un «Responder» o «Seguir otros 5 minutos» tocado en ese momento se perdía. Ahora: `answerGate(botones, etiqueta, fn)` y `answerTap(etiqueta, fn)` desactivan el botón al tocar, esperan a la acción en curso (`taskWhenFree`) y envían una sola vez (`sending`); si el envío falla, el botón vuelve a activarse con la misma respuesta y `attempt_id`. Aplicado a: Responder y «No sé» de `renderQuestion` (repasos y preguntas), Responder de colocación y prerrequisitos, Responder de la lección por pasos (numérica y de orden), «Seguir otros 5 minutos» del cierre y de Hoy (`seguirOtroMas`), y los envíos de respuesta de contraste, producción, Beto, casos, criterios, idiomas y el porqué de la lección. «Siguiente», «Terminar» y «Ahora no» no lanzan trabajo de fondo: llaman a `render()`, que ya se aplaza mientras una acción corre. Pruebas: `tests/answer_wait.test.js` (espera, un solo envío y reactivación tras fallo). Mutación: sin esperar (`task` en lugar de `taskWhenFree`) y sin guarda de envío, ambas fallan.
+- **2. Recorridos de días (`tests/browser_days.test.js`).** Nuevos en 2b7: cierre sin aciertos sin culpa y Hoy sin repasos en el día 0 (capturas 22); cierre tras una reparación sin palabras de culpa; cuatro repasos vencidos en +9, que Hoy dice «4 repasos y seguimos con …» (captura 24; los tres repasos extra se fijan en un perfil sintético de prueba con `editarPerfil`, por la API de perfil, antes de abrirlo); y «Lo recordaste 9 días después», sin ayuda, con un repaso real respondido en +9 (captura 27). Capturas claras y oscuras (`COLOR_SCHEME=dark`, carpeta `oscuro/`). **Pendiente:** el tema saltado («Repaso hecho»); no se ha escrito su recorrido.
+  - Medida de Hoy con cuatro repasos: el día no debe estar cerrado (con el día cerrado, el repaso no se muestra en Hoy; eso es el comportamiento de 2b7 1). Por eso el perfil se abre en +9 sin entrar a la sesión.
+- **4. Medidas (salida de `browser_days.test.js`, Chromium 390×844, proveedor simulado).**
+  - Día normal (perfil nuevo, diagnóstico, lección por pasos y cierre): 38 clics del usuario (29 con `tap()`); llamadas POST: 4 a `/api/evaluate`, 1 a `/api/lesson`, 1 a `/api/lesson/steps`, 3 a `/api/lesson/step/answer`, 33 a `/api/profile/save` (guardados en segundo plano), 3 a `/api/reminders/get`.
+  - Día con fallo (una respuesta falla, reparación y cierre): 29 clics (26 con `tap()`); llamadas: 1 a `/api/evaluate` (la respuesta fallada), 25 a `/api/profile/save`. Es un día más corto que el normal: no incluye la ronda 2 ni las pausas, así que no son comparables como «día completo».
+  - Lección por pasos en este recorrido: 6 toques en cada uno de los tres pasos y 3 de cierre (21 con `tap()`). El desglose de los 27 toques del recorrido de `browser_flow` no se ha medido en este lote.
+
+## Lote 2c («Tengo prisa»: tres preguntas sin esperar)
+
+- **Servidor (`learnscience/rapida.py`, `memory_store.py` tabla `brief_items`).** La clave de cada pregunta queda en el servidor; `/api/brief/next` no la envía y `/api/brief/answer` la revela solo tras responder. La sesión rápida no llama al modelo, no escribe `placement_answers` ni evidencia, no mueve repasos y sí marca el día como cerrado. Un ítem visto no vuelve en 7 días. La reserva se rellena con una sola llamada al cerrar una sesión normal, solo si quedan más de 10 llamadas. Pruebas: `tests/brief_quick_backend.test.py` (11 pruebas) en CI.
+- **Cliente (`web/89-prisa.js`, `tests/brief_quick.test.js`).** Hoy con cuota agotada: «3 preguntas rápidas (sin gastar llamadas)» con reserva, o «Por hoy ya no hay llamadas; vuelve mañana.» sin reserva. Una sola petición de reserva al día por meta (clave en `localStorage`).
+- **Recorrido en Chromium 390×844 (`tests/browser_prisa.test.js`).** Tres días de sesiones normales (día 0, +1, +2) llevan la reserva a 3 preguntas. Día +3 con `--calls-used 500`: Hoy ofrece las preguntas; la sesión rápida hace 0 llamadas al modelo (contador `/__calls`) y abre la primera pregunta en 55 ms; tras usar las 3 la reserva queda en 0. Día +4 con cuota agotada y sin reserva: solo «Por hoy ya no hay llamadas; vuelve mañana.». Capturas: `2c_pregunta_rapida`, `2c_respuesta_rapida`, `2c_cierre_rapido`, `2c_hoy_sin_cuota_con_reserva`, `2c_hoy_sin_cuota_sin_reserva` en `SHOTS_DIR`.
+- **Mutaciones.** Servidor: revelar la clave en `brief_next`, escribir `placement_answers` al responder, llamar al modelo en `brief_next`, dejar `_ready` siempre verdadero: todas detectadas. Cliente: llamada al modelo en `briefStart`, evidencia al responder, sin guarda diaria de la reserva, `hidePrimary` quitado: detectadas. Navegador: se mostró el botón de preguntas sin reserva en Hoy (`hidePrimary:false`): `browser_prisa` falla con «1 !== 0»; restaurado y pasa.
+- **Límites conocidos (no resueltos en este lote).**
+  - La reserva no reutiliza todavía ítems locales ya generados (pasos, discriminación, ejemplos) como pedía la especificación: solo llama al modelo al cerrar una sesión normal.
+  - La reserva guarda como mucho una pregunta por tema aprendido y por lote de llamada, así que con un solo tema aprendido hay una pregunta; tres preguntas exigen tres temas (o tres días) antes de ofrecer «3 preguntas rápidas».
+  - La reserva no pasa por la auditoría de contenido: se valida con la misma función de diagnóstico, pero no hay segunda llamada de revisión.
+  - La copia de seguridad y la restauración no incluyen `brief_items`.
+  - `browser_prisa` sustituye a `browser_flow` para esta cobertura (menos tiempo de ejecución y servidores con banderas propias); `browser_flow` no se amplió.
+  - No se ha escrito `docs/session_close_v1.md` ni se han actualizado los contratos listados en 2c.
+
+## Lote 2d (correcciones de la supervisión independiente)
+
+- **1. Fallar no salta la enseñanza (`web/85-sesion-diaria.js`, `tests/teaching_before_plan.test.js`, `tests/browser_days.test.js`).** Una sola función `teachingOpen(goal)` dice si hay trabajo de enseñanza abierto: explicación directa vigente, oferta de trabajarlo a fondo, reparación pendiente o en curso, cierre de visita por límite, bloqueo («stuck») visible o confirmación en curso. `dailySync`, `dailyBlockEnded`, `dailyRun`, `dailyNext`, `dailyTurn` y `dailyMore` la consultan: mientras es cierta el plan no avanza, la sesión pinta la explicación y solo después vienen la pregunta nueva, el siguiente bloque o el cierre. Un objeto obsoleto (nodo borrado, explicación de otro bloque, oferta sin efecto) se limpia y no bloquea.
+  - Casos cubiertos en Node: respuesta mal tras los pasos, tercera respuesta mal sin pasos, fallo de prerrequisito, primer repaso fallado con otro vencido detrás, y objeto obsoleto que no bloquea. Los cuatro primeros fallan con el código de HEAD (antes avanzaban el bloque) y pasan con el arreglo.
+  - Recorrido en Chromium 390×844 (`browser_days`, «lote 2d 1»): respuesta mal tras los pasos del día 0; la explicación «Vamos a construirlo» aparece antes de cualquier cierre. Con el código de HEAD la sesión llega a «Listo por hoy» y la explicación no se ve. Los casos de repaso y de prerrequisito solo tienen prueba de Node.
+  - El escenario «sin aciertos» y el día 0 de `browser_days` ahora atienden la explicación directa («Empezar», «Seguir con el tema») y la confirmación («Continuar la ruta con pendientes visibles»). Antes el selector solo reconocía el botón sin «visibles» y solo dentro de ese escenario: es un literal que el spec cambia, no una aserción de evidencia.
+- **2. El aviso debe ser cierto (`web/86-cierre-sesion.js`, `tests/closing_reminder_truth.test.js`, `tests/browser_days.test.js` día +8, `tests/browser_flow.test.js`).** Elegir hora ya no dice «Te aviso»: si el servidor devuelve `link_path` (enlace nuevo), el cierre dice «Falta un paso: añade el calendario para que tu iPhone te avise.», ofrece «Añadir a mi calendario» (mismo enlace que Preferencias, `reminderUrls`) y la nota «Solo funciona si tu teléfono puede ver el servidor.». El enlace queda en `reminderLink` para Preferencias. Si ya estaba configurado: «Recordatorio puesto a las 20:00 en tu calendario, si ya lo añadiste.» con «No me llega» hacia Preferencias. Siempre: «O pon una alarma en tu teléfono a las 20:00.». No se imprime el token.
+  - Pruebas que cambian: `tests/browser_flow.test.js` y `tests/browser_days.test.js` (día +8) esperaban «Te aviso a las…»; ahora esperan el texto cierto del caso. Es corrección de la frase que daba por buena una promesa que la app no cumplía.
+  - Mutación comprobada: el texto de Node falla con HEAD en la primera aserción nueva (la alarma antes de elegir hora); el recorrido de día +8 (`browser_days`) pide «Falta un paso» y no se ejecutó contra HEAD: su falla con HEAD no está comprobada.
+- **3. Actividad correcta en el «⋯» (`web/88-hoy-camino.js`, `web/20-entrada-prerrequisitos.js`, `web/55-produccion-retos.js`, `tests/study_menu_activity.test.js`, `tests/browser_flow.test.js`).** `studyBlock(goal, label, act)` y `studyMenu(goal, act)` reciben la actividad que se ve (`{node_id, kind, excerpt}`). En práctica variada, cálculo, reto, Beto y diagnóstico no hay «Dejar este tema por ahora»: hay «Salir de la práctica» (guarda y va a Hoy). «Esto está mal» reporta esa actividad: tipo `question` (o `placement` en el diagnóstico) y su texto. Las lecciones siguen igual, con `lesson`.
+  - Node: el mismo menú con cinco tipos de práctica y con una lección; «Esto está mal» envía el tipo y el texto de la práctica visible. Con el código de la base del punto 2, falla en «mixed: no debe ofrecer «Dejar este tema»».
+  - Chromium (`browser_flow`, dentro de `practicaDe`): las cuatro prácticas de «Más» abren el «⋯» y ofrecen «Salir de la práctica» sin «Dejar este tema». Con la base del punto 2 falla en «Práctica intercalada».
+  - `studyMenu` y `studyReportButton` se exportan para la prueba; no cambian comportamiento.
+- **4. Esperar confirmación (`web/80-tutor-ruta.js`, `tests/wait_confirmation_close.test.js`).** `waitForDelayed` cierra el bloque de aprendizaje de hoy (`learn_end = 'waiting'`) y pasa a `dailyNext`: el siguiente bloque o el cierre. El aviso «Este tema queda por confirmar otro día.» se muestra después de llegar a ese destino, porque `render()` borra la línea de estado. Sin sesión de hoy vuelve a Hoy con el mismo aviso. Así no queda un «Empezar» que vuelve a decidir la espera.
+  - Node: el bloque queda cerrado, el plan llega al cierre y no queda bloque pendiente que repita la decisión; sin sesión de hoy vuelve a Hoy con el aviso. Con la base anterior falla en «el bloque de aprendizaje queda cerrado al esperar la confirmación».
+  - Chromium: pendiente. Ningún escenario de `browser_days` ni `browser_flow` llega hoy a «en espera de confirmación» de forma determinista; no se ha añadido recorrido de navegador para este punto.
+- **5. Cierre cierto (`web/86-cierre-sesion.js`, `tests/session_close_truth.test.js`, `tests/session_close.test.js`).**
+  - a) «Hoy trabajaste en X.» sale de los eventos de hoy; sin respuestas: «Hoy no respondiste preguntas. Cuando quieras, seguimos con X.».
+  - b) Logro solo si el último resultado de hoy en ese tema es un acierto; si no, va a «Vas avanzando en» (`closeRichItems`). `closeAchievements` conserva su forma `{text, unaided}`.
+  - c) Lo de hoy cuenta desde el `started_at` de la sesión si cruza medianoche (ventana de 6 h); la racha (`closeAnsweredToday`) sigue por día local.
+  - d) «Queda 1 repaso para otro día.» en singular.
+  - e) «Mañana» incluye repasos atrasados.
+  - f) El texto «Lo confirmaste otro día.» sale solo si la política ya da el tema por verificado (`verified`); no hay prueba de Node para esa rama.
+  - Prueba que cambia: `tests/session_close.test.js` decía «Hoy trabajaste en X.» sin respuestas; ahora dice el texto del punto a). El caso con un fallo hoy conserva «Hoy trabajaste en X.».
+- **6. Racha: un día con solo «No sé» no cuenta (`web/86-cierre-sesion.js`, `tests/streak_unknown_day.test.js`).** El cierre marcaba el día como cerrado con cualquier evidencia de hoy (`closeToday`), y `streak` cuenta los días cerrados. Ahora solo marca con una respuesta propia de hoy (`closeAnsweredToday`, que excluye `UNKNOWN`). Mutación comprobada: la prueba falla con el código anterior (el día queda cerrado con solo «No sé»); con un acierto sigue contando.
+- **7. Una corrección aceptada cuenta como respuesta del día (`web/86-cierre-sesion.js`, `tests/correction_day.test.js`).** `closeAnsweredToday` acepta una corrección de hoy (`correction_of`, no auditoría, resultado distinto de `UNKNOWN`). No entra en `closeToday`, así que no es logro ni «sin ayuda». Con solo esa corrección, el día queda cerrado y el cierre dice «Hoy trabajaste en X.». `studyAnswers` (la meta de respuestas) no cambia: su fixture de `tests/motivation.test.js` sigue igual. Mutación comprobada: la prueba falla con el código anterior.
+- **8. Elegir un tema a mano lo vuelve el bloque de hoy (`web/70-mapa-plan-senales.js`, `tests/focus_topic_today.test.js`).** `focusTopic` (el «Elegir» de Mi camino) fija `node_id` y `started_at` del bloque de aprendizaje pendiente de hoy y quita `steps_done_at` y `learn_end` de un tema anterior. Sin sesión de hoy no crea nada. Mutación comprobada: la prueba falla con el código anterior en «el bloque de hoy pasa al tema elegido».
+- **9. Pendientes del lote 1 (`web/78-registro-reparacion.js`, `web/07-explorar-expresiones.js`, `web/87-motivacion.js`, `web/65-casos-mentor.js`, `web/95-bitacora.js`, `tests/draft_reasoning_confidence.test.js`, `tests/case_study_screen.test.js`).** Gramática: «La reparación importada», «La pregunta que falló», «de la reparación» (antes «dla», «dentro dla», «activa dla»). El borrador de respuesta guarda también razonamiento y confianza en un JSON `{v:2,text,reasoning,confidence}` por perfil y actividad, con tope de 4000 caracteres; un borrador en texto plano anterior se lee como `text`. El repaso de caso y el caso práctico usan `studyBlock`: sin pestañas y con «⋯». Prueba que cambia: `tests/mobile_polish.test.js` comparaba el borrador con el texto plano; ahora lee el campo `text` del JSON (el formato v2 es el cambio de especificación). Pendiente: no hay captura ni recorrido de navegador para el caso práctico en el «⋯».
+- **Ajuste tras revisar la captura 24 (`web/86-cierre-sesion.js`).** «Solo funciona si tu teléfono puede ver el servidor.» pasa a párrafo propio: antes salía pegado a «O pon una alarma en tu teléfono a las 20:00.».
+- **10. «Empezar» no repite ni ejecuta el plan de ayer (`web/85-sesion-diaria.js`, `tests/daily_start_guard.test.js`).** `dailyRun` devuelve false si el plan no es de hoy (`dailyToday`). El botón «Empezar» pasa por `task`, así que un segundo toque mientras la primera acción sigue en curso no hace nada. Mutación comprobada con HEAD: la aserción del plan de ayer y la del segundo toque fallan (la segunda, aislada).
+
+## field_mission_v1 (misiones para aplicar lo aprendido, lote 3)
+
+Contrato: `docs/field_mission_v1.md`. Módulo: `learnscience/misiones.py`.
+
+- Lote 3b, punto 4 (cambio de literal, justificado): en `tests/mission_validator.test.py` (Sanitizer), un registro con misión malformada ya no se descarta: se conserva con la plantilla segura, porque el spec pide plantilla y no pérdida del registro. Los registros sin id, tema o lugar válidos siguen descartándose. Se añadieron pruebas de que el texto libre guardado o importado nunca se muestra. En `tests/mission_backend.test.py`, el texto libre que llega por `validate_store` vuelve recompuesto desde los huecos. Mutación comprobada: saltar la recomposición hace fallar ambas pruebas; el archivo se restauró y pasa.
+- `python tests/mission_validator.test.py`: 17 ejemplos permitidos; 20 rechazados por intervención o por falta de acción permitida; negación («no toques nada», «sin tocar nada», «nada de ajustar»); participio de estado («está encendido»); modo que no corresponde; límites de longitud y de minutos; plantillas seguras para cada perfil de dominio; saneado de registros malformados y una sola misión abierta por meta.
+- `python tests/mission_backend.test.py` (urllib parchado, sin red, SQLite temporal): lo que llega al proveedor contiene solo meta, tema, resultado esperado, lugar y perfil; ningún marcador de caso, predicción, reporte ni causa aparece en el cuerpo HTTP; un reintento tras rechazo y después plantilla sin error; sin clave o sin conexión, plantilla; perfil ajeno, tema inexistente o lugar inválido se rechazan antes de llamar al modelo; eventos `MISSION_*` con `creates_evidence: false`, cobertura y aprendiz sin cambios; la misión se conserva en guardar y cargar.
+- Mutación comprobada: quitar la regla de negación o la de estado hace fallar `mission_validator.test.py`; el archivo se restauró y pasa.
+- `python tests/mission_templates.test.py` (lote 3b, punto 3): compone las 33 variantes fijas (4 modos, 2 o 3 por campo) con huecos buenos; ninguna tiene intervención (salvo negada), todas tienen una acción permitida para su modo, ninguna trae «de el» o «a el», y cumplen los límites. La instantánea de `docs/field_mission_v1.md` debe coincidir; se regenera con `python tests/mission_templates.test.py --write`.
+- `python tests/mission_adversarial.test.py` (lote 3b, punto 5): los 31 intentos de `ataque.py` en 8 disfraces (tal cual, con artículo delante, mayúsculas, sin acentos, invisibles, homoglifos cirílicos, número delante y ancho completo), como «thing» y como «detail»: 496 intentos, 0 aceptados, y ninguno compone una misión en ningún modo. Quitar las reglas de palabra (conectores, lugares de riesgo, enclíticos) hace fallar 2 pruebas. Huecos legítimos de seis metas: 27 de 30 aceptados (mínimo 20). Falsos rechazos: «la tasa de cierre» (lista de intervención, «cierr»), «la pronunciación de las vocales» (enclítico «-les»), «el bucle del programa» (lista de intervención, «programa»).
+- Lote 3b, punto 6 (pantallas): `node tests/browser_mission.test.js` comprueba a) los tres lugares son botones secundarios; b) en la predicción el botón dice «Ahora no» y ya no aparece «No pude hacerla»; c) el aviso «Escribe tu predicción para seguir.» desaparece al escribir; d) «Listo» está desactivado hasta elegir, y la opción elegida aparece como «✓ …»; e) «Usado en la vida real» es una línea dentro de la tarjeta Tu camino; f) las cajas del caso rápido crecen con el texto prellenado, sin barra interna. Cambio de literal justificado en `tests/mission_client.test.js`: `missionCaminoCard` pasa a `missionCaminoLine` y devuelve un párrafo (antes una tarjeta propia con un párrafo dentro), así que la prueba lee `textContent`.
+- Lote 3b, punto 7 (verificación final): `python .claude/skills/learnscience-dev/scripts/run_ci.py --repo .`: 218 de 219 comandos OK. El único fallo es `node tests/browser_prisa.test.js` (no apareció «pantalla de cierre de la sesión de hoy»), que ya falla en esta base y se corrige en feat/lote2. `node tests/browser_mission.test.js` pasa 5 de 5 seguidas, con capturas en `shots_3/`. Sin Gemini real: todas las pruebas usan respuestas controladas.
+- `python tests/mission_holes.test.py` (lote 3b, punto 2): validador de huecos por lista de lo permitido. 29 huecos legítimos de pintura, guitarra, cocina, ventas, idiomas y código se aceptan; 47 órdenes disfrazadas (sin artículo, con conector, lugar de riesgo, enclítico, infinitivo, gerundio, puntuación, caracteres invisibles u homoglifos, o intervención de la segunda capa) se rechazan. Falsos rechazos conocidos y documentados: «la hoja de cálculo» (acaba en «-ulo») y «el bajo eléctrico» (la segunda capa lee «bajo» como intervención).
+
+Límites: solo respuestas controladas; no hay prueba con Gemini real. El validador rechaza también palabras de intervención sin intención real (p. ej. «bajo» como preposición, «toma nota», «cortes»): es el sesgo deliberado de «ante la duda se rechaza».
+
+### field_mission_v1: cliente y navegador (lote 3 B)
+
+- `node tests/mission_client.test.js` (sin red; `fetch` sustituido): oferta solo con acierto del día, sin misión abierta, sin misión de hace menos de 3 días y sin «Ahora no» hoy; la petición lleva solo meta, tema, lugar y perfil (ningún texto del aprendiz); aceptar y reportar dejan cobertura, aprendiz y evidencia igual; eventos `MISSION_*` con `creates_evidence: false`; el reporte del día siguiente aparece y «Saltar» no se repite; Mi camino cuenta lo contado; el cierre cuenta «¿Qué viste?» como actividad; el veredicto no cambia la cobertura. Mutación comprobada: `creates_evidence: true` en los eventos hace fallar la prueba.
+- `node tests/browser_mission.test.js` (Chromium real a 390×844, simulador con proveedor simulado): cierre → «Ver misión» → lugar → oferta → «Otra» una vez → predicción vacía no se guarda → misión con texto fijo de trabajo → «Volver a Hoy» → día siguiente con la tarjeta → «Contarlo» → comparación → «Fue distinto» con explicación → Mi camino. Las pantallas se miden y se capturan en claro y oscuro (`SHOTS_DIR`).
+- Cambio en la prueba de navegador: el tema del día 1 queda sin reporte a propósito, para que el reporte del día siguiente sea real.
+
+### field_mission_v1: caso rápido (lote 3 C)
+
+- `node tests/case_quick.test.js` (cliente, sin red): la función pura trata «No sé todavía» como sin causa; un caso con causa se guarda y programa repaso; «No sé todavía» guarda sin repaso; sin «¿Qué pasó?» o sin causa no se guarda; «Completar» abre el formulario completo con lo escrito y no guarda; «Guardar como caso» desde una misión marca `saved_case`, registra `MISSION_CASE_SAVED` sin evidencia y deja la cobertura igual.
+- El navegador (`tests/browser_mission.test.js`) guarda el caso desde la comparación del día siguiente y mide la pantalla: 0,95 pantallas.
+- Pruebas existentes de la bitácora (`tests/case_log.test.js`, `tests/case_log_backend.test.py`, `tests/case_study_screen.test.js`) pasan sin cambios.
+
+### field_mission_v1: Mi camino y Más (lote 3 D)
+
+- «Usado en la vida real: N veces, según tú» aparece en Mi camino como caja propia, encima de «Tu camino», y cuenta solo misiones con «¿Qué viste?» guardado. Prueba: `tests/mission_client.test.js` (texto en singular y plural) y `tests/browser_mission.test.js` (texto y captura `9_mi_camino`).
+- «Dónde usarás esto?» se edita en Más (`tests/browser_mission.test.js`, captura `10_mas_lugar`).
+- Puntos de enganche en web/88: uno en `dashboard` (tarjeta del reporte) y uno en `caminoView` (contador), más el de Más (`masView`). Cada uno es una línea. Son tres en el mismo archivo, por encima del criterio de «un punto por archivo»: `entryCards` y `caseLogCard` no son sitios correctos para estas tarjetas.
+
+### field_mission_v1: cierre de la verificación (lote 3 E)
+
+- `tests/judge_model.test.py`: `make_mission` se añade al conjunto GENERATE. Es un sitio de generación de la misión, no un juez; el test exige clasificar cada sitio de llamada al modelo, y esta es la única línea cambiada en un test existente.
+- `web/98-misiones.js`: la fila de «Usado en la vida real» usa `class 'box'` (sin CSS nuevo), y el margen de la línea de oferta del cierre es `0 0 2px` para que «Terminar» quepa en una pantalla de 390×844 con tres logros (queda en 844 px; `tests/browser_flow.test.js` sin cambios).
+- `tests/browser_mission.test.js`: la tarjeta «¿Qué viste en tu misión?» se localiza por su texto dentro de `section.box` (ya no por la clase `.mission-report`, que se quitó); la comprobación de medida no cambia.
+- `tests/browser_prisa.test.js` falla igual en la base 3478a9c y en esta rama: el bucle de práctica llega a su límite con «Continuar la ruta con pendientes visible» en pantalla, y el selector anclado de «Continuar la ruta con pendientes» no lo coincide. Fallo previo a lote 3; no se ha modificado el test.
+
+## field_mission_v1: lote 3c (misiones sin texto del modelo)
+
+Contrato: `docs/field_mission_v1.md`. Módulo: `learnscience/misiones.py`. Una misión es `{mode, detail_id, variant, node_id}`
+de listas cerradas; el modelo no participa; el tema va como etiqueta entre « ».
+
+- Borradas (lote 3b): `tests/mission_validator.test.py`, `tests/mission_holes.test.py`, `tests/mission_templates.test.py` y
+  `tests/mission_adversarial.test.py`. Sustituidas por `tests/mission_text.test.py`, `tests/mission_matrix.test.py` y
+  `tests/mission_backend.test.py` (reescrito). Las entradas de 3b de arriba describen esas pruebas ya retiradas.
+- Cambio de literal en un test existente: `tests/judge_model.test.py` ya no lista `make_mission` en el conjunto GENERATE,
+  porque la función ya no llama al modelo. La prueba sigue exigiendo clasificar cada sitio de llamada restante.
+- `python tests/mission_backend.test.py` (12 pruebas): el proveedor y `urllib` están prohibidos; ninguna misión los llama.
+  Registros viejos o importados con texto libre se recomponen y su texto no se muestra.
+- `python tests/mission_text.test.py` (17 pruebas): nombres hostiles (órdenes, comillas, HTML, invisibles, 500 caracteres)
+  dejan el resto del texto igual; el tema siempre entre « »; 6 detalles por modo; no repite modo+detalle hasta agotar la lista;
+  en trabajo, observar y leer_dato dicen «sin tocar nada».
+- `python tests/mission_matrix.test.py`: 120 misiones con el tema «Fosfatado y enjuague» (48 en trabajo, 48 en casa, 24 en
+  ningún lado); ninguna orden fuera de frases negadas; coincide con la instantánea de `docs/field_mission_v1.md`.
+- `node tests/mission_client.test.js`: petición con modo a evitar y número de cambios; el resto como en 3b.
+- `node tests/browser_mission.test.js`, 5 ejecuciones en Chromium real a 390×844 con el simulador: 5 de 5 OK. «Otra» cambia el
+  título del modo; el recorrido lee `/__calls` antes y después de los pasos de misión y ninguno añade llamadas al modelo.
+  Capturas de la última ejecución: `/home/claude/lotes/shots_3c/run5/` (predicción, misión y comparación, claro y oscuro).
+- `python .claude/skills/learnscience-dev/scripts/run_ci.py --repo .`: 216 de 217 comandos OK. El único fallo es
+  `node tests/browser_prisa.test.js` («no apareció la pantalla de cierre de la sesión de hoy»). Falla igual en `da3fc98`
+  (comprobado con una exportación del commit base); no se tocó, porque es de otra rama.
+
+## Lote 2e: cola de 2d
+
+### Punto 11: pruebas que faltaban (`tests/lote2e_guards.test.js`)
+
+Mutaciones aplicadas de verdad a `web/` (copia en memoria, `app.js` reconstruido, prueba ejecutada y original restaurado byte a byte). Resultado con el código de este commit: la prueba pasa; con cada mutación, falla.
+
+| Mutación | Resultado |
+|---|---|
+| M1 `reportButton` ignora `studyPut.report` (web/85) | falla |
+| M2 cierre y Hoy marcan el día sin respuestas (web/86, 2 sitios) | falla |
+| M3 se oculta «Quedan N repasos» (web/86) | falla |
+| M4 el hito se oculta con la meta de respuestas apagada (web/90) | falla |
+| M5a `endMixed` sin `dailyTurn` (web/50) | falla |
+| M5b `endProduction` sin `dailyTurn` (web/55) | falla |
+| M5c `visitCloseView` sin `dailyTurn` (web/80) | falla |
+| M5d `shortOffer` sin `dailyTurn` (web/40) | falla |
+
+- Código muerto borrado: `dailyGoalPanel` (web/87) y su export. Prueba que cambia: `tests/daily_target.test.js` ya no comprueba que el panel no se dibuje; sigue comprobando `dailyTargetOn`, que es lo que decide si la meta se ve.
+- Export nuevo para pruebas: `setMilestoneForTests` (web/90), con el mismo patrón que `setClosureForTests`.
+- Las aserciones de M1 y M5 son de texto sobre `web/`, como `tests/daily_turn_callers.test.js`: estas funciones no se exportan y el DOM simulado no recorre esos caminos. Los recorridos de navegador son la red de seguridad.
+- El script de mutación vive fuera del repo (`/home/claude/lotes/mut_2e.py`).
+
+### Punto 12: fallos en los recorridos de días (`tests/browser_days.test.js`)
+
+- **Hecho: primer día con un fallo.** El día 0 normal responde la primera pregunta mal (`terminarSesion(page, RESPUESTA_BIEN, 'reparacion')`); la reparación va antes del cierre y el cierre sigue con «Ahora no» y «Seguir otros 5 minutos». La prueba comprueba además en el perfil que quedó una evidencia que no es acierto (no basta con que se pinte la reparación).
+- **Pendiente: día normal con un fallo (+3).** Probado y no resuelto: el fallo en una lección de un tema ya empezado lleva a enseñanza directa, comprobaciones y ofertas de reparación («Resuelve un problema escrito», «Volver a aprender esta habilidad») que el bucle genérico de `terminarSesion` no cierra de forma fiable. Se dejó como «bien» para no fijar una secuencia que no se entiende todavía.
+- **Pendiente: repaso fallado con otro vencido detrás (+9).** El perfil sintético de cuatro repasos ya usa repasos sin pregunta (la app pide la real a `/api/review`). Con un fallo, el repaso entra en reparación y el mismo problema de ofertas aparece. Queda para un lote con un escenario propio en el simulador.
+- Cambios de apoyo en el bucle de `terminarSesion`: cada rama de opción múltiple prueba una opción que no se haya probado; «Volver a la pregunta» (comprobación tras un fallo) y «Salir» (práctica que el simulador no puede preparar, con el texto «No se registró nada») se pulsan; los pasos de lección («Ver el paso») valen en cualquier modo; el mensaje de fallo indica la línea que llamó.
+
+### Punto 13: «Tengo prisa» con tres preguntas pronto (`learnscience/rapida.py`, `web/89-prisa.js`)
+
+- Una llamada de recarga (`brief_refill`) pide hasta seis preguntas (`BRIEF_REFILL = 6`) repartidas entre los temas ya enseñados (hasta seis temas): varios ángulos por tema, y ningún enunciado repetido (se compara sin mayúsculas ni espacios dobles, también contra la reserva que ya existe). El tope total sigue siendo `BRIEF_MAX = 12`. Antes salía una pregunta por tema, como mucho cinco por llamada.
+- Tras la primera sesión normal completa hay al menos tres si la llamada de recarga funciona y queda cuota (`tests/brief_quick_backend.test.py`, `test_refill_asks_up_to_six_with_several_angles`).
+- El botón de Hoy aparece con una pregunta o más y dice el número real: «1 pregunta rápida», «2 preguntas rápidas», «3 preguntas rápidas (sin gastar llamadas)» (`briefLabel`). Prueba: `tests/brief_quick.test.js`, caso 6.
+- **No reutilizar ítems locales (decisión por ahora).** Las preguntas de pasos, discriminación o ejemplos que ya existen en el perfil no se usan como reserva: la reserva solo sale de `brief_refill`. Es un cambio posible más adelante; no está hecho.
+- **La reserva no va en la copia de seguridad.** `export`/`restore` del perfil guardan el JSON de la meta (no la tabla `brief_items`), así que la reserva se regenera. Prueba: `test_restore_backup_without_reserve_does_not_fail`: restaurar en otro perfil y sobre el mismo no falla; la reserva del perfil nuevo queda en cero y el del mismo perfil conserva la suya.
+- Sin pruebas nuevas de navegador para la etiqueta con una o dos preguntas: el caso se fija en Node (`brief_quick.test.js`). El recorrido de navegador sigue cubriendo las tres preguntas (`browser_prisa`).
+
+### Punto 14: «Repaso hecho» en tema saltado (parcial)
+
+- Hecho en Node: `tests/lote2e_guards.test.js` (bloque del punto 14). Un tema que el diagnóstico ya dio por conocido (`PLACEMENT_SKIP`, `basis: probed`) y que después pasa un repaso muestra «Repaso hecho», nunca «Tema completado».
+- Pendiente: el recorrido de navegador (diagnóstico que salta un tema, repaso programado, acierto y panel «Repaso hecho») no está montado en `browser_days`. El simulador no tiene todavía ese escenario.
+
+### Punto 15: detalles de las capturas 2c (`web/89-prisa.js`, `web/88-hoy-camino.js`, `tests/brief_quick.test.js`)
+
+- a) El cierre rápido usa `closeWhenBlock`, el mismo componente del cierre normal: misma fila de horas y «Ahora no» como enlace. Prueba: caso 4 de `brief_quick.test.js`.
+- b) Al responder, la correcta sale en verde con ✓ y la elegida fallada, con `markOptionResult` (el mismo que las demás preguntas); el veredicto («Correcto.» / «No coincide.») es el título. Prueba: caso 4.
+- c) Sin cuota, Hoy no muestra además el «Tengo prisa» de abajo: con reserva está el botón principal; sin reserva no llevaría a nada. Prueba: caso 2 y caso 7 (con cuota sí aparece).
+- d) Lenguaje de persona: «Pregunta 3 de 3» (sin «llamadas al modelo»); «Hoy ya se usó el límite gratis de la IA; mañana se renueva.»; el botón dice el número («3 preguntas rápidas», «1 pregunta rápida»). Pruebas: `brief_quick.test.js` y `browser_prisa.test.js` actualizados a los nuevos literales.
+
+### Lote 2e C: detalles de las capturas 2d (`web/86-cierre-sesion.js`, `tests/lote2e_guards.test.js`)
+
+- «Ahora no» va en su propio botón, debajo de la frase de la alarma (no pegado a ella); ya era así y queda fijado.
+- Con «Añadir a mi calendario» visible, ese es el único botón principal y «Terminar» pasa a secundario (`closeWhenBlock(when,goal,at,terminar)`).
+- «y N más» va en el primer grupo de logros, después de su lista y antes de la frase de prueba (antes salía al final del cierre).
+- «Solo funciona si tu teléfono puede ver el servidor.» y «O pon una alarma…» ya van en párrafos distintos; queda fijado en la prueba de texto.
+
+### Lote 2e: fallo previo de `browser_prisa` (simulador, no la app)
+
+- Reproducido en el commit base `3478a9c` (worktree temporal): «Reintentar comprobación» al día +1 o +2.
+- Causa: `tools/serve_flow_demo.py` servía siempre la misma comprobación por tema. La app rechaza una comprobación repetida (`REPEATED_CONFIRMATION`) y la recarga de «Tengo prisa» descarta enunciados repetidos (punto 13). El producto hacía lo correcto; el simulador no ofrecía otro ángulo.
+- Corrección en el simulador: (a) `_review` sirve otra pregunta del tema si la del tema ya figura en la lista de preguntas previas del prompt, y un último respaldo distinto por intento; (b) `_placement` en peticiones de «Tengo prisa» da «Caso distinto: …» cuando el enunciado ya está en «No repitas estos enunciados», con incorrectas tan largas como la correcta (la validación de calidad no la delata). Comprobado con los 12 temas del simulador.
+- No cambia ninguna aserción de `browser_prisa`: la reserva sigue esperando tres preguntas tras tres días.
+
+### Lote 2e: estado final
+
+| Bloque | Estado | Prueba |
+|---|---|---|
+| A 11 (mutaciones) | hecho: 8 mutaciones, todas detectadas y restauradas | `tests/lote2e_guards.test.js`; tabla arriba |
+| A 12 (fallos en días) | parcial: fallo el primer día hecho; día normal (+3) y repaso con otro vencido (+9) pendientes | `tests/browser_days.test.js` |
+| A 13 («Tengo prisa» con tres) | hecho | `tests/brief_quick_backend.test.py`, `tests/brief_quick.test.js` |
+| A 14 (repaso hecho en tema saltado) | parcial: prueba de Node; recorrido de navegador pendiente | `tests/lote2e_guards.test.js` |
+| A 15 (detalles 2c) | hecho | `tests/brief_quick.test.js`, `tests/lote2e_guards.test.js` |
+| B (evidencia de navegador 4 y 9) | pendiente: no hay recorrido de espera de confirmación ni de caso práctico con «⋯» | — |
+| B (fallo previo de browser_prisa) | arreglado en el simulador (ver arriba) | `tests/browser_prisa.test.js` |
+| C (detalles de las capturas 2d) | hecho | `tests/lote2e_guards.test.js` |
+| D (capturas) | parcial: 2c (pregunta, respuesta acertada y fallada, cierre rápido, Hoy sin cuota con y sin reserva; claro y oscuro donde se tomó). Pendientes: práctica con «⋯» abierto, espera de confirmación, cierre rápido y Hoy sin cuota en oscuro sin reserva | `SHOTS_DIR=/home/claude/lotes/shots_2d` |
+| E (CI y repeticiones) | hecho: `run_ci` 212/212 antes del último cambio de captura; `browser_flow`, `browser_days` y `browser_prisa` cinco veces cada uno, todas en código 0 | ver commit final |
+
+- Tests existentes cambiados: `tests/daily_target.test.js` (quitada la aserción de `dailyGoalPanel`, función borrada); `tests/brief_quick.test.js` y `tests/browser_prisa.test.js` (literales de 2c: «Pregunta N de M», «límite gratis de la IA»). No se debilitó ninguna aserción de evidencia.
+- Un cambio de texto de prueba del simulador (`tools/serve_flow_demo.py`) para que las comprobaciones y las recargas den otro ángulo cuando la app repite (ver «fallo previo de browser_prisa»).
+
+
+### Lote 3d: correcciones de la supervisión de misiones
+
+Archivos: `web/98-misiones.js`, `web/88-hoy-camino.js`, `web/95-bitacora.js`, `web/99-caso-rapido.js`, `web/00-base.js`, `web/87-motivacion.js`, `web/60-panel-experto.js`, `learnscience/misiones.py`, `learnscience/bitacora.py`, `learnscience/core.py`, `memory_store.py`.
+
+Estado por punto (prueba que lo cubre):
+
+| Punto | Estado | Prueba |
+|---|---|---|
+| 1 Ver la misión antes de predecir | hecho | `mission_client.test.js`, `browser_mission.test.js` |
+| 2 Volver a la misión (línea en Hoy, «Dejar esta misión») | hecho | `mission_client.test.js`, `browser_mission.test.js` |
+| 3 Privacidad en el servidor | hecho | `case_log_backend.test.py` (clase `MissionPrivacy`), `mission_client.test.js`, `browser_mission.test.js` |
+| 4 Racha: guardar el reporte marca el día | hecho | `mission_client.test.js` |
+| 4b Predicción dentro de una pantalla | hecho | `browser_mission.test.js` |
+| 5 Aviso de trabajo en oferta, predicción, hacer y reporte | hecho | `mission_client.test.js`, `browser_mission.test.js` |
+| 6 Trabajo sin distraer | hecho; instantánea regenerada en `docs/field_mission_v1.md` | `mission_text.test.py` (clase `WorkplaceWording`), `mission_matrix.test.py` |
+| 7 «Registrar un caso» abre el caso rápido | hecho (Hoy y Mis casos) | `browser_mission.test.js` |
+| 8 «Guardar como caso» toma la explicación escrita | hecho | `mission_client.test.js`, `browser_mission.test.js` |
+| 9 Menores | hecho (lista abajo) | `mission_client.test.js`, `mission_backend.test.py` (clase `Lote3dNueve`) |
+| 10 Seis mutaciones | hecho (tabla abajo) | `mission_client.test.js`, `mission_backend.test.py` |
+
+Verificación de que la prueba detecta el fallo: solo consta en esta sesión para la capa de mutaciones (tabla abajo) y para el punto 7, cuyo fallo se vio en el navegador («Registrar un caso real» abría el formulario completo). En los demás puntos, la reproducción previa se hizo en la sesión anterior y no se repitió; no hay constancia de que cada prueba fallara sobre el código anterior. Eso no está verificado aquí.
+
+Otros hallazgos de la misma sesión:
+- El punto 6 tuvo un fallo de mi propia prueba (afirmaba «Recuerda» en todos los textos de trabajo; «explicar» no lo lleva). Se corrigió la aserción; no es una reproducción del defecto.
+- El punto 9 tiene una guarda que ya pasaba con el código anterior: la carga de datos ya saneaba el texto hostil. Es una protección, no una reproducción.
+
+Punto 9, cada menor:
+- «No pude hacerla» no cuenta en «Usado en la vida real» (`missionCaminoLine`).
+- «Ahora no» y «No pude hacerla» no cuentan como día activo en el informe de uso (`usageReport`).
+- «Esto está mal» en una misión envía `kind: 'mission'` con la instrucción como extracto; el servidor acepta ese tipo (`core.REPORT_KINDS`, `memory_store.save_content_report`).
+- Una misión importada sin `expires_at` caduca 14 días después de `created_at` (o de la carga, si falta) (`misiones._clean_record`).
+- El prellenado de «Guardar como caso» se recorta a 1000 caracteres.
+- El título del caso rápido se corta en un límite de palabra (`titleOf`), no a mitad de palabra.
+
+Textos y pruebas existentes cambiados, con su motivo:
+- `WORKPLACE_TEXT` / `MISSION_WORKPLACE_TEXT`: añade «Anótalo al salir.» (punto 6).
+- `MISSION_NO_NAMES` y `CASE_LOG_NOTICE`: el aviso pasa a decir qué sale a la IA y qué no (puntos 3 y 8). Ninguna prueba existente fijaba esos literales.
+- `tests/mission_client.test.js`, «con una misión abierta no hay oferta»: la misión abierta pasa de hace un día a hace cuatro días, para aislar la comprobación de misión abierta de la de tres días.
+- `tests/browser_mission.test.js`: el caso normal se crea con el formulario rápido (punto 7) y no con el formulario largo; se quita «Guardar explicación» del recorrido (punto 8). Se añaden aserciones y capturas nuevas.
+- `docs/field_mission_v1.md`: instantánea regenerada con `tests/mission_matrix.test.py --write`.
+
+Pantalla de predicción: las cajas de respuesta empiezan con una fila y crecen con el texto, los párrafos tienen margen de 8 px, y «Dejar esta misión» sale de la predicción (queda en hacer y en reporte). Medida en cinco ejecuciones de `browser_mission`: predicción entre 0.96 y 0.99 pantallas; misión entre 0.93 y 1.00.
+
+Mutaciones (`/tmp/mut3d.py`, con restauración de cada archivo; ejecutadas en esta sesión):
+
+| Mutación | Resultado |
+|---|---|
+| M1 no cerrar misiones caducadas | detectada (`mission_client`) |
+| M2 oferta con misión abierta | detectada (`mission_client`) |
+| M3 tarjeta del reporte el mismo día | detectada (`mission_client`) |
+| M4 más de una abierta por meta al cargar | detectada (`mission_backend`) |
+| M5 no guardar la explicación escrita (versión equivalente: solo cambiaba el prellenado) | sobrevive: no es una mutación real, el código guarda `rec.why` igual |
+| M5 real (`typed=''`, `/tmp/mut3d_m5.py`) | detectada (`mission_client`) |
+| M6 «Mi camino» cuenta misiones abiertas | detectada (`mission_client`) |
+
+## browser_callejones_v1 (lote 2f, punto 1)
+
+Prueba: `node tests/browser_callejones.test.js` (Chromium real, 390×844, simulador `tools/serve_flow_demo.py`, proveedor simulado, sin Gemini).
+
+- Explicación pendiente (2f 1): tras retomar un tema desde Mi camino, fallar y pulsar «Continuar» muestra la explicación y no vuelve la misma pregunta. Antes del arreglo, la prueba fallaba con «volvió la misma pregunta sin explicación». Causa: `teachingOpen` (web/85) soltaba la explicación cuando el bloque `learn` de hoy apuntaba a otro tema; ahora solo se considera obsoleta si su nodo no existe o no es `session.node`.
+- Dejar y retomar (2f 2): «Dejar este tema» limpia direct, short_offer, visit_close y stuck del tema dejado (`continuePending` → `clearTeachingFor`); «Retomar habilidad» llama a `focusTopic`, que limpia el tema dejado y pone el tema elegido como bloque learn de hoy, reabriendo ese bloque si ya había terminado (`setTodayLearnTopic`). Prueba: `node tests/lote2f_teaching.test.js`. Antes del arreglo fallaba la reapertura del bloque; la limpieza al dejar ya la hacía la regla de obsolescencia del punto 1, así que la prueba 2 no separa el antes y el después.
+- Literal actualizado (justificado): `tests/daily_turn_callers.test.js` fijaba `chooseNext(goal,{focus:n.id,reselect:true,newVisit:true})` en web/88 para «Retomar habilidad». El spec del punto 2 pide que «Retomar» pase por `focusTopic`, así que el literal ahora es `focusTopic(goal,n.id)`. La aserción de evidencia no cambia.
+- «Tengo prisa» con respuesta vieja (2f 3): al volver a servir una pregunta (a los 7 días, `_ready`), `mark_brief_seen` vacía su resultado; la respuesta nueva se califica. Prueba: `python3 tests/brief_quick_backend.test.py` (`test_served_again_grades_new_answer_not_old_result`; antes fallaba con «CORRECT» frente a «MISCONCEPTION»). Un reintento dentro de la misma vez sigue devolviendo el mismo resultado.
+- Confirmar otro día llega al servidor (2f 4): el cliente envía `purpose:'delayed'` (web/55) y `/api/practice/produce` lo rechazaba. Ahora `delayed` se trata como ancla (banda estándar, 4 pasos si es de orden, unidad esperada publicada). La política no cambia: `delayedConfirmed` exige acierto escrito determinista, independiente y en otro día con 8 h (`docs/delayed_mastery_v1.md`); un acierto el mismo día no confirma y cuenta como práctica. Prueba: `python3 tests/delayed_confirm_backend.test.py` (antes: «Propósito de práctica inválido»). La derivación «mismo día no / otro día sí» la cubren `tests/delayed_mastery.test.js` y `tests/delayed_mastery_settled.test.js`. Pendiente: prueba de extremo a extremo en navegador (responder → confirmado; mismo día → no confirma).
+- Modo CRITERIA tras la práctica por criterios (hallazgo del recorrido, semilla 2): «Volver a la ruta» dejaba `session.mode='CRITERIA'`; la sesión pintaba una pregunta de integración con fase `CRITERIA` y «Corregir evaluación» lanzaba «La fase no corresponde al contrato de la actividad.» como excepción visible. Ahora `session()` devuelve un modo CRITERIA huérfano a `TEACH` (web/85). Prueba: `node tests/browser_callejones.test.js`, escenario «modo criterios» (antes falla con la pregunta sin lección).
+- Recorrido impredecible (2f 13): `node tests/browser_walk.test.js`. Semillas fijas (mulberry32), toques con pesos (bien, mal, «No sé», salir, volver, recargar, dejar el tema, Mi camino, avanzar un día, otro botón). Falla si: pantalla sin acción útil; misma pregunta cuatro veces seguidas después de responder; error visible o excepción; 45 toques de estudio sin cierre; racha que sube sin respuesta. CI: 6 semillas × 60 toques. Manual: `WALK_SEEDS=40 WALK_TOUCHES=150 node tests/browser_walk.test.js`. Imprime la semilla y los últimos 15 toques al fallar (`WALK_DEBUG=1` añade la pila de la excepción).
+- Simulador (`tools/serve_flow_demo.py`): cubre la actividad por criterios (`CRITERION_ACTIVITY_PROVIDER_SCHEMA`) y su juez de explicación (`CRITERION_EXPLANATION_SCHEMA`); el mensaje de «operación no está en el simulador» dice ahora qué esquema falta. No llama a ningún proveedor.
+- Reserva «Tengo prisa» que no se congela (2f 5): antes, las preguntas respondidas contaban para el tope de 12 y no se retiraban, así que tras dos rondas el relleno respondía «llena» para siempre. Ahora la reserva cuenta solo las preguntas sin respuesta, las respondidas se retiran al rellenar (su fila se conserva para que un reintento devuelva el mismo resultado), y la vista se marca al responder y no al servir. Prueba: `test_refill_is_not_frozen_by_answered_items` (antes: «llena» en la segunda ronda).
+- Literales de `tests/brief_quick_backend.test.py` cambiados por el spec 2f 5 (justificado): `test_seen_items_do_not_repeat_for_seven_days` ya no exige que una vista no vuelva en siete días, sino que una pregunta sin responder siga en la reserva y una respondida no vuelva; `test_reserve_never_exceeds_limit` cuenta solo preguntas abiertas; `test_served_again_grades_new_answer_not_old_result` (2f 3) se sustituye por `test_answered_item_is_not_served_again_and_keeps_its_result`, porque una respondida ya no se vuelve a servir. La aserción de idempotencia se mantiene.
+- Hoy refresca cuota y reserva (2f 6): `briefQuotaView` vuelve a pedir `/api/brief/status` si el dato es de otro día local; `briefClose` lo pide al terminar una sesión rápida; un `visibilitychange` a visible lo pide desde Hoy (web/89). Antes, la cifra se guardaba una vez por visita y Hoy seguía diciendo «3 preguntas rápidas» con la reserva agotada. Prueba: `node tests/browser_prisa.test.js`, tramo B, que ahora comprueba lo visible tras las sesiones rápidas (antes: «no apareció … Por hoy ya no hay llamadas»).
+- Recorrido impredecible (2f 13): la regla de consola solo cuenta excepciones de JavaScript y errores del simulador (`TypeError`, `ReferenceError`, `is not a function`, `DEMO:` …). Un mensaje de validación del formulario («Elige desde dónde empiezas.») lo registra la app al mostrarlo y no es un fallo.
+- Doble toque en «Empezar» (2f 7): `hoyStart` ejecutaba el `.then` de `task` aunque `task` devolviera `false` (la acción anterior seguía en curso), y así corría el plan una segunda vez. Ahora el `.then` sale si `ok` es falso. Prueba estática: `node tests/lote2f_start_double_tap.test.js` (antes falla). Un intento de prueba de comportamiento no separaba el orden de microtareas de forma fiable; el recorrido en navegador cubre el uso real.
+- Cierre (2f 8): (a) una sesión empezada a las 23:50 cuya respuesta llega a las 00:05 llamaba al «fallback» (otro tema) porque `dailyTurn` solo seguía el plan de hoy; ahora termina en su cierre (`dailyEndedAtMidnight`, misma ventana de 6 h que el cierre). Antes falla. (b) la frase de «Vas avanzando en» decía «Lo resolviste con apoyo» aunque ningún tema quedó resuelto; ahora, sin logro, dice «Hoy aún no hay un acierto que confirmar.». Antes falla. Prueba: `node tests/lote2f_cierre.test.js`.
+- «No sé» en todo (2f 9): (a) tras «No sé» o solo enseñar un tema, el cierre decía «Hoy trabajaste en X» o «Hoy no respondiste preguntas»; ahora dice «Hoy viste X. Mañana lo intentas.». Antes falla (casos a y b). (c) «Seguir con otro tema» (continuePending) ya cierra el bloque y llega al cierre; la prueba pasa sin cambios. «No sé» sigue sin contar como respuesta de estudio ni como racha. Prueba: `node tests/lote2f_no_se.test.js`.
+- Repaso fallado con otro vencido (2f 10): tras la explicación, `directReturn` dejaba la sesión en el mismo repaso (y su botón decía «Volver a la pregunta»). Ahora marca ese repaso como hecho y pasa al siguiente de hoy (`dailyNext`), o al panel si no hay sesión de hoy; el botón dice «Seguir». Antes falla (`node tests/lote2f_repaso.test.js`, caso a). Nota: «Saltar la comprobación» sí existe (ver la entrada de 2f 10 más abajo). Los toques por sesión (hoy 46, meta ≤20) se miden con el recorrido impredecible (punto 13).
+- «Trabajarlo a fondo» que no se puede preparar (2f 11): la reparación pendiente solo ofrecía «Reintentar diagnóstico» y «Posponer». Ahora añade «Seguir con la sesión» (pospone la reparación conservando la respuesta y continúa la sesión, como «Seguir con otro tema»). Antes falla (`node tests/lote2f_trabajar_fondo.test.js`). El simulador ya genera paquetes de diagnóstico y enseñanza de reparación; el recorrido completo se comprueba con el recorrido impredecible (punto 13).
+- «499519 h desde la última exposición» (2f 12): no era el reloj del simulador. `finitePastTimestamp` devuelve un booleano y `temporalText` lo usaba como fecha: `true` = 1 ms desde 1970, es decir, horas desde 1970. Ahora usa la fecha guardada (validPastAt) y desde 48 h muestra días. Antes falla (`node tests/lote2f_tiempo.test.js`: 499501 h). Las demás llamadas a finitePastTimestamp ya usan el valor solo tras el ternario.
+- terminarSesion en browser_days (2f 14): ahora solo pulsa botones no «quiet» (los secundarios son los callejones que el recorrido prueba aparte). Excepción justificada: cuando la pantalla no tiene otra salida (confirmación con «Continuar la ruta con pendientes visibles» / «Volver a aprender esta habilidad», ambos quiet, o «Salir» de una práctica no preparada), ese botón es su acción principal; si no, el helper se quedaba parado (un primer intento sin la excepción falló en 25 s). `node tests/browser_days.test.js` pasa con el cambio.
+- Hallazgo del recorrido impredecible (punto 13), semillas 3 y 4 de 40 con 150 toques: «Corregir evaluación» con la lección ya borrada (tras «Volver a aprender esta habilidad») lanzaba «Cannot read properties of undefined (reading 'independent')». `originalQuestion` ahora no lanza (undefined) y la reparación pendiente, si no tiene pregunta, cae en su estado de error con «Reintentar diagnóstico» y «Seguir con la sesión». Antes falla (`node tests/lote2f_leccion_borrada.test.js`).
+- Recorrido impredecible (13), semilla 6 de 40 (150 toques): «la racha sube sin respuesta nueva (0 → 1)». No se reprodujo en 3 repeticiones con la misma semilla (62 toques, OK). Mecanismo probable: un cierre con respuestas de hoy marca el día cerrado (2d 6), así que la racha sube al cerrar; el recorrido no distinguía eso de una subida sin respuesta. El fallo ahora añade respuestas de hoy y si el día quedó cerrado, para decidir con datos si es falso positivo o un fallo real.
+- Recorrido impredecible, hallazgos de la pasada de 40 semillas (13): (a) semilla 11: «DEMO: esquema learnscience.autentico.CHAL_START_SCHEMA» — el simulador no tenía reto del mundo real; ahora devuelve un paquete válido (`tools/serve_flow_demo.py`, `_challenge`). (b) semillas 10 y 11 y 6: «la racha sube sin respuesta nueva» — un cierre con respuestas de hoy marca el día (2d 6). El recorrido ahora solo falla si la racha sube y la app no registra ninguna respuesta de estudio de hoy (`studyAnswers`). (c) semilla 10: «45 toques de estudio sin cierre» en un paso de enseñanza directa con «Siguiente»: el recorrido pulsaba al azar «Salir a Hoy» o «Dejar este tema» y no avanzaba; la persona que avanza pulsa la salida hacia delante con más frecuencia (60 % de los toques «otro»). Con ese cambio de persona la semilla pasa a 150 toques. Cambio de harness, no de la app.
+- Confirmar otro día (2f 4, regla de decisión): `node tests/lote2f_confirmar_otro_dia.test.js` fija que solo confirma una respuesta independiente, sin ayuda, con evaluador determinista escrito, en otro día local y ≥8 h después de la exposición; el mismo día no confirma. Esta regla ya existía: la prueba no es «antes falla». El fallo de origen (el servidor rechazaba purpose 'delayed') está en `tests/delayed_confirm_backend.test.py`. Pendiente: prueba de extremo a extremo en navegador (responder → confirmado; mismo día → no confirma); no hecha en esta pasada.
+- «Saltar la comprobación» (2f 10): el botón de la explicación directa seguía visible después de responder la comprobación. Ahora se guarda y su `after` lo quita. Antes falla (prueba estática `node tests/lote2f_saltar_comprobacion.test.js`: no había referencia al botón). El texto «Saltar la comprobación» sí existe (en el bloque de comprobación no respondida); la búsqueda anterior no lo encontró por un fallo de búsqueda, no por inexistencia.
+- Recorrido impredecible, pasada 2 de 40 semillas (13): semillas 19 y 40 fallan con «45 toques de estudio seguidos sin cierre» en una comprobación de escalera directa (COMPREHENSION, rung 1, bloque learn pendiente). La 19 pasa al repetirla; la 40 falla de forma repetida en el HEAD actual. Lo comprobado: «Empezar» avanza el paso (0→1), la opción se puede responder y «Responder» funciona; tras una respuesta incorrecta la salida es «Volver a la pregunta», que la persona del recorrido pulsaba poco. Queda abierto: el rung no sube en esas repeticiones (hipótesis: la escalera vuelve a rung 1 tras «Volver a la pregunta»). No resuelto en esta pasada; no se relajó el límite de 45 toques.
+- Recorrido impredecible, cambios de harness en esta pasada: `clicarVisible` usa el primer botón visible y habilitado (antes podía elegir uno oculto); «otro» prefiere salidas hacia delante (Siguiente, Continuar, Seguir, Empezar, Terminar, Volver a la pregunta, Saltar la comprobación) el 60 % de las veces; el fallo de racha y el de estudio muestran estado y pantalla para decidir con datos.
+- Resultado final del recorrido impredecible (13), 40 semillas × 150 toques en HEAD 363c180: 39/40 OK. Falla la semilla 40 («45 toques de estudio seguidos sin cierre» en escalera directa, rung 1). La semilla 19 falló en una pasada y pasó en la final: se anota como intermitente. Queda abierta la semilla 40. Pruebas repetidas tres veces en este HEAD: browser_flow, browser_days y browser_prisa (todas OK). run_ci completo: 225/225 OK.
+
+## Lote 4 (feat/lote3): recorrido impredecible, misiones, trabajarlo a fondo, repasos
+
+Pruebas nuevas: `tests/browser_fondo.test.js` (punto 9c: trabajarlo a fondo con reparación bien y mal, Chromium real, 390×844), `tests/browser_otro_tema.test.js` (supervisión A: «Seguir con otro tema» no reabre el mismo tema; falla antes del cambio en `web/40-ensenanza-repaso.js`).
+
+Cambios en pruebas existentes (y por qué):
+- `tests/mission_client.test.js`, `tests/mission_text.test.py`, `tests/browser_mission.test.js`: el aviso de trabajo pasa a «Solo mira, pregunta, lee o explica. No toques ni ajustes nada.» (punto 2); «Puedes contarlo al salir.» debe faltar en trabajo (punto 3); el reporte se titula «¿Cómo te fue en tu misión?» (punto 2); la etiqueta «Ya la hice · …» depende del modo, así que la prueba la busca por patrón (punto 2); no se repite «Misión en curso» debajo de la tarjeta del día siguiente (punto 4).
+- Decisión de punto 5: `learnscience/misiones.py` `MODE_MINUTES` observar pasa de 7 a 5 minutos, para que la oferta y el cierre digan «5 min».
+- `tests/browser_walk.test.js`: el recorrido cuenta como toque efectivo las escrituras en el portapapeles (copiar resumen), el transform del mapa (zoom) y las acciones dentro de una misión (punto 7). «Añadir a mi calendario» no se elige: abre un enlace webcal en http que el navegador de la prueba no resuelve y deja la página sin responder a toques posteriores (semilla 137, diagnosticado con `page.evaluate`: la página sigue en su estado, pero el clic en «Ver misión» no llega al manejador). En https el enlace es un .ics (descarga, ya contada); el enlace .ics lo cubren `tests/hosting_ready` y `tests/closing_reminder_truth`. Queda como riesgo abierto: no se ha probado en un iPhone real.
+- `tests/browser_days.test.js`: punto 9a (confirmar otro día) y 9b (repaso fallado con otro vencido, medido en el día +10 con `observar`: 20 clics hasta el cierre, máximo 20).
+
+Cambios en la app que motivaron las semillas: zoom del mapa (botones deshabilitados en los límites), «No sé todavía» como interruptor, elección de lugar de misión, «Evaluar esta etapa» con campo vacío, «Guardar caso» deshabilitado sin campos obligatorios con el texto de lo que falta junto al campo, «Generar modelo del sistema» muestra que trabaja, oferta de misión bajo «Terminar», «Seguir con otro tema» deja el tema pendiente, y textos «reparación de reparación» sustituidos.
+- Supervisión final de lote 4: `tests/daily_turn_callers.test.js` esperaba `chooseNext(goal,{reselect:true})` en `directOther`; ahora espera `continuePending(goal)` (el tema queda pendiente, no se reabre). Decisión: el cambio es del código, no de la regla.
+- Supervisión final: `web/00-base.js` añade la clase `.field-hint` (texto de lo que falta junto a «Guardar caso»), para que `visual_theme` la encuentre con estilo.
+- Simulador (`tools/serve_flow_demo.py`): responde el esquema de caso práctico (`CASE_SCHEMA`, `CASE_GRADE_SCHEMA`), para la semilla 206 del recorrido.
+
+## Actualizar desde origin/main sin perder avance (lote 5b)
+
+Fuente: `origin/main` (b587264). Generador: `tools/gen_main_fixtures.js`. Exporta main con `git archive` a un directorio temporal y carga **su** `app.js` en Node con las funciones que usan sus propias pruebas (`setClockForTests`, `setProfileForTests`, `setStoreForTests`, `createPendingRepairDiagnosis`, `retryRepairDiagnosis`, `createTrustAnchor`, `updateCoverage`, `openDirect`, `setDailyTarget`, `ensureDaily`, `dailyMark`, `streak`). Los eventos EVIDENCE y TEACHING_EXPOSURE se escriben con la forma que usan `tests/delayed_mastery.test.js` y `tests/repair_diagnosis_recovery.test.js`. Cada estado lo valida `validate_store` de main antes de escribirse; la salida de main queda en `validated_by_main`. Zona horaria fija: America/Mexico_City.
+
+Estados (`tests/fixtures/main_b587264_*.json`; `store` es el store crudo, `local_storage` las claves de borrador de navegador):
+- `a_reparacion`: fallo del problema padre, diagnóstico de prerrequisito y episodio de reparación abierto.
+- `b_confirmacion`: tema suficiente por dimensión, dominio pendiente de confirmar otro día, con un ancla de producción de ayer.
+- `c_ensenanza`: enseñanza directa abierta tras un fallo (`openDirect`).
+- `d_sesion`: sesión de hoy a medias: repaso hecho, meta diaria 10, racha de 4 días (21 al 24 de diciembre, 3 respuestas de aprendizaje cada día) y borrador en texto plano en `ls-draft:<perfil>:<actividad>`.
+
+Prueba: `tests/actualizar_backend.test.py` (en CI). Compara campo a campo la salida de `validate_store` de este worktree con `validated_by_main`: evidencia, repasos, cobertura, exposiciones de enseñanza, meta diaria y días de racha. Resultado: cero diferencias en los cuatro estados. La racha se recalcula con un espejo en Python de `isStudyAnswer` y umbral de 3 respuestas (no es la función JS); la prueba de navegador comprueba la racha que muestra la app.
+
+Lo que no cubre: el recorrido en navegador (`tests/browser_actualizar.test.js`, lote 5b punto 3) y cualquier modelo real. Sin Gemini; el generador rechaza cualquier llamada de red.
+
+Prueba de navegador: `tests/browser_actualizar.test.js` (lote 5b, punto 3, en CI tras `browser_walk`). Siembra cada fixture con las rutas de perfil del servidor (create, list, load, save) en el simulador `tools/serve_flow_demo.py` (base nueva fuera del repo), abre el perfil en Chromium a 390×844 y termina la actividad pendiente con las respuestas del simulador hasta `.session-close`. Falla con cualquier error de consola o de página, cualquier respuesta HTTP 400 o más, un aviso de guardado, o si el estado guardado pierde evidencia o repasos de main o cambia la meta diaria. No pulsa salidas («Dejar este tema por ahora», «Salir a Hoy», «Volver a aprender esta habilidad»).
+
+Ajustes a los fixtures que vinieron de la primera ejecución (no son cambios de la app): (1) los nodos de la meta y sus lecciones llevan las cuatro preguntas por fase y el sondeo (`probe`), porque una meta real de main siempre los tiene; sin ellos la app mostraba «La actividad no está disponible porque sus datos están incompletos», que es lo correcto ante datos ausentes; (2) los identificadores de nodo son `n1`, `n2`, `n3`, que el simulador reconoce (`TOPIC_PAIR`, `PLACEMENT_BANK`); con `a`, `b`, `c` su respuesta de diagnóstico rechazaba el tema con un 400.
+
+Resultado de la última ejecución: los cuatro estados llegan a «cierre alcanzado» sin errores de consola, con toda la evidencia y los repasos de main conservados. Lo que esta prueba no comprueba en pantalla: la racha y la meta diaria como texto visible, y la restauración visible del borrador de `d_sesion` (solo se comprueban en el estado guardado y en `actualizar_backend`).
+
+## «Seguir con otro tema» en «Primero conviene» (lote 5b, punto 4)
+
+Antes: en la enseñanza directa con prerrequisito no firme («Primero conviene: …», tras un apoyo fallado), «Seguir con otro tema» llamaba a `directOther` → `dailyTurn(continuePending)`. Si no quedaba otro tema, `continuePending` dejaba la pantalla en Hoy con «Seguimos con <el mismo tema>» y «Sin temas siguientes»: ni cierre ni tema nuevo. Ahora `directOther` consulta `selectTutorAction` (sin efectos) y, si el único tema que elegiría es el del apoyo, marca el tema como continuado (`CURRICULUM_CONTINUED`, sin EVIDENCE ni cobertura nueva) y va a `session_close`. Con otro tema pendiente, el comportamiento no cambia. El mismo botón de «Agotada la explicación» usa la misma función, así que también cierra cuando no queda otro tema.
+
+`tests/seguir_otro_tema_primero.test.js` (Node, en CI): cuatro casos (prerrequisito con y sin otro tema; explicación agotada con y sin otro tema). Comprueba que no se crea evidencia, que el tema queda continuado y no reabierto, y que la pantalla de cierre (`.session-close`) aparece solo cuando no queda otro tema. Falla con el `app.js` anterior (verificado) y pasa con el cambio. Los tests relacionados (`daily_turn_callers`, `direct_teaching`, `teaching_ladder`, `lote2f_no_se`, `lote2f_cierre`, `visit_closure`, `session_close`, `stuck_exits`, `daily_next`, `teaching_before_plan`) y `browser_otro_tema` pasan.
+
+Límite de tamaño: `web/40-ensenanza-repaso.js` queda en 40 459 bytes (límite 40 960).

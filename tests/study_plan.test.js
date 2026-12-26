@@ -175,7 +175,9 @@ const t = (plan, id) => topics(plan).find(x => x.node_id === id);
   // Inicio de la meta: resumen del plan y enlace a la página completa.
   {
     const g = attach(goal()); roots.app.children = []; p.dashboard();
-    assert.ok(has('Te recomiendo seguir con: Tema A')); assert.ok(find('Ver el plan completo')); assert.ok(find('Plan'), 'entrada «Plan» en la navegación');
+    assert.ok(has('Camino · ')); assert.ok(find('Ver mi camino'), 'Hoy enlaza a Mi camino (lote 1b)');
+    roots.app.children = []; p.caminoView();
+    assert.ok(find('Ver el plan completo')); assert.ok(has('Te recomiendo seguir con: Tema A'), 'el resumen del plan vive en Mi camino');
   }
   console.log('study_plan.test.js OK');
 })().catch(e => { console.error(e); process.exit(1); });

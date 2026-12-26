@@ -455,6 +455,8 @@ def _sanitize_case_log(goal, allowed_nodes):
     for event in events:
         if isinstance(event, dict) and str(event.get("type") or "").startswith("CASE_"):
             event["creates_evidence"] = False
+    # Lote 3d, punto 3: un caso nacido de una misión se marca con origin y también por su evento de misión; importar sin la marca no la quita.
+    mission_cases = {e.get("case_id") for e in events if isinstance(e, dict) and e.get("type") == "MISSION_CASE_SAVED" and isinstance(e.get("case_id"), str)}
     raw = goal.get("case_log")
     if raw is None:
         return
@@ -481,6 +483,7 @@ def _sanitize_case_log(goal, allowed_nodes):
         rec["node_ids"] = ids[:CASE_LOG_NODES_MAX]
         rec["debrief"] = _clean_case_debrief(item.get("debrief"))
         rec["review"] = _clean_case_review(item.get("review"))
+        rec["origin"] = "mission" if (item.get("origin") == "mission" or case_id in mission_cases) else None
         rec["archived"] = item.get("archived") is True
         archived_at = item.get("archived_at")
         rec["archived_at"] = archived_at if isinstance(archived_at, (int, float)) and not isinstance(archived_at, bool) else None
@@ -506,6 +509,12 @@ def _sanitize_language_practice(goal):
     """language_practice_v1: import perezoso (learnscience importa este módulo)."""
     from learnscience import idiomas
     idiomas.sanitize_goal(goal)
+
+
+def _sanitize_missions(goal, allowed_nodes):
+    """field_mission_v1: misiones del aprendiz; lo malformado se descarta y nunca crea evidencia. Import perezoso: learnscience importa este módulo."""
+    from learnscience import misiones
+    misiones.sanitize_goal(goal, allowed_nodes)
 
 
 def _sanitize_motor(goal, allowed_nodes):
@@ -581,6 +590,7 @@ def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
         _sanitize_language_practice(goal)  # language_practice_v1: vocabulario y ajustes de idioma; LANG_* nunca crea evidencia
         _sanitize_system_model(goal)  # system_model_v1: modelo causal y predicciones; nunca crea evidencia
         _sanitize_motor(goal, allowed_nodes)  # motor_practice_v1: planes y registro autodeclarado; nunca crea evidencia
+        _sanitize_missions(goal, allowed_nodes)  # field_mission_v1: misiones y su registro; nunca crea evidencia
         session = goal.get("session")
         if not isinstance(session, dict):
             session = {"mode": "DIAGNOSTIC", "node": None, "stack": [], "stage": "teach", "tries": 0}
@@ -613,6 +623,9 @@ def validate_store(raw, profile_id, allow_profile_rebind=False, ctx=None):
                 event["creates_evidence"] = False
                 if event.get("type") == "PREREQ_HINT_TAKEN" and event.get("target_id") not in allowed_nodes:
                     raise ValueError("El ledger contiene una referencia de paso previo inválida.")
+            if str(event.get("type") or "").startswith("MISSION_"):
+                # field_mission_v1: proponer, mirar, predecir y reportar una misión nunca crea evidencia, cobertura ni repasos.
+                event["creates_evidence"] = False
             if event.get("type") == "CONTRAST_SHOWN" and event.get("confused_node_id") not in allowed_nodes:
                 raise ValueError("El ledger contiene una referencia de contraste inválida.")
             if event.get("type") == "EVIDENCE" and "hint_level_max" in event:
@@ -999,6 +1012,18 @@ class DurableMemory:
               created_at INTEGER NOT NULL,
               PRIMARY KEY(profile_id, attempt_id)
             );
+            CREATE TABLE IF NOT EXISTS brief_items(
+              profile_id TEXT NOT NULL REFERENCES profiles(profile_id) ON DELETE CASCADE,
+              goal_id TEXT NOT NULL,
+              item_id TEXT NOT NULL,
+              node_id TEXT NOT NULL,
+              public_json TEXT NOT NULL,
+              private_json TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              seen_at INTEGER,
+              result_json TEXT,
+              PRIMARY KEY(profile_id, item_id)
+            );
             CREATE TABLE IF NOT EXISTS cases(
               profile_id TEXT NOT NULL REFERENCES profiles(profile_id) ON DELETE CASCADE,
               goal_id TEXT NOT NULL,
@@ -1257,7 +1282,7 @@ class DurableMemory:
         """Learner flag on generated content. It never creates or removes evidence."""
         profile_id = _profile_id(profile_id)
         goal_id = str(goal_id or "").strip()
-        if not goal_id or kind not in ("lesson", "question", "placement", "step"):
+        if not goal_id or kind not in ("lesson", "question", "placement", "step", "mission"):  # lote 3d 9: «Esto está mal» de una misión
             raise ValueError("El reporte de contenido está incompleto.")
         with self._lock, self._connect() as db:
             if not db.execute("SELECT 1 FROM profiles WHERE profile_id=?", (profile_id,)).fetchone():
@@ -1396,6 +1421,48 @@ class DurableMemory:
             props = {k: v for k, v in props.items() if k in used}
         return {"propositions": [{"prop_id": k, "statement": v["statement"], "sources": json.loads(v["sources_json"])} for k, v in props.items()],
                 "chains": out_chains}
+
+    # lote 2c «Tengo prisa»: reserva de preguntas de opción múltiple. La clave vive aquí; la sesión rápida no escribe evidencia.
+    def save_brief_items(self, profile_id, goal_id, items):
+        profile_id = _profile_id(profile_id)
+        goal_id = str(goal_id or "").strip()
+        if not goal_id or not isinstance(items, list):
+            raise ValueError("La reserva de preguntas está incompleta.")
+        now = time.time_ns()
+        with self._lock, self._connect() as db:
+            if not db.execute("SELECT 1 FROM profiles WHERE profile_id=?", (profile_id,)).fetchone():
+                raise ValueError("El perfil local no existe.")
+            for public, private in items:
+                db.execute("INSERT INTO brief_items(profile_id,goal_id,item_id,node_id,public_json,private_json,created_at,seen_at,result_json) VALUES(?,?,?,?,?,?,?,NULL,NULL)",
+                           (profile_id, goal_id, public["item_id"], public["node_id"], _json(public), _json(private), now))
+
+    def load_brief_items(self, profile_id, goal_id):
+        profile_id = _profile_id(profile_id)
+        with self._lock, self._connect() as db:
+            rows = db.execute("SELECT * FROM brief_items WHERE profile_id=? AND goal_id=? ORDER BY created_at, item_id", (profile_id, str(goal_id or ""))).fetchall()
+        return [self._brief_row(r) for r in rows]
+
+    def load_brief_item(self, profile_id, item_id):
+        profile_id = _profile_id(profile_id)
+        with self._lock, self._connect() as db:
+            row = db.execute("SELECT * FROM brief_items WHERE profile_id=? AND item_id=?", (profile_id, str(item_id or ""))).fetchone()
+        return self._brief_row(row) if row else None
+
+    def _brief_row(self, row):
+        return {"item_id": row["item_id"], "goal_id": row["goal_id"], "node_id": row["node_id"], "public": json.loads(row["public_json"]),
+                "private": json.loads(row["private_json"]), "seen_at": row["seen_at"], "result": json.loads(row["result_json"]) if row["result_json"] else None}
+
+    def mark_brief_seen(self, profile_id, item_ids, at):
+        profile_id = _profile_id(profile_id)
+        with self._lock, self._connect() as db:
+            for item_id in item_ids:
+                db.execute("UPDATE brief_items SET seen_at=? WHERE profile_id=? AND item_id=?", (int(at), profile_id, str(item_id)))
+
+    def save_brief_result(self, profile_id, item_id, result):
+        # Lote 2f 5: la pregunta se marca vista al responder (no al servirla) y su resultado se guarda una sola vez.
+        profile_id = _profile_id(profile_id)
+        with self._lock, self._connect() as db:
+            db.execute("UPDATE brief_items SET result_json=?, seen_at=? WHERE profile_id=? AND item_id=? AND result_json IS NULL", (_json(result), time.time_ns(), profile_id, str(item_id)))
 
     def load_choice_answer(self, profile_id, goal_id, item_id, attempt_id):
         """Return the stored grading result of an answered private-key question, or None."""

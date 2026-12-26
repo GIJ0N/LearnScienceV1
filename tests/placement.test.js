@@ -174,8 +174,10 @@ assert.match(policy.placementFeedbackText({ status: 'CORRECT', correct_option_id
   const box = element('section');
   const view = policy.renderPlacementItem(box, g, { item_id: 'v1', node_id: 'd', prompt: '¿Cuál?', options: [{ id: 'a', text: 'uno' }, { id: 'b', text: 'dos' }, { id: 'c', text: 'tres' }] });
   assert.equal(view.choices.children.length, 3);
-  assert.ok(box.children.some(c => c.type === 'select'), 'Incluye el selector de confianza');
-  assert.ok(box.children.some(c => c.type === 'textarea'), 'Incluye el razonamiento en voz alta');
+  const hasSelect = n => n.type === 'select' || (n.children || []).some(hasSelect); // la confianza va dentro de «Piensa en voz alta» (lote 1b)
+  assert.ok(hasSelect(box), 'Incluye el selector de confianza');
+  const hasArea = n => n.type === 'textarea' || (n.children || []).some(hasArea);
+  assert.ok(hasArea(box), 'Incluye el razonamiento en voz alta');
   assert.ok(view.attemptId);
 }
 

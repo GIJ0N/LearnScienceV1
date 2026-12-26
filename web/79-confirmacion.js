@@ -17,7 +17,7 @@ function confirmationPrompts(goal,id){
  return [...new Set([node?.probe?.prompt,...['check','guided','independent','integration'].map(key=>lesson[key]?.prompt),...(goal.events||[]).filter(e=>e.type==='EVIDENCE'&&e.node_id===id).map(e=>e.question?.prompt)].filter(Boolean))]
 }
 function startConfirmation(goal,id){
- if(topContext(goal)){note('Primero termina o abandona el episodio de reparación activo.',true);return false}
+ if(topContext(goal)){note('Primero termina o abandona la reparación que ya está abierta.',true);return false}
  goal.session.node=id;goal.session.mode='CONFIRMATION';goal.session.confirmation={node_id:id,attempts:0,question:null,target_dimension:null};goal.session.hints=0;goal.session.hint_level_max=null;
  save();page='session';render();return true
 }
@@ -51,17 +51,18 @@ async function confirmationView(box,goal,node){
  }
  if(c.purpose==='challenge'&&c.attempts>=1){box.append(E('p','Desafío terminado. Puedes continuar; este intento no certifica transferencia ni expertise.'));return}
  if(!pending.length&&c.purpose!=='challenge'){box.append(E('p','La evidencia inicial requerida ya es suficiente. Los repasos y la transferencia se comprueban por separado.'));return}
- if(c.attempts>=MAX_CONFIRMATIONS_PER_VISIT){box.append(E('p','Terminamos las tres comprobaciones de esta visita. Puedes continuar y volver desde la cobertura, sin marcar dominio.'));return}
+ if(c.attempts>=MAX_CONFIRMATIONS_PER_VISIT){box.append(E('p','Terminamos las tres comprobaciones de esta visita. Puedes continuar y volver desde la cobertura, sin marcar dominio.'),B('Continuar',()=>dailyTurn(goal,()=>continuePending(goal)),true));return}
  const target=c.purpose==='challenge'?c.target_dimension:confirmationTarget(goal,node.id);
  if(!target){box.append(E('p','Lo pendiente requiere un repaso diferido o una evaluación de transferencia. Puedes continuar; no se acredita por repetir ahora.'));return}
  if(!c.question||c.target_dimension!==target){
   const loading=box.appendChild(E('p','Preparando una comprobación independiente…'));let generated=false;
-  await task('Preparando evidencia adicional…',async()=>{
+  const ran=await task('Preparando evidencia adicional…',async()=>{
    const decision=practiceBand(goal,node.id,c.purpose==='challenge'?'challenge':'confirmation'),response=await api('/api/confirmation',confirmationPayload(goal,node,target,decision.band));
    // A paused or changed session must not accept a late generation response.
    if(goal!==g()||s.mode!=='CONFIRMATION'||s.confirmation!==c)return;
    c.question=acceptConfirmation(goal,node.id,response.question,target,{band:PRACTICE_BANDS.includes(response.difficulty_band)?response.difficulty_band:decision.band,reason:decision.reason});c.target_dimension=target;generated=true;save();render()
   });
+  if(!ran){markViewPending(goal,node.id);loading.textContent='Hay otra acción en curso; la comprobación se prepara en cuanto termine.';return}
   if(!generated){loading.textContent='No se pudo preparar una comprobación válida. Tu evidencia se conserva.';box.append(B('Reintentar comprobación',()=>render(),true))}return
  }
  renderQuestion(box,c.question,node.id,'CONFIRMATION','evidence_confirmation')

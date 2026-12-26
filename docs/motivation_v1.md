@@ -42,3 +42,7 @@ Campo aditivo `store.motivation`; el código anterior lo ignora. Sin migración.
 ## Sin validar
 
 Cómo se siente la racha en uso real y en un teléfono; el hito en vivo tras una sesión larga.
+
+## isStudyAnswer (lote 1b)
+
+`isStudyAnswer(event)` decide qué respuestas cuentan para la racha y la meta diaria. Cuentan una vez por ítem y por meta: diagnóstico, pasos, comprobaciones (`STEP_CHECK`, `DISCRIMINATION`, `COMPOSITION`, `CONFIRMATION`), ejemplos worked (`FADED_STEP` con `worked_version`), acierto o fallo. No cuentan «No sé», lecturas, exposiciones de enseñanza, evidencia de auditoría ni correcciones. Solo afecta a la constancia: la evidencia de dominio no lo usa.

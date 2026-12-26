@@ -68,5 +68,5 @@ assert.equal(JSON.stringify(p.usageReport(leaky, NOW)).includes('SECRETO'), fals
 // 5. Navegación, ruteo y recarga.
 assert.ok(p.RESTORABLE_PAGES.has('report'));
 assert.ok(src.includes("else if(page==='report')reportView();"));
-assert.ok(src.includes("add('Informe','report'"));
+assert.ok(src.includes("B('Informe',()=>{page='report';render()"), 'Informe vive en Mi camino (lote 1b)');
 console.log('usage_report.test.js OK');

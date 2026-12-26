@@ -57,6 +57,7 @@ LIMITS = {
     "web/79-confirmacion.js": 40960,
     "web/80-tutor-ruta.js": 55904,
     "web/85-sesion-diaria.js": 40960,
+    "web/88-hoy-camino.js": 40960,
     "web/87-motivacion.js": 51986,
     "web/90-cierre-hosting.js": 40960,
     # case_log_v1: parte nueva de la bitácora de casos (mínimo 40 KB).
@@ -74,6 +75,11 @@ LIMITS = {
     "learnscience/sandbox.py": 40960,
     "learnscience/codigo.py": 40960,
     "web/97-codigo.js": 40960,
+    # field_mission_v1: módulo nuevo de misiones (mínimo 40 KB).
+    "learnscience/misiones.py": 40960,
+    "web/98-misiones.js": 40960,
+    # lote 3 C: caso rápido (parte nueva, mínimo 40 KB).
+    "web/99-caso-rapido.js": 40960,
 }
 
 

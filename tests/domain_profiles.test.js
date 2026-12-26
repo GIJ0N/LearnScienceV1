@@ -148,7 +148,7 @@ const footprint = g => JSON.stringify({
   // 10. Conexiones estructurales: la creación pasa por goalRecordFromMap y el panel muestra la tarjeta.
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
   assert.match(src, /let goal=goalRecordFromMap\(d,\{id:uuid\(\),/, 'la creación de meta guarda el perfil');
-  assert.match(src, /entryCards\(goal\);app\.append\(domainCard\(goal,/, 'el panel de la meta incluye la tarjeta');
+  assert.match(src, /domainCard\(goal,\{changed:/, 'la tarjeta de dominio vive en Más (lote 1b)');
 
   console.log('domain_profiles.test.js: OK');
 })().catch(e => { console.error(e); process.exit(1); });

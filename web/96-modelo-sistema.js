@@ -178,6 +178,7 @@ function sysModelView(){
   if(acc.total)box.append(E('small',`${SYS_PRACTICE_NOTICE} Aciertos: ${acc.correct} de ${acc.total}.`));
   if(!model){
     box.append(B('Generar modelo del sistema',async()=>{
+      note('Generando el modelo del sistema…');
       try{
         let m=await api('/api/system-model',{goal_id:goal.id,profile_id:activeProfile?.profile_id});
         sysSetModel(goal,m);save();note('Modelo guardado.');render();

@@ -68,13 +68,13 @@ const evidence = g => g.events.filter(e => e.type === 'EVIDENCE');
   {
     const g = attach(goal('COMPREHENSION')); p.session(); await settle(20);
     assert.ok(cls('lesson-progress').length === 1, 'barra de progreso');
-    assert.ok(has('Espesor · Etapa 2 de 5: Comprobar'), 'texto de etapa, no solo color');
+    assert.ok(has('Espesor · Comprobar'), 'texto de etapa, no solo color');
     assert.equal(cls('lesson-seg').length, 5);
     const why = cls('why')[0]; assert.ok(why, 'details.why'); assert.equal(why.type, 'details');
     assert.equal(why.children[0].textContent, 'Por qué esta actividad');
     assert.ok(has('Cobertura:', why), 'la cobertura vive dentro de «Por qué»');
     assert.ok(!has('Cobertura:', roots.app.children[2]) || true);
-    for (const text of ['Ahora: Espesor', 'Compartir mi intento', 'No sé', 'Esto está mal', 'No lo entendí; vuelve al ejemplo', '¿Por qué medir el espesor?', 'Continuar con pendientes']) assert.ok(has(text), 'sigue visible: ' + text);
+    for (const text of ['Responder', 'No sé', 'Esto está mal', 'No lo entendí; vuelve al ejemplo', '¿Por qué medir el espesor?', 'Dejar este tema por ahora']) assert.ok(has(text), 'sigue visible: ' + text);
     assert.equal(evidence(g).length, 0, 'pintar la pantalla no crea evidencia');
   }
   {
@@ -82,7 +82,7 @@ const evidence = g => g.events.filter(e => e.type === 'EVIDENCE');
     const g = attach(goal('TEACH')); g.lessons.a.steps_skipped = true; p.session(); await settle(20);
     const why = cls('why')[0]; assert.ok(why);
     assert.ok(has('Por qué se eligió: Motivo de memoria', why) && has('Adaptación: Motivo de adaptación', why));
-    assert.ok(has('Ahora lo intento') && has('Una idea a la vez') && has('Etapa 1 de 5: Aprender'));
+    assert.ok(has('Ahora lo intento') && has('Una idea a la vez') && has('Espesor · Aprender'));
   }
 
   // 4. Veredicto en vivo y una sola acción principal.
@@ -148,7 +148,7 @@ const evidence = g => g.events.filter(e => e.type === 'EVIDENCE');
     const panel = cls('milestone')[0]; assert.ok(panel, 'panel .milestone'); assert.equal(panel.children[0].textContent, title);
     assert.ok(has('aciertos sin ayuda en esta visita', panel) || has('acierto sin ayuda en esta visita', panel)); assert.ok(has('Próximo repaso:', panel));
     if (help > 0) assert.ok(!has('Tema completado', panel), 'con ayuda no dice «Tema completado»');
-    assert.equal(cls('verdict').length, 0); assert.equal(findAll(e => e.textContent === 'Compartir mi intento').length, 0, 'el hito es la única acción de la pantalla');
+    assert.equal(cls('verdict').length, 0); assert.equal(findAll(e => e.textContent === 'Responder').length, 0, 'el hito es la única acción de la pantalla');
     // Obsoleto si llega evidencia nueva; «Seguir» lo cierra.
     assert.equal(p.milestoneActive(g), true);
     const before2 = JSON.stringify(g.events); find('Seguir').onclick(); await settle();

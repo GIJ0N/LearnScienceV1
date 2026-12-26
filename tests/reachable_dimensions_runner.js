@@ -130,14 +130,18 @@ async function lessonRecovery(question) {
     guided: question, independent: question,
     integration: { prompt: 'Integra', reference: 'Criterio', kind: 'context_case' },
   };
+  // La microlección se genera y, después, la lección por pasos se pide (antes se perdía: render() corría dentro de task()).
   let requests = 0;
-  global.fetch = async (_route, options) => {
+  const routes = [];
+  global.fetch = async (route, options) => {
     requests += 1;
+    routes.push(route);
+    if (route === '/api/lesson/steps') return { ok: true, json: async () => ({ code: 'STEPS_NOT_NEEDED', steps: [] }) };
     assert.equal(JSON.parse(options.body).target_dimension, 'units');
     return { ok: true, json: async () => validLesson };
   };
   await policy.session();
-  assert.equal(requests, 1);
+  assert.deepEqual(routes, ['/api/lesson', '/api/lesson/steps']);
   assert.equal(goal.lessons.n1.target_dimension, 'units');
   assert.equal(goal.events.filter(event => event.type === 'EVIDENCE').length, 0);
   assert.equal(goal.coverage[0].dimensions[0].evidence.length, 0);

@@ -129,7 +129,7 @@ const exposureEvents = g => g.events.filter(e => e.type === 'EVIDENCE');
   {
     const worked = { type: 'FADED_STEP', node_id: 'a', item_id: 'wex-b1', attempt_id: 'x1', status: 'CORRECT', worked_version: WEX, set_id: SET_ID, twin_index: 0, rung: 1, at: Date.now() };
     const legacy = { type: 'FADED_STEP', node_id: 'a', item_id: 'fade-1', attempt_id: 'x2', status: 'CORRECT', at: Date.now() };
-    assert.equal(p.isStudyAnswer(worked), false, 'hueco worked: no racha');
+    assert.equal(p.isStudyAnswer(worked), true, 'hueco worked: cuenta para racha (lote 1b: las respuestas de ejemplos worked son de la persona)');
     assert.equal(p.isStudyAnswer(legacy), true, 'hueco antiguo: sin cambios');
   }
 

@@ -73,6 +73,7 @@ jobs:
           node tests/expert_staleness.test.js
           node tests/selector_confidence.test.js
           python tests/local_production_backend.test.py
+          python tests/delayed_confirm_backend.test.py
           node tests/local_production.test.js
           python tests/faded_examples_backend.test.py
           node tests/faded_examples.test.js
@@ -80,6 +81,28 @@ jobs:
           node tests/worked_examples.test.js
           node tests/open_answer_trust.test.js
           node tests/daily_session.test.js
+          node tests/daily_next.test.js
+          node tests/teaching_before_plan.test.js
+          node tests/closing_reminder_truth.test.js
+          node tests/study_menu_activity.test.js
+          node tests/wait_confirmation_close.test.js
+          node tests/session_close_truth.test.js
+          node tests/streak_unknown_day.test.js
+          node tests/correction_day.test.js
+          node tests/focus_topic_today.test.js
+          node tests/draft_reasoning_confidence.test.js
+          node tests/case_study_screen.test.js
+          node tests/daily_start_guard.test.js
+          node tests/lote2f_start_double_tap.test.js
+          node tests/lote2f_cierre.test.js
+          node tests/lote2f_no_se.test.js
+          node tests/lote2f_repaso.test.js
+          node tests/lote2f_trabajar_fondo.test.js
+          node tests/lote2f_tiempo.test.js
+          node tests/lote2f_leccion_borrada.test.js
+          node tests/lote2f_confirmar_otro_dia.test.js
+          node tests/lote2f_saltar_comprobacion.test.js
+          node tests/daily_target.test.js
           node tests/discrimination_daily.test.js
           python tests/expert_profile_backend.test.py
           node tests/expert_profile.test.js
@@ -89,6 +112,17 @@ jobs:
           node tests/grounded_sources.test.js
           python tests/direct_teaching_backend.test.py
           node tests/direct_teaching.test.js
+          node tests/short_repair.test.js
+          node tests/visit_closure.test.js
+          node tests/session_close.test.js
+          node tests/hoy_manana.test.js
+          node tests/answer_wait.test.js
+          node tests/brief_quick.test.js
+          node tests/placement_review_text.test.js
+          node tests/daily_turn_callers.test.js
+          node tests/lote2f_teaching.test.js
+          node tests/lote2e_guards.test.js
+          node tests/day_closed.test.js
           node tests/stuck_exits.test.js
           python tests/teaching_ladder_backend.test.py
           node tests/teaching_ladder.test.js
@@ -103,6 +137,12 @@ jobs:
           node tests/path_ui.test.js
           node tests/motivation.test.js
           node tests/nav_menu.test.js
+          node tests/hoy_blocked_other.test.js
+          node tests/daily_blocked_skip.test.js
+          node tests/desde_cero_start.test.js
+          node tests/area_retry_throttle.test.js
+          node tests/study_effort.test.js
+          python tests/quota_refund_backend.test.py
           node tests/qa_round8.test.js
       - name: Run step lesson tests
         run: |
@@ -130,6 +170,8 @@ jobs:
         run: python tests/llm_provider.test.py
       - name: Run LaTeX escape tests
         run: python tests/latex_escapes.test.py
+      - name: Run quick session tests («Tengo prisa»)
+        run: python tests/brief_quick_backend.test.py
       - name: Run learner signal tests
         run: |
           node tests/learner_signals.test.js
@@ -244,6 +286,33 @@ jobs:
       - name: Test mobile navigation in a real browser
         run: node tests/browser_smoke.test.js
 
+      - name: Test the full learning flow in a real browser (simulated provider)
+        run: node tests/browser_flow.test.js
+
+      - name: Test multi-day learning in a real browser (simulated provider)
+        run: node tests/browser_days.test.js
+
+      - name: Test the quick session («Tengo prisa») in a real browser (simulated provider)
+        run: node tests/browser_prisa.test.js
+
+      - name: Test field missions in a real browser (simulated provider)
+        run: node tests/browser_mission.test.js
+
+      - name: Test the dead ends of the walkthrough in a real browser (simulated provider)
+        run: node tests/browser_callejones.test.js
+
+      - name: Test «Trabajarlo a fondo» end to end in a real browser (simulated provider)
+        run: node tests/browser_fondo.test.js
+
+      - name: Test «Seguir con otro tema» in a real browser (simulated provider)
+        run: node tests/browser_otro_tema.test.js
+
+      - name: Walk through the app with a seeded unpredictable persona in a real browser (simulated provider)
+        run: node tests/browser_walk.test.js
+
+      - name: Open the states saved by origin/main and finish them in a real browser (lote 5b)
+        run: node tests/browser_actualizar.test.js
+
       - name: Check that app.js is built from web parts
         run: |
           python tools/build_app_js.py --check
@@ -282,6 +351,9 @@ jobs:
           node tests/transfer_probe.test.js
           python tests/transfer_probe_backend.test.py
 
+      - name: Test «Seguir con otro tema» in Primero conviene (lote 5b)
+        run: node tests/seguir_otro_tema_primero.test.js
+
       - name: Run the topic closure tests
         run: |
           node tests/topic_closure.test.js
@@ -312,6 +384,14 @@ jobs:
           node tests/case_log.test.js
           python tests/case_log_backend.test.py
 
+      - name: Run field mission tests (field_mission_v1)
+        run: |
+          python tests/mission_backend.test.py
+          python tests/mission_text.test.py
+          python tests/mission_matrix.test.py
+          node tests/mission_client.test.js
+          node tests/case_quick.test.js
+
       - name: Run system model tests (system_model_v1)
         run: |
           node tests/system_model.test.js
@@ -332,6 +412,9 @@ jobs:
           python tests/code_practice_sandbox.test.py
           python tests/code_practice_backend.test.py
           python tests/code_practice_mutations.test.py
+
+      - name: Check that the states saved by origin/main load without losing evidence (lote 5b)
+        run: python tests/actualizar_backend.test.py
 
       - name: Run the legacy app self-test
         run: python app_legacy.py --self-test

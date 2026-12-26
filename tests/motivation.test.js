@@ -89,19 +89,19 @@ const mk = (...lists) => ({ goals: [{ id: 'g1', nodes: [{ id: 'a' }], events: li
     const realNow = Date.now; Date.now = () => NOW;
     try {
       goal.events.push(...day(-1, 3), ...day(0, 4));
-      p.setProfileForTests({ profile_id: 'profile-test', name: 'S', preferences: {} }, 1); p.setStoreForTests({ goals: [goal], active: 'g1', motivation: { target: 5 } });
-      p.clearDailyMilestone(); roots.app.children = []; p.dashboard(); await settle();
+      p.setProfileForTests({ profile_id: 'profile-test', name: 'S', preferences: {} }, 1); p.setStoreForTests({ goals: [goal], active: 'g1', motivation: { target: 5, target_on: true } }); // Lote 2b4 3: la meta se enciende explícitamente
+      p.clearDailyMilestone(); roots.app.children = []; p.caminoView(); await settle(); // la racha vive en la navegación de Mi camino
       assert.ok(has('Racha: 2 días'), 'racha en la navegación');
       const dots = findAll(e => /^streak-dot( |$)/.test(String(e.className))); assert.equal(dots.length, 7);
       assert.equal(dots.filter(d => d.className.includes('is-on')).length, 2);
       const nav = findAll(e => String(e.className) === 'nav-streak')[0]; assert.match(nav['@aria-label'], /Racha: 2 días.*hoy sí/);
-      const ring = findAll(e => String(e.className) === 'ring')[0]; assert.equal(ring.style['--p'], '80'); assert.equal(ring['@aria-valuenow'], '4');
-      assert.ok(has('4 de 5 respuestas hoy')); assert.ok(!findAll(e => String(e.className).includes('milestone')).length, 'aún sin hito');
-      const targets = findAll(e => e.type === 'button' && /^Meta de \d+$/.test(e.textContent)); assert.deepEqual(targets.map(b => b.textContent), ['Meta de 5', 'Meta de 10', 'Meta de 20']);
-      assert.ok(targets[0].className.includes('is-selected') && targets[0]['@aria-pressed'] === 'true');
+      // Lote 2b4 3 (2b2 E): Mi camino no muestra la meta; con la meta encendida, Preferencias muestra el avance.
+      assert.ok(!has('de 5 respuestas'), 'Mi camino no muestra la meta de respuestas'); assert.ok(!findAll(e => String(e.className).includes('milestone')).length, 'aún sin hito');
+      const pref = p.dailyTargetBlock(), prefText = []; walk(pref, e => prefText.push(e.textContent || ''));
+      assert.ok(prefText.some(t => t.includes('Hoy llevas 4 de 5 respuestas')), 'Preferencias: meta encendida con su avance');
+      assert.ok(prefText.some(t => t === 'Cambiar a 10 respuestas') && prefText.some(t => t === 'Apagar la meta'), 'Preferencias: cambiar o apagar la meta');
       // Las palabras de la constancia nunca dicen dominio, nivel ni experto.
-      const panel = findAll(e => String(e.className).includes('daily-goal'))[0], text = []; walk(panel, e => text.push(e.textContent || ''));
-      assert.ok(!/dominio|nivel|experto/i.test(text.join(' ') + nav.children.map(c => c.textContent).join(' ')));
+      assert.ok(!/dominio|nivel|experto/i.test(prefText.join(' ') + nav.children.map(c => c.textContent).join(' ')));
       // Cruzar la meta: hito una vez; desaparece con la siguiente respuesta; no reaparece el mismo día.
       goal.events.push(ev(NOW + 1000)); roots.app.children = []; p.dashboard(); await settle();
       assert.ok(has('Meta de hoy cumplida'), 'hito al cumplir'); assert.equal(p.getDailyMilestone().answers, 5);
@@ -123,6 +123,21 @@ const mk = (...lists) => ({ goals: [{ id: 'g1', nodes: [{ id: 'a' }], events: li
     const plan0 = JSON.stringify(p.studyPlan(base, NOW)), cov0 = JSON.stringify(base.coverage);
     p.setDailyTarget(5); p.streak(p.getStoreForTests ? p.getStoreForTests() : { goals: [base] }, NOW, 5);
     assert.equal(JSON.stringify(p.studyPlan(base, NOW)), plan0); assert.equal(JSON.stringify(base.coverage), cov0);
+  }
+  // Lote 2b4 3: meta apagada (perfil nuevo): no aparece «de 5 respuestas» ni hito, y Preferencias dice «Apagada».
+  {
+    const nodes = [{ id: 'a', name: 'A', level: 0, prerequisites: [], outcome: 'o', probe: { prompt: 'p', kind: 'explanation' } }];
+    const off = { id: 'g1', profile_id: 'profile-test', goal: 'Pintura', nodes, learner: {}, reviews: [], coverage: [], events: day(0, 5), session: { mode: 'DIAGNOSTIC', node: null, stack: [], tries: 0, hints: 0 } };
+    const realNow = Date.now; Date.now = () => NOW;
+    try {
+      p.setProfileForTests({ profile_id: 'profile-test', name: 'S', preferences: {} }, 1); p.setStoreForTests({ goals: [off], active: 'g1', motivation: {} });
+      p.clearDailyMilestone(); roots.app.children = []; p.caminoView(); await settle();
+      assert.ok(!has('de 5 respuestas') && !has('respuestas hoy'), 'apagada: Mi camino no cuenta respuestas');
+      roots.app.children = []; p.dashboard(); await settle();
+      assert.ok(!has('Meta de hoy cumplida'), 'apagada: sin hito aunque haya 5 respuestas hoy');
+      const pref = p.dailyTargetBlock(), prefText = []; walk(pref, e => prefText.push(e.textContent || ''));
+      assert.ok(prefText.some(t => t.includes('Apagada')) && !prefText.some(t => /de 5 respuestas/.test(t)), 'apagada: Preferencias sin contador');
+    } finally { Date.now = realNow; }
   }
   console.log('motivation: OK');
 })().catch(e => { process.stderr.write(String(e && e.stack || e) + '\n'); process.exit(1); });

@@ -111,6 +111,9 @@ ANTHROPIC_VERSION = '2023-06-01'
 ANTHROPIC_TOOL = 'respond_json'
 LIMIT = int(os.getenv('DAILY_CALL_LIMIT','30'))
 CALLS, LOCK = defaultdict(int), threading.Lock()
+# lote 1b R7: fallos del proveedor por día (no gastan cuota, pero tienen tope propio).
+FAILED_CALLS = defaultdict(int)
+FAILED_LIMIT = 3*LIMIT
 _CALL_CONTEXT = threading.local()
 _MEMORY = None
 _EVALUATION_OWNER = uuid.uuid4().hex
@@ -243,8 +246,17 @@ def models_info(payload=None):
 def _consume_quota():
     with LOCK:
         today=date.today().isoformat()
+        if FAILED_CALLS[today]>=FAILED_LIMIT:raise ValueError('Demasiados intentos fallidos hoy con el proveedor; prueba más tarde. El contenido guardado sigue disponible.')
         if CALLS[today]>=LIMIT:raise ValueError('Límite local alcanzado; continúa con contenido guardado.')
         CALLS[today]+=1
+
+def _refund_quota():
+    """Devuelve la llamada descontada cuando el proveedor no respondió (red, tiempo o error del proveedor).
+    Cada fallo cuenta aparte, con su propio tope diario (FAILED_LIMIT)."""
+    with LOCK:
+        today=date.today().isoformat()
+        if CALLS[today]>0:CALLS[today]-=1
+        FAILED_CALLS[today]+=1
 
 def _log_call(provider, model, usage, started, ok):
     """usage_telemetry_v1: counts and timings only. Must never break a model call."""
@@ -341,4 +353,4 @@ def repair_latex_escapes(value):
 
 CONTENT_VERIFY = os.getenv('CONTENT_VERIFY','1')!='0'
 AUDIT_FAILURES = {'open':0,'last_model':None}  # judge_model_v1: auditorías que fallaron abiertas en este proceso
-REPORT_KINDS = ('lesson','question','placement','step')
+REPORT_KINDS = ('lesson','question','placement','step','mission')
