@@ -24,7 +24,19 @@ ROUTES={'/api/code/status':codigo.code_status,'/api/code/item':codigo.make_code_
         '/api/criteria/activity':criterio.make_criterion_activity,'/api/placement/items':diagnostico.make_placement_items,'/api/mission/create':misiones.make_mission,'/api/brief/status':rapida.brief_status,'/api/brief/next':rapida.brief_next,'/api/brief/answer':rapida.brief_answer,'/api/brief/refill':rapida.brief_refill,'/api/practice/discriminate':practica.make_discrimination_items,'/api/challenge/start':retos.challenge_start,'/api/challenge/commit':autentico.challenge_commit,'/api/challenge/report':retos.challenge_report,'/api/practice/error':practica.make_error_hunt_items,'/api/practice/error/answer':practica.answer_error_hunt_item,'/api/practice/error/fix':practica.grade_error_fix,'/api/beto/start':reparacion.beto_start,'/api/beto/turn':reparacion.beto_turn,'/api/practice/discriminate/answer':practica.answer_discrimination_item,'/api/practice/confirm':practica.make_confirmation_item,'/api/practice/confirm/answer':practica.answer_confirmation_item,'/api/graph/extract':casos.extract_graph,'/api/graph/get':autentico.get_graph,'/api/practice/compose':casos.make_composition_items,'/api/practice/compose/answer':autentico.answer_composition_item,'/api/lesson/steps':lecciones.make_lesson_steps,'/api/hint':lecciones.make_hint,'/api/content/report':lecciones.report_content,'/api/lesson/step/answer':diagnostico.answer_step_item,'/api/lesson/step/repair':reparacion.make_step_repair,'/api/placement/answer':diagnostico.answer_placement_item,'/api/placement/production/items':diagnostico.make_placement_production_items,'/api/placement/production/answer':diagnostico.answer_placement_production,'/api/criteria/evaluate':criterio.evaluate_criterion_activity,
         '/api/profiles/list':perfiles.profiles_list,'/api/profile/create':perfiles.profile_create,'/api/profile/delete':perfiles.profile_delete,'/api/profile/load':perfiles.profile_load,'/api/profile/save':perfiles.profile_save,'/api/profile/preferences':perfiles.profile_preferences,'/api/profile/history':perfiles.profile_history,'/api/profile/import':perfiles.profile_import,'/api/profile/export':perfiles.profile_export,'/api/profile/restore':perfiles.profile_restore,'/api/logout/all':perfiles.logout_all,'/api/reminders/get':perfiles.reminders_get,'/api/reminders/save':perfiles.reminders_save,'/api/reminders/regenerate':perfiles.reminders_regenerate,'/api/reminders/disable':perfiles.reminders_disable}
 
+def _save_profile(data):
+    # Punto 11: el guardado por HTTP exige la revisión que el cliente leyó; sin ella no se escribe nada (evita pisar cambios de otra sesión).
+    expected = data.get('expected_revision')
+    if isinstance(expected, bool) or not isinstance(expected, int):
+        raise ValueError('Falta la revisión del perfil; recarga la memoria antes de guardar.')
+    return perfiles.profile_save(data)
+
+ROUTES['/api/profile/save'] = _save_profile
+
 class Handler(BaseHTTPRequestHandler):
+    # Tiempo máximo de lectura del socket. Solo corta una lectura de cliente que se queda parada: el modelo responde
+    # después de leer la petición, así que una respuesta lenta del modelo no se corta.
+    timeout = 30
     def respond(self,status,content,mime='application/json; charset=utf-8',headers=()):
         raw=content if isinstance(content,bytes) else content.encode() if isinstance(content,str) else json.dumps(content,ensure_ascii=False).encode()
         self.send_response(status);self.send_header('Content-Type',mime)

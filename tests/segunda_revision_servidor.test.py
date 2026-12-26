@@ -213,5 +213,50 @@ class AuditReadsAndSaysWhenPartial(unittest.TestCase):
         self.assertTrue(result['partial'])
 
 
+class HttpReadTimeoutAndRevision(unittest.TestCase):
+    """Punto 11: tiempo máximo de lectura del socket de 30 s sin cortar una respuesta lenta del modelo,
+    y el guardado por HTTP exige expected_revision."""
+
+    @classmethod
+    def setUpClass(cls):
+        from learnscience import core
+        cls.core = core
+        cls.origin = {'Origin': core.allowed_origins()[0]}
+
+    def test_socket_read_timeout_is_thirty_seconds(self):
+        self.assertEqual(app_legacy.Handler.timeout, 30)
+
+    def test_slow_model_answer_is_not_cut_by_read_timeout(self):
+        import time
+        from learnscience import proveedor
+        server = _serve()
+        finished = []
+        try:
+            def slow(*args, **kwargs):
+                time.sleep(1.5)  # más que el límite de lectura simulado
+                finished.append(True)
+                return {'applicable': False}
+            with patch.object(app_legacy.Handler, 'timeout', 0.5), patch.object(proveedor, 'gemini', side_effect=slow):
+                status, raw, _ = _call(server, 'POST', '/api/criteria/activity', {'profile_id': 'x', 'goal_id': 'g', 'goal': 'Álgebra', 'concept': 'c'}, self.origin)
+            self.assertEqual(finished, [True])  # el modelo terminó; la respuesta llegó después del límite
+            self.assertEqual(status, 400)
+            self.assertIn(b'incompatible', raw)  # la validación de la respuesta, no un corte de conexión
+        finally:
+            server.shutdown()
+
+    def test_http_save_without_expected_revision_is_refused(self):
+        server = _serve()
+        try:
+            pid = app_legacy.memory().create_profile('rev')['profile_id']
+            loaded = app_legacy.memory().load(pid)
+            status, raw, _ = _call(server, 'POST', '/api/profile/save', {'profile_id': pid, 'store': loaded['store']}, self.origin)
+            self.assertEqual(status, 400, raw[:200])
+            self.assertIn('recarga', json.loads(raw)['error'])
+            status, raw, _ = _call(server, 'POST', '/api/profile/save', {'profile_id': pid, 'store': loaded['store'], 'expected_revision': loaded['revision']}, self.origin)
+            self.assertEqual(status, 200, raw[:200])
+        finally:
+            server.shutdown()
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
