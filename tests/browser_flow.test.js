@@ -279,6 +279,7 @@ async function borradorConservado(page) {
   assert.equal(await page.locator('button.option-card.is-selected').count(), 1, 'al repintar se pierde la opción elegida');
   assert.equal(await page.locator('details.think-aloud textarea').first().inputValue(), 'Pienso que el desengrase quita el aceite antes de pintar.', 'al repintar se pierde el razonamiento');
   assert.equal(await page.locator('details.think-aloud select').first().inputValue(), '70', 'al repintar se pierde la confianza');
+  assert.ok(await page.locator('details.think-aloud[open]').count(), 'al repintar se cierra el razonamiento que ya tenía texto');
   assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - antes) <= 2, 'al repintar la vista se mueve');
 }
 
@@ -691,13 +692,17 @@ async function main() {
         const ancla = s.querySelector('.close-actions');
         medidos.forEach(e => s.insertBefore(e, ancla));
         const terminar = [...s.querySelectorAll('button')].find(b => b.textContent.trim() === 'Terminar');
-        const primera = document.body.firstElementChild;
-        const franja = primera && primera.textContent.startsWith('DEMOSTRACIÓN DEL RECORRIDO') ? primera.offsetHeight : 0;
-        const abajo = terminar.getBoundingClientRect().bottom + window.scrollY - franja;
+        window.scrollTo(0, 0); // «sin desplazarse»: lo que se ve al llegar, no la posición en la página
+        const abajo = terminar.getBoundingClientRect().bottom;
         medidos.forEach(e => e.remove()); reales.forEach(e => e.style.display = '');
         return abajo;
       }, pauta);
       const abajoSinAyuda = await medir('sin ayuda'), abajoMixto = await medir('mixto');
+      // Safari en iPhone resta sus barras: con 664 px de alto también debe verse (se cuenta la franja del simulador, que la app no tiene).
+      await page.setViewportSize({ width: VIEW.width, height: 664 });
+      const abajoSafari = await medir('mixto');
+      await page.setViewportSize(VIEW);
+      assert.ok(abajoSafari <= 664, '«Terminar» no se ve con las barras de Safari: acaba a ' + Math.round(abajoSafari) + ' px de 664');
       const peor = Math.max(abajoSinAyuda, abajoMixto);
       console.log('medida cierre: «Terminar» acaba a ' + Math.round(abajoSinAyuda) + ' px (sin ayuda), ' + Math.round(abajoMixto) + ' px (mixto); pantalla 844');
       assert.ok(peor <= VIEW.height, '«Terminar» no queda visible en 390×844 con dos logros largos: acaba a ' + Math.round(peor) + ' px');
