@@ -1321,3 +1321,17 @@ Cambios en la app que motivaron las semillas: zoom del mapa (botones deshabilita
 - Supervisión final de lote 4: `tests/daily_turn_callers.test.js` esperaba `chooseNext(goal,{reselect:true})` en `directOther`; ahora espera `continuePending(goal)` (el tema queda pendiente, no se reabre). Decisión: el cambio es del código, no de la regla.
 - Supervisión final: `web/00-base.js` añade la clase `.field-hint` (texto de lo que falta junto a «Guardar caso»), para que `visual_theme` la encuentre con estilo.
 - Simulador (`tools/serve_flow_demo.py`): responde el esquema de caso práctico (`CASE_SCHEMA`, `CASE_GRADE_SCHEMA`), para la semilla 206 del recorrido.
+
+## Actualizar desde origin/main sin perder avance (lote 5b)
+
+Fuente: `origin/main` (b587264). Generador: `tools/gen_main_fixtures.js`. Exporta main con `git archive` a un directorio temporal y carga **su** `app.js` en Node con las funciones que usan sus propias pruebas (`setClockForTests`, `setProfileForTests`, `setStoreForTests`, `createPendingRepairDiagnosis`, `retryRepairDiagnosis`, `createTrustAnchor`, `updateCoverage`, `openDirect`, `setDailyTarget`, `ensureDaily`, `dailyMark`, `streak`). Los eventos EVIDENCE y TEACHING_EXPOSURE se escriben con la forma que usan `tests/delayed_mastery.test.js` y `tests/repair_diagnosis_recovery.test.js`. Cada estado lo valida `validate_store` de main antes de escribirse; la salida de main queda en `validated_by_main`. Zona horaria fija: America/Mexico_City.
+
+Estados (`tests/fixtures/main_b587264_*.json`; `store` es el store crudo, `local_storage` las claves de borrador de navegador):
+- `a_reparacion`: fallo del problema padre, diagnóstico de prerrequisito y episodio de reparación abierto.
+- `b_confirmacion`: tema suficiente por dimensión, dominio pendiente de confirmar otro día, con un ancla de producción de ayer.
+- `c_ensenanza`: enseñanza directa abierta tras un fallo (`openDirect`).
+- `d_sesion`: sesión de hoy a medias: repaso hecho, meta diaria 10, racha de 4 días (21 al 24 de diciembre, 3 respuestas de aprendizaje cada día) y borrador en texto plano en `ls-draft:<perfil>:<actividad>`.
+
+Prueba: `tests/actualizar_backend.test.py` (en CI). Compara campo a campo la salida de `validate_store` de este worktree con `validated_by_main`: evidencia, repasos, cobertura, exposiciones de enseñanza, meta diaria y días de racha. Resultado: cero diferencias en los cuatro estados. La racha se recalcula con un espejo en Python de `isStudyAnswer` y umbral de 3 respuestas (no es la función JS); la prueba de navegador comprueba la racha que muestra la app.
+
+Lo que no cubre: el recorrido en navegador (`tests/browser_actualizar.test.js`, lote 5b punto 3) y cualquier modelo real. Sin Gemini; el generador rechaza cualquier llamada de red.

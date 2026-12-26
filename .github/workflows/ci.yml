@@ -407,6 +407,9 @@ jobs:
           python tests/code_practice_backend.test.py
           python tests/code_practice_mutations.test.py
 
+      - name: Check that the states saved by origin/main load without losing evidence (lote 5b)
+        run: python tests/actualizar_backend.test.py
+
       - name: Run the legacy app self-test
         run: python app_legacy.py --self-test
 
