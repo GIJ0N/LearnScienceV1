@@ -111,5 +111,30 @@ class RoutesIgnoreQueryString(unittest.TestCase):
         self.assertNotIn(token, captured.getvalue())
 
 
+class SandboxSignalIsNotTimeout(unittest.TestCase):
+    """Punto 13: un hijo que termina por señal no es un tiempo agotado."""
+
+    class _Killed:
+        returncode = -9
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def communicate(self, payload=None, timeout=None):
+            return b'', None
+
+        def kill(self):
+            pass
+
+    def test_child_killed_by_signal_is_reported_as_crash(self):
+        with patch.object(sandbox, 'enabled', return_value=True), \
+                patch.object(sandbox, '_limit_process', return_value=None), \
+                patch.object(sandbox.subprocess, 'Popen', self._Killed):
+            result = sandbox.run('print(1)')
+        self.assertFalse(result['ok'])
+        self.assertNotEqual(result['error'], 'TIMEOUT')
+        self.assertEqual(result['error'], 'CRASHED')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

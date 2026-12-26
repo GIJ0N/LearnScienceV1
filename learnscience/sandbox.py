@@ -251,7 +251,8 @@ def _invoke(src, calls):
             if limit is not None:
                 _close_job(limit)
     if proc.returncode < 0:
-        return {'ok': False, 'error': 'TIMEOUT', 'stdout': '', 'truncated': False, 'results': []}
+        # Terminó por señal sin agotar el tiempo: no es un TIMEOUT (ese caso ya salió arriba con kill).
+        return {'ok': False, 'error': 'CRASHED', 'stdout': '', 'truncated': False, 'results': []}
     if len(out) > OUTPUT_LIMIT * 8:
         return {'ok': False, 'error': 'OUTPUT_TOO_LARGE', 'stdout': '', 'truncated': False, 'results': []}
     try:
