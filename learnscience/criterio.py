@@ -6,8 +6,6 @@ from memory_store import HINT_LADDER_VERSION
 from memory_store import normalize_hint_level
 import uuid
 
-_CRITERION_PRIVATE = {}
-
 def _criterion_fingerprint(profile_id, goal_id, activity_id, attempt_id, selected, explanation, help_used, rubric_version, contract_digest, hint_level_max=None):
     payload={'profile_id':profile_id,'goal_id':goal_id,'activity_id':activity_id,'attempt_id':attempt_id,'selected_option_id':selected,'explanation':explanation,'help_used':help_used,'rubric_version':rubric_version,'contract_digest':contract_digest}
     if hint_level_max is not None: payload['hint_level_max']=hint_level_max  # absent key keeps legacy fingerprints stable
@@ -55,7 +53,6 @@ def make_criterion_activity(data):
     contract_digest=hashlib.sha256(json.dumps(public,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     private={'correct_option_id':key,'criteria':public['criteria'],'rubric_version':core.CRITERION_ASSESSMENT_VERSION,'contract_digest':contract_digest,'references':{'explanation':core.compact(raw.get('explanation_reference'),1600)}}
     core.memory().save_criterion_activity(profile_id,goal_id,public,private)
-    _CRITERION_PRIVATE[(profile_id,public['activity_id'])]=private
     return public
 
 
