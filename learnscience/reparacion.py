@@ -218,7 +218,7 @@ def repair_teaching(data):
     if not isinstance(parent,dict) or not core.compact(parent.get('prompt')):raise ValueError('Falta el problema padre de la reparación.')
     raw=proveedor.gemini('Laguna confirmada: '+core.compact(json.dumps(gap,ensure_ascii=False),1000)+'; problema padre: '+core.compact(parent.get('prompt'),600)+
       '; respuesta original: '+core.compact(data.get('parent_response'),800)+'; evaluación: '+core.compact(json.dumps(data.get('parent_evaluation',{}),ensure_ascii=False),700)+
-      '; diagnósticos observados: '+core.compact(json.dumps(data.get('diagnostic_checks',[]),ensure_ascii=False),1600)+
+      '; diagnósticos observados: '+core.compact(json.dumps(core.client_list(data.get('diagnostic_checks')),ensure_ascii=False),1600)+
       '. Genera el paquete repair_teaching_v2 ligado exactamente al gap_id recibido. Incluye explicación breve, ejemplo resuelto con enunciado, pasos y conclusión, y una ampliación opcional. '
       'El ejemplo debe ser distinto del padre y no revelar las respuestas del padre ni de la práctica independiente. Crea CHECK, GUIDED, INDEPENDENT y una independent_retries distinta para usar si hubo ayuda. '
       'Añade entre una y tres pistas progresivas específicas para GUIDED, sin copiar criterios de respuesta. Crea parent_retest relacionado y transfer_check significativamente novedoso. '
@@ -231,7 +231,7 @@ def repair_teaching(data):
     steps=[core.compact_rich(x,500) for x in example.get('steps',[]) if core.compact(x,500)] if isinstance(example.get('steps'),list) else []
     result={'plan_version':REPAIR_TEACHING_VERSION,'gap_id':core.compact(gap.get('gap_id'),80),'explanation':core.compact_rich(raw.get('explanation'),900),'worked_example':{'prompt':core.compact_rich(example.get('prompt'),600),'steps':steps[:5],'conclusion':core.compact_rich(example.get('conclusion'),600)},'expansion':core.compact_rich(raw.get('expansion'),900),'guided_hints':[core.compact(x,400) for x in hints if core.compact(x,400)],'repair_activities':cleaned,'independent_retries':[retry],'parent_retest':parent_retest,'transfer_check':transfer,'transfer_novelty_status':'CONFIRMED' if raw.get('transfer_novelty_status')=='CONFIRMED' and core.compact(raw.get('transfer_novelty_basis'),500) else 'INDETERMINATE','transfer_novelty_basis':core.compact(raw.get('transfer_novelty_basis'),500)}
     if not result['explanation'] or not result['expansion'] or not result['worked_example']['prompt'] or not result['worked_example']['steps'] or not result['worked_example']['conclusion']:raise ValueError('El paquete no contiene enseñanza completa.')
-    prompts=[parent.get('prompt'),*[x.get('question',{}).get('prompt') for x in data.get('diagnostic_checks',[]) if isinstance(x,dict)],result['worked_example']['prompt'],*[result['repair_activities'][x]['prompt'] for x in ('CHECK','GUIDED','INDEPENDENT')],retry['prompt'],parent_retest['prompt'],transfer['prompt']]
+    prompts=[parent.get('prompt'),*[x.get('question',{}).get('prompt') for x in core.client_list(data.get('diagnostic_checks')) if isinstance(x,dict)],result['worked_example']['prompt'],*[result['repair_activities'][x]['prompt'] for x in ('CHECK','GUIDED','INDEPENDENT')],retry['prompt'],parent_retest['prompt'],transfer['prompt']]
     normalized=[comun.normalized_repair_text(x) for x in prompts]
     if any(not x for x in normalized) or len(normalized)!=len(set(normalized)):raise ValueError('El paquete copia una actividad o el ejemplo del episodio.')
     protected={comun.normalized_repair_text(parent.get('reference')),comun.normalized_repair_text(cleaned['INDEPENDENT'].get('reference')),comun.normalized_repair_text(retry.get('reference'))};example_texts={comun.normalized_repair_text(result['worked_example']['conclusion']),*[comun.normalized_repair_text(x) for x in result['worked_example']['steps']]}
@@ -342,7 +342,7 @@ def beto_turn(data):
     stored=core.memory().load_placement_item(profile_id,item_id)
     if not stored or stored['goal_id']!=goal_id or stored['public'].get('schema_version')!=BETO_VERSION:raise ValueError('La sesión con Beto no existe para esta meta.')
     history=[]
-    for h in (data.get('history') or [])[:BETO_MAX_TURNS*2]:
+    for h in core.client_list(data.get('history'))[:BETO_MAX_TURNS*2]:
         if isinstance(h,dict) and h.get('role') in ('beto','learner') and core.compact(h.get('text'),700):history.append({'role':h['role'],'text':core.compact(h.get('text'),700)})
     turn=sum(1 for h in history if h['role']=='learner')+1
     if turn>BETO_MAX_TURNS:raise ValueError('La conversación con Beto ya terminó.')

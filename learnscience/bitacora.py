@@ -15,6 +15,7 @@ CASE_LABELS = (('title', 'Título'), ('symptom', 'Qué se observó'), ('context'
 
 
 MISSION_CASE_REFUSED = 'Este caso viene de una misión: no se envía a la IA.'
+MISSION_ECHO_REFUSED = 'Este caso repite algo que escribiste en una misión, y eso no se envía a la IA. Si quieres enviarlo, escribe esa parte con otras palabras.'
 
 
 def _from_mission(raw, goal):
@@ -23,6 +24,28 @@ def _from_mission(raw, goal):
         return True
     stored = [c for c in goal.get('case_log') or [] if isinstance(c, dict) and c.get('id') == raw.get('id')]
     return any(c.get('origin') == 'mission' for c in stored)
+
+
+MISSION_ECHO_MIN = 20  # punto 12: textos de misión más cortos son demasiado genéricos para usarlos como señal
+
+
+def _echoes_mission(profile_id, fields):
+    """Punto 12, segunda capa: el caso contiene la predicción, el plan o el reporte de una misión del perfil.
+    No depende de la marca de origen ni del id: mira el texto (normalizado) de todas las misiones guardadas."""
+    store = core.memory().load(profile_id)['store']
+    texts = []
+    for goal in store.get('goals') or []:
+        for mission in goal.get('missions') or []:
+            if not isinstance(mission, dict):
+                continue
+            for key in ('predicted', 'plan', 'observed', 'why'):
+                text = comun._norm_statement(mission.get(key))
+                if len(text) >= MISSION_ECHO_MIN:
+                    texts.append(text)
+    if not texts:
+        return False
+    haystack = ' ' + ' '.join(comun._norm_statement(value) for value in fields.values()) + ' '
+    return any(' ' + text + ' ' in haystack for text in texts)
 
 
 def _context(data):
@@ -39,6 +62,8 @@ def _context(data):
     fields = {key: core.compact(raw.get(key), limit) for key, limit in CASE_LOG_LIMITS.items()}
     if not fields['title'] or not fields['symptom']:
         raise ValueError('El caso necesita título y síntoma para pedir el debrief.')
+    if _echoes_mission(profile_id, fields):
+        raise ValueError(MISSION_ECHO_REFUSED)  # antes de cualquier llamada al modelo
     names = {n.get('id'): core.compact(n.get('name'), 90) for n in goal.get('nodes') or [] if isinstance(n, dict)}
     node_ids = []
     for node_id in raw.get('node_ids') if isinstance(raw.get('node_ids'), list) else []:
@@ -117,8 +142,8 @@ def case_debrief(data):
 def case_close(data):
     """Lecciones para la próxima vez, basadas solo en lo que el aprendiz escribió. Las causas no confirmadas van como «posible»."""
     fields, related, profile = _context(data)
-    questions = [core.compact(x, CASE_DEBRIEF_LIMITS['question']) for x in (data.get('questions') or [])[:3] if isinstance(x, str)]
-    answers = [core.compact(x, CASE_DEBRIEF_LIMITS['answer']) for x in (data.get('answers') or [])[:3] if isinstance(x, str)]
+    questions = [core.compact(x, CASE_DEBRIEF_LIMITS['question']) for x in core.client_list(data.get('questions'))[:3] if isinstance(x, str)]
+    answers = [core.compact(x, CASE_DEBRIEF_LIMITS['answer']) for x in core.client_list(data.get('answers'))[:3] if isinstance(x, str)]
     if not any(questions):
         raise ValueError('Falta el debrief para cerrarlo.')
     prompt = ('Cierre de debrief de un caso real. Escribe de 2 a 4 lecciones para la próxima vez, de máximo 160 caracteres cada una. '

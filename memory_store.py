@@ -12,6 +12,7 @@ import sqlite3
 import threading
 import time
 import uuid
+import backup
 import explore_expr
 from contextlib import contextmanager
 from pathlib import Path
@@ -854,10 +855,12 @@ def _question_for(goal, event):
 
 
 class DurableMemory:
-    def __init__(self, path=None):
+    def __init__(self, path=None, auto_backup=False):
         self.path = database_path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        # backup_background_v1: el servidor activa la copia diaria al guardar; las pruebas y usos internos no.
+        self.auto_backup = bool(auto_backup)
         self.initialize()
 
     @contextmanager
@@ -1076,21 +1079,28 @@ class DurableMemory:
             columns = {row[1] for row in db.execute("PRAGMA table_info(criterion_evaluations)").fetchall()}
             if "owner_token" not in columns:
                 db.execute("ALTER TABLE criterion_evaluations ADD COLUMN owner_token TEXT")
+            # quota_persist_v1: una llamada devuelta (fallo del proveedor) no gasta cuota. Las filas anteriores
+            # no dicen si fueron devueltas, así que se quedan con refunded=0: siguen contando como antes.
+            llm_columns = {row[1] for row in db.execute("PRAGMA table_info(llm_calls)").fetchall()}
+            if "refunded" not in llm_columns:
+                db.execute("ALTER TABLE llm_calls ADD COLUMN refunded INTEGER NOT NULL DEFAULT 0")
             db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('schema_version',?)", (str(SCHEMA_VERSION),))
 
-    def record_llm_call(self, day, provider, model, route, input_tokens, output_tokens, thinking_tokens, latency_ms, ok):
-        """usage_telemetry_v1: counts and timings only; never prompts, answers, keys or profile ids."""
+    def record_llm_call(self, day, provider, model, route, input_tokens, output_tokens, thinking_tokens, latency_ms, ok, refunded=False):
+        """usage_telemetry_v1: counts and timings only; never prompts, answers, keys or profile ids.
+        quota_persist_v1: refunded marca la llamada que el proveedor no respondió; no cuenta para la cuota diaria."""
         def count(value):
             return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 else None
         with self._lock, self._connect() as db:
             db.execute(
-                "INSERT INTO llm_calls(day,provider,model,route,input_tokens,output_tokens,thinking_tokens,latency_ms,ok,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO llm_calls(day,provider,model,route,input_tokens,output_tokens,thinking_tokens,latency_ms,ok,created_at,refunded) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (str(day), str(provider)[:40], str(model)[:80], str(route or "unknown")[:120], count(input_tokens), count(output_tokens),
-                 count(thinking_tokens), max(0, int(latency_ms or 0)), 1 if ok else 0, time.time_ns()))
+                 count(thinking_tokens), max(0, int(latency_ms or 0)), 1 if ok else 0, time.time_ns(), 1 if refunded else 0))
 
     def llm_calls_on(self, day):
+        """Llamadas que gastan cuota ese día: las devueltas (refunded=1) no cuentan. ok=0 sí cuenta (p. ej. respuesta inválida)."""
         with self._lock, self._connect() as db:
-            return int(db.execute("SELECT COUNT(*) FROM llm_calls WHERE day=?", (str(day),)).fetchone()[0])
+            return int(db.execute("SELECT COUNT(*) FROM llm_calls WHERE day=? AND refunded=0", (str(day),)).fetchone()[0])
 
     def tokens_on(self, day):
         with self._lock, self._connect() as db:
@@ -1423,18 +1433,25 @@ class DurableMemory:
                 "chains": out_chains}
 
     # lote 2c «Tengo prisa»: reserva de preguntas de opción múltiple. La clave vive aquí; la sesión rápida no escribe evidencia.
-    def save_brief_items(self, profile_id, goal_id, items):
+    def save_brief_items(self, profile_id, goal_id, items, limit=None):
+        """Guarda la reserva. brief_refill_concurrency_v1: con limit, cuenta las abiertas y solo inserta lo que cabe, en la misma transacción.
+        Devuelve cuántas se guardaron."""
         profile_id = _profile_id(profile_id)
         goal_id = str(goal_id or "").strip()
         if not goal_id or not isinstance(items, list):
             raise ValueError("La reserva de preguntas está incompleta.")
         now = time.time_ns()
         with self._lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM profiles WHERE profile_id=?", (profile_id,)).fetchone():
                 raise ValueError("El perfil local no existe.")
+            if limit is not None:
+                open_now = db.execute("SELECT COUNT(*) FROM brief_items WHERE profile_id=? AND goal_id=? AND result_json IS NULL", (profile_id, goal_id)).fetchone()[0]
+                items = items[:max(0, int(limit) - int(open_now))]
             for public, private in items:
                 db.execute("INSERT INTO brief_items(profile_id,goal_id,item_id,node_id,public_json,private_json,created_at,seen_at,result_json) VALUES(?,?,?,?,?,?,?,NULL,NULL)",
                            (profile_id, goal_id, public["item_id"], public["node_id"], _json(public), _json(private), now))
+            return len(items)
 
     def load_brief_items(self, profile_id, goal_id):
         profile_id = _profile_id(profile_id)
@@ -1827,6 +1844,9 @@ class DurableMemory:
             db.execute("UPDATE profiles SET updated_at=? WHERE profile_id=?", (now, profile_id))
             db.execute("DELETE FROM attempts WHERE profile_id=?", (profile_id,))
             db.executemany("INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        if self.auto_backup:
+            # Fuera del bloqueo y de la transacción: la copia (si toca) corre en otro hilo y nunca retrasa ni hace fallar el guardado.
+            backup.request_background(self.path)
         return {"saved": True, "revision": revision, "updated_at": now, "counts": counts}
 
     def set_preferences(self, profile_id, preferences):
@@ -1918,8 +1938,13 @@ class DurableMemory:
         if not isinstance(backup, dict) or backup.get("backup_version") != 1 or not isinstance(backup.get("store"), dict):
             raise ValueError("El respaldo durable es inválido.")
         store, counts = validate_store(backup["store"], profile_id, allow_profile_rebind=True, ctx=self._validation_ctx(profile_id, known_cases=False))
-        raw_preferences = backup.get("profile", {}).get("preferences", {})
+        # restore_hardening_v1: profile nulo, de otro tipo o sin preferencias de diccionario usa las preferencias por defecto.
+        profile = backup.get("profile")
+        profile = profile if isinstance(profile, dict) else {}
+        raw_preferences = profile.get("preferences")
+        raw_preferences = raw_preferences if isinstance(raw_preferences, dict) else {}
         preferences = {key: raw_preferences.get(key) is True for key in DEFAULT_PREFERENCES}
+        goal_ids = [str(goal.get("id")) for goal in store.get("goals", []) if isinstance(goal, dict)]
         rows = self._attempt_rows(profile_id, store)
         now = time.time_ns()
         with self._lock, self._connect() as db:
@@ -1939,4 +1964,11 @@ class DurableMemory:
             db.execute("UPDATE profiles SET preferences_json=?,updated_at=? WHERE profile_id=?", (_json(preferences), now, profile_id))
             db.execute("DELETE FROM attempts WHERE profile_id=?", (profile_id,))
             db.executemany("INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            # restore_hardening_v1: las preguntas rápidas son de una meta; si la meta no está en el respaldo, se borran.
+            # placement_items y excluded_items se conservan: la actividad abierta y las preguntas reportadas necesitan su clave.
+            if goal_ids:
+                marks = ",".join("?" for _ in goal_ids)
+                db.execute(f"DELETE FROM brief_items WHERE profile_id=? AND goal_id NOT IN ({marks})", (profile_id, *goal_ids))
+            else:
+                db.execute("DELETE FROM brief_items WHERE profile_id=?", (profile_id,))
         return {"saved": True, "restored": True, "revision": revision, "updated_at": now, "counts": counts, "preferences": preferences}

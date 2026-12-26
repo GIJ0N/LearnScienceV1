@@ -7,9 +7,9 @@
 - La reserva se rellena con UNA llamada al terminar una sesión normal, si quedan más de BRIEF_FREE_CALLS llamadas
   del día, y solo si hay menos de BRIEF_MIN_RESERVE preguntas disponibles. Si falla, no se muestra ningún error.
 """
+import threading
 import time
 import uuid
-from datetime import date
 from learnscience import core, diagnostico, proveedor
 
 BRIEF_VERSION = 'brief_quick_v1'
@@ -38,14 +38,9 @@ def _ids(data):
     return profile_id, goal_id
 
 
-def _used_today():
-    today = date.today().isoformat()
-    with core.LOCK:
-        return max(core.CALLS[today], core.memory().llm_calls_on(today))
-
-
 def calls_left():
-    return max(0, core.LIMIT - _used_today())
+    # quota_persist_v1: el mismo cálculo que /api/health (core.calls_used_today), sin contar las llamadas devueltas.
+    return max(0, core.LIMIT - core.calls_used_today())
 
 
 def _ready(item, now):
@@ -94,9 +89,29 @@ def brief_answer(data):
     return result
 
 
+_REFILL_LOCKS = {}
+_REFILL_GUARD = threading.Lock()
+
+
+def _refill_lock(key):
+    with _REFILL_GUARD:
+        return _REFILL_LOCKS.setdefault(key, threading.Lock())
+
+
 def brief_refill(data):
-    """Rellena la reserva con una sola llamada al modelo, si hace falta y queda cuota. Nunca devuelve un error de cara a la persona."""
+    """Rellena la reserva con una sola llamada al modelo, si hace falta y queda cuota. Nunca devuelve un error de cara a la persona.
+    brief_refill_concurrency_v1: un candado por perfil y meta. Si otra recarga ya está en curso, esta no llama al modelo."""
     profile_id, goal_id = _ids(data)
+    lock = _refill_lock((profile_id, goal_id))
+    if not lock.acquire(blocking=False):
+        return {'schema_version': BRIEF_VERSION, 'added': 0, 'skipped': 'en_curso'}
+    try:
+        return _brief_refill_locked(data, profile_id, goal_id)
+    finally:
+        lock.release()
+
+
+def _brief_refill_locked(data, profile_id, goal_id):
     now = time.time_ns()
     items = core.memory().load_brief_items(profile_id, goal_id)
     ready = sum(1 for i in items if _ready(i, now))
@@ -107,7 +122,7 @@ def brief_refill(data):
     if calls_left() <= BRIEF_FREE_CALLS:
         return {'schema_version': BRIEF_VERSION, 'added': 0, 'skipped': 'cuota'}
     nodes = diagnostico._placement_nodes(data)
-    requested = [core.compact(x, 100) for x in (data.get('node_ids') or []) if isinstance(x, str)]
+    requested = [core.compact(x, 100) for x in core.client_list(data.get('node_ids')) if isinstance(x, str)]
     requested = list(dict.fromkeys(x for x in requested if x in nodes))[:BRIEF_TOPICS]
     if not requested:
         return {'schema_version': BRIEF_VERSION, 'added': 0, 'skipped': 'temas'}
@@ -135,6 +150,5 @@ def brief_refill(data):
         seen.add(key)
         public = {**public, 'schema_version': BRIEF_VERSION, 'item_id': 'brief-' + uuid.uuid4().hex}
         validated.append((public, private))
-    if validated:
-        core.memory().save_brief_items(profile_id, goal_id, validated)
-    return {'schema_version': BRIEF_VERSION, 'added': len(validated)}
+    added = core.memory().save_brief_items(profile_id, goal_id, validated, limit=BRIEF_MAX) if validated else 0
+    return {'schema_version': BRIEF_VERSION, 'added': added}

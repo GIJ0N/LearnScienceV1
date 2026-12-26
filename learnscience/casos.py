@@ -49,7 +49,7 @@ def extract_graph(data):
 def make_composition_items(data):
     profile_id=core.compact(data.get('profile_id'),80);goal_id=core.compact(data.get('goal_id'),100);goal=core.compact(data.get('goal'),160)
     if not profile_id or not goal_id or not goal:raise ValueError('Falta perfil o meta para la composición.')
-    wanted=list(dict.fromkeys(core.compact(x,100) for x in (data.get('chain_ids') or []) if isinstance(x,str)))[:autentico.COMP_MAX]
+    wanted=list(dict.fromkeys(core.compact(x,100) for x in core.client_list(data.get('chain_ids')) if isinstance(x,str)))[:autentico.COMP_MAX]
     if not wanted:raise ValueError('No hay cadenas para practicar composición.')
     graph=core.memory().load_graph(profile_id,goal_id,wanted)
     chains={c['chain_id']:c for c in graph['chains']};statements={p['prop_id']:p['statement'] for p in graph['propositions']}

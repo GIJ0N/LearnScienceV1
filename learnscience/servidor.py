@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import time
+from urllib.parse import urlsplit
 
 # Rutas accesibles sin sesión cuando LEARNSCIENCE_AUTH=required. Todo lo demás (cada ruta de ROUTES, /api/models, exportaciones, .ics por sesión) la exige.
 PUBLIC_GET=('/','/api/health','/api/auth/status','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/apple-touch-icon.png')
@@ -23,7 +24,27 @@ ROUTES={'/api/code/status':codigo.code_status,'/api/code/item':codigo.make_code_
         '/api/criteria/activity':criterio.make_criterion_activity,'/api/placement/items':diagnostico.make_placement_items,'/api/mission/create':misiones.make_mission,'/api/brief/status':rapida.brief_status,'/api/brief/next':rapida.brief_next,'/api/brief/answer':rapida.brief_answer,'/api/brief/refill':rapida.brief_refill,'/api/practice/discriminate':practica.make_discrimination_items,'/api/challenge/start':retos.challenge_start,'/api/challenge/commit':autentico.challenge_commit,'/api/challenge/report':retos.challenge_report,'/api/practice/error':practica.make_error_hunt_items,'/api/practice/error/answer':practica.answer_error_hunt_item,'/api/practice/error/fix':practica.grade_error_fix,'/api/beto/start':reparacion.beto_start,'/api/beto/turn':reparacion.beto_turn,'/api/practice/discriminate/answer':practica.answer_discrimination_item,'/api/practice/confirm':practica.make_confirmation_item,'/api/practice/confirm/answer':practica.answer_confirmation_item,'/api/graph/extract':casos.extract_graph,'/api/graph/get':autentico.get_graph,'/api/practice/compose':casos.make_composition_items,'/api/practice/compose/answer':autentico.answer_composition_item,'/api/lesson/steps':lecciones.make_lesson_steps,'/api/hint':lecciones.make_hint,'/api/content/report':lecciones.report_content,'/api/lesson/step/answer':diagnostico.answer_step_item,'/api/lesson/step/repair':reparacion.make_step_repair,'/api/placement/answer':diagnostico.answer_placement_item,'/api/placement/production/items':diagnostico.make_placement_production_items,'/api/placement/production/answer':diagnostico.answer_placement_production,'/api/criteria/evaluate':criterio.evaluate_criterion_activity,
         '/api/profiles/list':perfiles.profiles_list,'/api/profile/create':perfiles.profile_create,'/api/profile/delete':perfiles.profile_delete,'/api/profile/load':perfiles.profile_load,'/api/profile/save':perfiles.profile_save,'/api/profile/preferences':perfiles.profile_preferences,'/api/profile/history':perfiles.profile_history,'/api/profile/import':perfiles.profile_import,'/api/profile/export':perfiles.profile_export,'/api/profile/restore':perfiles.profile_restore,'/api/logout/all':perfiles.logout_all,'/api/reminders/get':perfiles.reminders_get,'/api/reminders/save':perfiles.reminders_save,'/api/reminders/regenerate':perfiles.reminders_regenerate,'/api/reminders/disable':perfiles.reminders_disable}
 
+def _save_profile(data):
+    # Punto 11: el guardado por HTTP exige la revisión que el cliente leyó; sin ella no se escribe nada (evita pisar cambios de otra sesión).
+    expected = data.get('expected_revision')
+    if isinstance(expected, bool) or not isinstance(expected, int):
+        raise ValueError('Falta la revisión del perfil; recarga la memoria antes de guardar.')
+    return perfiles.profile_save(data)
+
+ROUTES['/api/profile/save'] = _save_profile
+
+def _calls_today():
+    # Mismo candado que el resto de escrituras del contador (core.LOCK): la lectura no ve un valor a medio actualizar.
+    with core.LOCK:
+        return core.CALLS[date.today().isoformat()]
+
+SEND_TIMEOUT = 300
+BODY_TIMEOUT = 120
+
 class Handler(BaseHTTPRequestHandler):
+    # Tiempo máximo de lectura del socket. Solo corta una lectura de cliente que se queda parada: el modelo responde
+    # después de leer la petición, así que una respuesta lenta del modelo no se corta.
+    timeout = 30
     def respond(self,status,content,mime='application/json; charset=utf-8',headers=()):
         raw=content if isinstance(content,bytes) else content.encode() if isinstance(content,str) else json.dumps(content,ensure_ascii=False).encode()
         self.send_response(status);self.send_header('Content-Type',mime)
@@ -32,7 +53,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Security-Policy',"default-src 'self' 'unsafe-inline';connect-src 'self';base-uri 'none';frame-ancestors 'none'")
         self.send_header('X-Frame-Options','DENY')
         for name,value in headers:self.send_header(name,value)
-        self.end_headers();self.wfile.write(raw)
+        self._socket_time(SEND_TIMEOUT)  # con mala señal, una respuesta grande tarda más que el plazo de lectura
+        try:self.end_headers();self.wfile.write(raw)
+        finally:self._socket_time(self.timeout)
+    def _socket_time(self,seconds):
+        connection=getattr(self,'connection',None)
+        if connection is not None:connection.settimeout(seconds)
     def log_message(self,format,*args):
         # El token del calendario viaja en la ruta: es una credencial, no se escribe en la terminal.
         super().log_message(format,*[re.sub(r'/calendar/[^\s"?]+','/calendar/<oculto>.ics',a) if isinstance(a,str) else a for a in args])
@@ -78,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._host_ok():return
         self._note_proxy()
-        path=self.path
+        path=urlsplit(self.path).path  # la ruta sin query: el permiso y el enrutado usan la misma ruta que se sirve
         token=hosting.calendar_token_from_path(path)
         if token:self._calendar(token);return
         if core.AUTH_MODE!='off' and path not in PUBLIC_GET and not self._authed():self._login_required();return
@@ -87,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
             else:self.respond(200,HTML.replace('</title>','</title>'+hosting.HEAD_EXTRA,1),'text/html; charset=utf-8')
         elif path=='/api/health':
             if core.AUTH_MODE!='off' and not self._authed():self.respond(200,{'ok':True});return
-            self.respond(200,{'ok':True,'configured':bool(os.getenv('ANTHROPIC_API_KEY' if core.PROVIDER=='anthropic' else 'GEMINI_API_KEY')),'provider':core.PROVIDER,'model':core.active_model(),'daily_limit':core.LIMIT,'calls_today':core.CALLS[date.today().isoformat()],'tokens_today':perfiles._tokens_today()})
+            self.respond(200,{'ok':True,'configured':bool(os.getenv('ANTHROPIC_API_KEY' if core.PROVIDER=='anthropic' else 'GEMINI_API_KEY')),'provider':core.PROVIDER,'model':core.active_model(),'daily_limit':core.LIMIT,'calls_today':_calls_today(),'tokens_today':perfiles._tokens_today()})
         elif path=='/api/auth/status':self.respond(200,{'auth':core.AUTH_MODE,'logged_in':self._authed()})
         elif path=='/manifest.webmanifest':self.respond(200,hosting.MANIFEST_JSON,'application/manifest+json; charset=utf-8')
         elif path=='/icon.svg':self.respond(200,hosting.ICON_SVG,'image/svg+xml')
@@ -126,7 +152,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._host_ok():return
         self._note_proxy()
-        if self.path not in ROUTES and self.path not in PUBLIC_POST:self.respond(404,{'error':'No existe esta ruta.'});return
+        path=urlsplit(self.path).path
+        if path not in ROUTES and path not in PUBLIC_POST:self.respond(404,{'error':'No existe esta ruta.'});return
         if not core._TEST_MEMORY and not (core._SERVER_DB_LOCK and core._SERVER_DB_LOCK.acquired):
             self.respond(503,{'error':'La SQLite local no tiene un bloqueo exclusivo de servidor.'});return
         origin=self.headers.get('Origin')
@@ -135,24 +162,27 @@ class Handler(BaseHTTPRequestHandler):
         else:
             # Con sesión por cookie el origen es obligatorio (CSRF): un POST sin Origin o de otro sitio se rechaza.
             if origin is None or origin not in core.allowed_origins():self.respond(403,{'error':'Origen no autorizado.'});return
-            if self.path not in PUBLIC_POST and not self._authed():self._login_required();return
+            if path not in PUBLIC_POST and not self._authed():self._login_required();return
         try:
-            if self.path=='/api/logout':self._logout();return
-            if self.path=='/api/logout/all':self._logout(True);return
+            if path=='/api/logout':self._logout();return
+            if path=='/api/logout/all':self._logout(True);return
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<=5*1024*1024:raise ValueError('Solicitud vacía o demasiado grande.')
+            self._socket_time(BODY_TIMEOUT)  # el iPhone puede pausar una subida con mala señal
             try:payload=json.loads(self.rfile.read(size))
             except ValueError:raise ValueError('El cuerpo de la solicitud no es JSON válido.')
-            core._CALL_CONTEXT.route=self.path
+            core._CALL_CONTEXT.route=path
             if not isinstance(payload,dict):raise ValueError('Se esperaba un objeto JSON.')
-            if self.path=='/api/login':self._login(payload);return
-            self.respond(200,ROUTES[self.path](payload))
-        except (ValueError,TypeError) as exc:
+            if path=='/api/login':self._login(payload);return
+            self.respond(200,ROUTES[path](payload))
+        except ValueError as exc:
+            # Punto 4: solo los ValueError son errores de entrada (400). Un TypeError es un fallo interno: cae en 500 genérico.
             message=str(exc)
             if message.startswith(STORE_CONFLICT_PREFIX):self.respond(400,{'error':message[len(STORE_CONFLICT_PREFIX):],'code':'STORE_CONFLICT'});return
             self.respond(400,{'error':message})
         except Exception as exc:
-            print('Error interno:',repr(exc),flush=True)
+            # Detalle solo en la terminal: nada de datos de la persona ni mensajes internos hacia el navegador.
+            print('Error interno:',type(exc).__name__,repr(exc)[:300],flush=True)
             self.respond(500,{'error':'Falló el servidor; revisa la terminal.'})
 
 HTML_TEMPLATE = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ruta · Tutor adaptativo</title><style>\n:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#101827;color:#eff5ff}*{box-sizing:border-box}body{margin:0}main{max-width:880px;margin:auto;padding:22px}.box{background:#1c2a40;border:1px solid #3f5370;border-radius:13px;padding:18px;margin:15px 0}p{line-height:1.55;color:#c5d1e0}h1{margin:10px 0 4px}h2{margin-top:0}button{font:inherit;background:#406fe9;color:white;border:0;border-radius:9px;padding:10px 14px;margin:5px;cursor:pointer}button:disabled{opacity:.5}.quiet{background:#354b64}input,textarea{font:inherit;background:#101e31;color:white;border:1px solid #617591;border-radius:8px;padding:12px;margin:8px 0;width:100%}textarea{min-height:95px}.notice{color:#ffd99c}.ok{color:#91e5be}.err{color:#ffafaf}small{color:#a4b5ce}.two{display:flex;gap:10px;flex-wrap:wrap}.tag{display:inline-block;background:#29415b;padding:5px 8px;border-radius:20px;margin:3px}pre{white-space:pre-wrap;font:inherit;background:#0e1b2d;border-radius:8px;padding:12px}.item-prompt{white-space:pre-line}#status{min-height:28px}\n</style></head><body><main><h1>Ruta</h1><p class="intro">Aprende una habilidad real, desde tu punto de partida.</p><p class="notice">Usa ejemplos no confidenciales. Verifica cualquier decisión técnica o de seguridad con procedimientos autorizados; este tutor puede equivocarse.</p><div id="status" role="status"></div><div id="app"></div></main><script>@@APP_JS@@</script></body></html>'
