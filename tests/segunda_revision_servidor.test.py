@@ -27,5 +27,89 @@ class CriterionPrivateCacheRemoved(unittest.TestCase):
         self.assertFalse(hasattr(criterio, '_CRITERION_PRIVATE'))
 
 
+def _serve():
+    app_legacy.set_memory_for_tests(DurableMemory(tempfile.mkdtemp(prefix='r2-servidor-') + '/store.sqlite3'))
+    server = ThreadingHTTPServer(('127.0.0.1', 0), app_legacy.Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def _call(server, method, path, payload=None, headers=None):
+    """Devuelve (status, cuerpo, cabeceras). Los 4xx/5xx no lanzan excepción."""
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(f'http://127.0.0.1:{server.server_port}{path}', data=data, method=method, headers=headers or {})
+    if data is not None:
+        req.add_header('Content-Type', 'application/json')
+    try:
+        with urllib.request.urlopen(req) as resp:
+            raw = resp.read()
+            return resp.status, raw, resp.headers
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read(), exc.headers
+
+
+class RoutesIgnoreQueryString(unittest.TestCase):
+    """Punto 5: la ruta se compara sin query string, y el permiso usa la misma ruta que se sirve."""
+
+    @classmethod
+    def setUpClass(cls):
+        from learnscience import core
+        cls.core = core
+        cls.server = _serve()
+        cls.origin = {'Origin': core.allowed_origins()[0]}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def setUp(self):
+        self.core.AUTH_MODE = 'off'
+
+    def tearDown(self):
+        self.core.AUTH_MODE = 'off'
+
+    def test_home_with_query_is_served_without_auth_off(self):
+        status, raw, _ = _call(self.server, 'GET', '/?utm_source=x')
+        self.assertEqual(status, 200)
+        self.assertIn(b'<!doctype html>', raw.lower()[:200])
+
+    def test_home_with_query_shows_login_page_when_auth_required(self):
+        self.core.AUTH_MODE = 'required'
+        status, raw, _ = _call(self.server, 'GET', '/?utm_source=x')
+        self.assertEqual(status, 200, raw[:200])
+        self.assertNotIn(b'login_required', raw)
+
+    def test_public_get_with_query_is_public_when_auth_required(self):
+        self.core.AUTH_MODE = 'required'
+        status, raw, _ = _call(self.server, 'GET', '/api/health?x=1')
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw), {'ok': True})
+
+    def test_post_route_with_query_is_routed(self):
+        status, raw, _ = _call(self.server, 'POST', '/api/profiles/list?utm=1', {}, self.origin)
+        self.assertNotEqual(status, 404, raw[:200])
+
+    def test_protected_post_with_query_still_requires_login(self):
+        self.core.AUTH_MODE = 'required'
+        status, raw, _ = _call(self.server, 'POST', '/api/profiles/list?x=1', {}, self.origin)
+        self.assertEqual(status, 401)
+        self.assertIn(b'login_required', raw)
+
+    def test_login_route_with_query_is_public(self):
+        self.core.AUTH_MODE = 'required'
+        status, raw, _ = _call(self.server, 'POST', '/api/login?x=1', {'password': 'mal'}, self.origin)
+        self.assertNotEqual(status, 404, raw[:200])
+        self.assertNotIn(b'login_required', raw)
+
+    def test_calendar_token_never_reaches_the_terminal(self):
+        import io
+        token = 'A' * 24
+        captured = io.StringIO()
+        with patch('sys.stderr', captured):
+            _call(self.server, 'GET', f'/calendar/{token}.ics?x=1')
+            _call(self.server, 'GET', f'/calendar/{token}.ics')
+        self.assertNotIn(token, captured.getvalue())
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

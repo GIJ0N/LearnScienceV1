@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import time
+from urllib.parse import urlsplit
 
 # Rutas accesibles sin sesión cuando LEARNSCIENCE_AUTH=required. Todo lo demás (cada ruta de ROUTES, /api/models, exportaciones, .ics por sesión) la exige.
 PUBLIC_GET=('/','/api/health','/api/auth/status','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/apple-touch-icon.png')
@@ -78,7 +79,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._host_ok():return
         self._note_proxy()
-        path=self.path
+        path=urlsplit(self.path).path  # la ruta sin query: el permiso y el enrutado usan la misma ruta que se sirve
         token=hosting.calendar_token_from_path(path)
         if token:self._calendar(token);return
         if core.AUTH_MODE!='off' and path not in PUBLIC_GET and not self._authed():self._login_required();return
@@ -126,7 +127,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._host_ok():return
         self._note_proxy()
-        if self.path not in ROUTES and self.path not in PUBLIC_POST:self.respond(404,{'error':'No existe esta ruta.'});return
+        path=urlsplit(self.path).path
+        if path not in ROUTES and path not in PUBLIC_POST:self.respond(404,{'error':'No existe esta ruta.'});return
         if not core._TEST_MEMORY and not (core._SERVER_DB_LOCK and core._SERVER_DB_LOCK.acquired):
             self.respond(503,{'error':'La SQLite local no tiene un bloqueo exclusivo de servidor.'});return
         origin=self.headers.get('Origin')
@@ -135,18 +137,18 @@ class Handler(BaseHTTPRequestHandler):
         else:
             # Con sesión por cookie el origen es obligatorio (CSRF): un POST sin Origin o de otro sitio se rechaza.
             if origin is None or origin not in core.allowed_origins():self.respond(403,{'error':'Origen no autorizado.'});return
-            if self.path not in PUBLIC_POST and not self._authed():self._login_required();return
+            if path not in PUBLIC_POST and not self._authed():self._login_required();return
         try:
-            if self.path=='/api/logout':self._logout();return
-            if self.path=='/api/logout/all':self._logout(True);return
+            if path=='/api/logout':self._logout();return
+            if path=='/api/logout/all':self._logout(True);return
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<=5*1024*1024:raise ValueError('Solicitud vacía o demasiado grande.')
             try:payload=json.loads(self.rfile.read(size))
             except ValueError:raise ValueError('El cuerpo de la solicitud no es JSON válido.')
-            core._CALL_CONTEXT.route=self.path
+            core._CALL_CONTEXT.route=path
             if not isinstance(payload,dict):raise ValueError('Se esperaba un objeto JSON.')
-            if self.path=='/api/login':self._login(payload);return
-            self.respond(200,ROUTES[self.path](payload))
+            if path=='/api/login':self._login(payload);return
+            self.respond(200,ROUTES[path](payload))
         except (ValueError,TypeError) as exc:
             message=str(exc)
             if message.startswith(STORE_CONFLICT_PREFIX):self.respond(400,{'error':message[len(STORE_CONFLICT_PREFIX):],'code':'STORE_CONFLICT'});return
