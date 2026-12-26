@@ -1430,18 +1430,25 @@ class DurableMemory:
                 "chains": out_chains}
 
     # lote 2c «Tengo prisa»: reserva de preguntas de opción múltiple. La clave vive aquí; la sesión rápida no escribe evidencia.
-    def save_brief_items(self, profile_id, goal_id, items):
+    def save_brief_items(self, profile_id, goal_id, items, limit=None):
+        """Guarda la reserva. brief_refill_concurrency_v1: con limit, cuenta las abiertas y solo inserta lo que cabe, en la misma transacción.
+        Devuelve cuántas se guardaron."""
         profile_id = _profile_id(profile_id)
         goal_id = str(goal_id or "").strip()
         if not goal_id or not isinstance(items, list):
             raise ValueError("La reserva de preguntas está incompleta.")
         now = time.time_ns()
         with self._lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM profiles WHERE profile_id=?", (profile_id,)).fetchone():
                 raise ValueError("El perfil local no existe.")
+            if limit is not None:
+                open_now = db.execute("SELECT COUNT(*) FROM brief_items WHERE profile_id=? AND goal_id=? AND result_json IS NULL", (profile_id, goal_id)).fetchone()[0]
+                items = items[:max(0, int(limit) - int(open_now))]
             for public, private in items:
                 db.execute("INSERT INTO brief_items(profile_id,goal_id,item_id,node_id,public_json,private_json,created_at,seen_at,result_json) VALUES(?,?,?,?,?,?,?,NULL,NULL)",
                            (profile_id, goal_id, public["item_id"], public["node_id"], _json(public), _json(private), now))
+            return len(items)
 
     def load_brief_items(self, profile_id, goal_id):
         profile_id = _profile_id(profile_id)

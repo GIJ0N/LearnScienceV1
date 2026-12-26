@@ -436,3 +436,6 @@ jobs:
 
       - name: Run restore hardening tests (null profile, brief items of absent goals)
         run: python tests/restore_hardening.test.py
+
+      - name: Run brief refill concurrency tests (real threads, one model call, limit)
+        run: python tests/brief_refill_concurrency.test.py

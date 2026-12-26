@@ -1365,3 +1365,9 @@ Ida y vuelta con SQLite: una base creada con 79672e8, abierta con el código nue
 `tests/restore_hardening.test.py` (Python, en CI): siete casos (perfil nulo, perfil de otro tipo, preferencias válidas, preguntas rápidas de metas ausentes y presentes, respaldo sin metas, `placement_items` y `excluded_items` conservados, respaldo inválido sin cambios). Antes del cambio fallaron cuatro (dos errores internos y dos casos de preguntas rápidas).
 
 Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba que restaurar sobre el mismo perfil conserva la reserva «Tengo prisa». Con el respaldo sin esa meta, la reserva ahora se borra, como decide este lote. Se cambió la aserción por esa regla y se añadió el caso en que el respaldo sí trae la meta (la reserva se conserva).
+
+## «Tengo prisa»: recargas simultáneas (lote 6, punto 8)
+
+`learnscience/rapida.py`: un candado por perfil y meta. Una recarga que encuentra el candado ocupado no llama al modelo y responde `skipped: 'en_curso'`. El cálculo de la reserva (ready, sin llamar, sin límite) ocurre también dentro del candado, así dos recargas no ven la misma reserva vacía. `memory_store.save_brief_items(..., limit=BRIEF_MAX)` cuenta las preguntas abiertas y solo inserta lo que cabe, en la misma transacción `BEGIN IMMEDIATE`.
+
+`tests/brief_refill_concurrency.test.py` (Python, en CI): dos hilos reales con barrera y un modelo que tarda 0,4 s: una sola llamada al modelo; con dos abiertas, dos recargas no pasan de 12 (antes: 14 abiertas y dos llamadas); el guardado no supera el límite dentro de la transacción. Vistas fallar antes del cambio.
