@@ -1418,3 +1418,8 @@ Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba qu
 - El rechazo por texto repetido de una misión dice lo que pasa. Es una barrera contra copias textuales, no una garantía: la garantía es la marca de origen.
 - «Tardó demasiado» y «se cerró de golpe» llegan a la pantalla (`run_error`).
 - El envío de respuestas tiene su propio plazo (300 s) y la subida del cuerpo, 120 s; 30 s queda para el resto de la lectura.
+
+### Salida garantizada en la sesión
+- `browser_actualizar` falló una vez en `main` con solo «Salir a Hoy» a la vista. El caso exacto no se pudo reproducir (6 corridas normales y con carga, llamadas retrasadas y cortadas una a una, y 12 corridas al azar).
+- Sí se demostró una pantalla sin controles: «Por ahora recorrimos esta ruta». Ahora, si una pantalla de estudio queda 1,5 s sin controles y sin trabajo en curso, ofrece «Seguir con la sesión» (`tests/browser_callejones.test.js`). No crea evidencia.
+- Si `browser_actualizar` vuelve a fallar, el mensaje trae el texto y el estado de la pantalla.

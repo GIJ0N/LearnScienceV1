@@ -92,7 +92,11 @@ async function visibles(page) {
 }
 async function waitVisible(locator, what, timeout = 20000) {
   try { await locator.first().waitFor({ state: 'visible', timeout }); }
-  catch { throw new Error('no apareció «' + what + '» en ' + timeout + ' ms. Botones visibles: ' + (await visibles(locator.page()))); }
+  catch {
+    // Se dice qué pantalla era: sin esto, un fallo que solo pasa en GitHub no se puede investigar.
+    const pantalla = await locator.page().evaluate(() => { const x = typeof g === 'function' ? g() : null; return document.body.innerText.replace(/\s+/g, ' ').slice(0, 700) + ' || ' + JSON.stringify({ page, busy, mode: x?.session?.mode, node: x?.session?.node, contexto: x?.contextStack?.length, hoy: x?.daily?.plan?.map(b => b.kind + ':' + b.status) }); }).catch(e => String(e));
+    throw new Error('no apareció «' + what + '» en ' + timeout + ' ms. Botones visibles: ' + (await visibles(locator.page())) + ' || ' + pantalla);
+  }
 }
 
 // Termina la actividad pendiente con las respuestas del simulador («bien») hasta la pantalla de cierre.

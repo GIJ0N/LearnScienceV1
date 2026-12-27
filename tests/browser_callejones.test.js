@@ -225,6 +225,24 @@ async function callejonModoCriterios(browser, registro) {
     assert.ok(!botones.includes('Responder') || botones.includes('Ver el paso') || botones.includes('Ahora lo intento'), 'tras volver de la práctica la sesión pinta una pregunta sin pasar por la lección: ' + botones.join(' | '));
     assert.deepEqual(problemas, [], 'errores de la página tras volver de la práctica por criterios');
     registro.push('modo criterios: volver a la ruta no deja una pregunta con fase CRITERIA');
+
+    // Salida garantizada: con controles a la vista no aparece; sin tema siguiente (la pantalla solo trae texto), sí, y llega al cierre.
+    await page.waitForTimeout(2500);
+    assert.equal(await btn(page, 'Seguir con la sesión').count(), 0, 'la salida de emergencia aparece en una pantalla que sí tiene controles');
+    await page.evaluate(() => {
+      const goal = g();
+      goal.contextStack = []; goal.pending_repair_diagnosis = null; goal.daily = null;
+      for (const n of goal.nodes) goal.events.push({ type: 'CURRICULUM_CONTINUED', node_id: n.id, pending_dimensions: [], at: Date.now() }); // toda la ruta recorrida
+      Object.assign(goal.session, { mode: 'DIAGNOSTIC', node: null, direct: null, short_offer: null, visit_close: null, stuck: null, tutor_decision: { node_id: null } });
+      page = 'session'; render();
+    });
+    const aviso = page.getByText('Por ahora recorrimos esta ruta');
+    await aviso.first().waitFor({ state: 'visible', timeout: 5000 });
+    await btn(page, 'Seguir con la sesión').first().waitFor({ state: 'visible', timeout: 6000 }).catch(() => { throw new Error('la pantalla sin tema siguiente se queda sin nada que tocar'); });
+    await btn(page, 'Seguir con la sesión').first().click();
+    await page.locator('.session-close').first().waitFor({ state: 'visible', timeout: 5000 });
+    assert.deepEqual(problemas, [], 'errores de la página en la salida garantizada');
+    registro.push('pantalla sin tema siguiente: ofrece seguir y llega al cierre');
   } catch (e) {
     e.message += '\n  visible: ' + (await visibleText(page).catch(() => [])).slice(0, 8).join(' | ');
     throw e;
