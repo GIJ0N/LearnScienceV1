@@ -145,6 +145,7 @@ jobs:
           node tests/study_effort.test.js
           python tests/quota_refund_backend.test.py
           node tests/qa_round8.test.js
+          node tests/actualizar_zonas.test.js
       - name: Run step lesson tests
         run: |
           node tests/step_lessons.test.js
@@ -313,6 +314,9 @@ jobs:
 
       - name: Open the states saved by origin/main and finish them in a real browser (lote 5b)
         run: node tests/browser_actualizar.test.js
+
+      - name: Test that a slow review does not offer the empty-screen exit
+        run: node tests/browser_repaso_lento.test.js
 
       - name: Check that app.js is built from web parts
         run: |
