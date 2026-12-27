@@ -96,10 +96,15 @@ class BackgroundBackup(unittest.TestCase):
             db.executemany('INSERT INTO llm_calls(day,provider,model,route,latency_ms,ok,created_at) VALUES(?,?,?,?,?,?,?)',
                            [('2026-12-26', 'gemini', 'm', 'relleno' * 20, 1, 1, i) for i in range(150000)])
         latencies, errors, overlap = [], [], []
-        started = threading.Event()
+        overlapped = threading.Event()
+        verify = backup.integrity_ok
+
+        def verify_after_overlap(path):
+            # La copia no termina hasta que hubo guardados con ella en curso: el solape no depende de la velocidad del equipo.
+            overlapped.wait(20)
+            return verify(path)
 
         def writer():
-            started.set()
             i = 0
             # Guarda al menos 30 veces y sigue mientras la copia corra (con tope): así hay solape real.
             while (i < 30 or backup.inflight()) and i < 3000:
@@ -112,17 +117,19 @@ class BackgroundBackup(unittest.TestCase):
                 latencies.append(time.monotonic() - t0)
                 if busy:
                     overlap.append(latencies[-1])
+                    if len(overlap) >= 5:
+                        overlapped.set()
                 i += 1
 
-        thread = threading.Thread(target=writer)
-        thread.start()
-        started.wait()
-        backup.request_background(self.db, NOW)
-        thread.join(60)
-        self.assertTrue(wait_idle(60))
+        with patch.object(backup, 'integrity_ok', verify_after_overlap):
+            self.assertTrue(backup.request_background(self.db, NOW))
+            thread = threading.Thread(target=writer)
+            thread.start()
+            thread.join(60)
+            self.assertTrue(wait_idle(60))
         self.assertEqual(errors, [], 'ningún guardado falla durante la copia')
         self.assertGreaterEqual(len(latencies), 30)
-        self.assertGreater(len(overlap), 0, 'hubo guardados mientras la copia corría')
+        self.assertGreaterEqual(len(overlap), 5, 'hubo guardados mientras la copia corría')
         self.assertEqual(len(self.backups()), 1)
         self.assertTrue(backup.integrity_ok(self.dir / self.backups()[0]))
         self.assertEqual(self.tmp_files(), [])
