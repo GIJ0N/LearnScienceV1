@@ -1418,3 +1418,9 @@ Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba qu
 - El rechazo por texto repetido de una misión dice lo que pasa. Es una barrera contra copias textuales, no una garantía: la garantía es la marca de origen.
 - «Tardó demasiado» y «se cerró de golpe» llegan a la pantalla (`run_error`).
 - El envío de respuestas tiene su propio plazo (300 s) y la subida del cuerpo, 120 s; 30 s queda para el resto de la lectura.
+
+### Ruta recorrida sin salida
+- **Causa del rojo de `main` tras #85:** el día con práctica en el plan, si la práctica no se puede preparar y ya no queda tema por enseñar, la sesión pintaba «Por ahora recorrimos esta ruta» sin botones. En GitHub (UTC) ya era otro día y el simulador daba una práctica inválida; por eso en local no se veía.
+- `routeDone` (web/85) sigue con el bloque pendiente o va al cierre. Además, cualquier pantalla de estudio que quede 1,5 s sin controles ni trabajo en curso ofrece «Seguir con la sesión». Nada de esto crea evidencia.
+- `browser_callejones` falla con el `app.js` anterior. `browser_actualizar` prueba cada estado en día par e impar, sea cual sea la hora de la máquina, y si falla dice qué pantalla era.
+- El simulador ya da un «Encuentra el error» válido.

@@ -789,7 +789,7 @@ def _error_hunt(prompt):
                       'prompt': 'Paso 1: se prepara la pieza según la ficha del producto. Paso 2: se aplica el polvo sin revisar la conexión a tierra. Paso 3: se cura la capa según la ficha. ¿Hay un error? Si lo hay, ¿dónde está?',
                       'options': [{'id': 'a', 'text': 'Paso 1', 'misconception': 'creer que el primer paso siempre es el que falla'},
                                   {'id': 'b', 'text': 'Paso 2', 'misconception': 'confundir el polvo con la carga que lo atrae'},
-                                  {'id': 'c', 'text': 'No hay error'}],
+                                  {'id': 'c', 'text': 'No hay error', 'misconception': '' if clean else 'creer que está bien porque el resultado parece razonable'}],
                       'correct_option_id': 'c' if clean else 'b',
                       'explanation': 'Sin conexión a tierra el polvo no se atrae bien; el paso que falla es el segundo.' if not clean else 'Todos los pasos son correctos.',
                       'fix_reference': fix})

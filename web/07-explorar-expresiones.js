@@ -117,7 +117,7 @@ function repaintDiscarded(){let v=viewPending;viewPending=null;if(!v||statusEl.c
 // Lote 2b6 (2b5 5): task() descarta la llamada si otra acción sigue en curso; taskWhenFree() espera a esa acción
 // (promesa de fin, sin temporizador) y después la ejecuta, para que un toque no se pierda en silencio.
 let taskEnd=null;
-async function task(label,fn){if(busy)return false;busy=true;let end;taskEnd=new Promise(r=>end=r);note(label);try{await fn();if(statusEl.textContent===label&&!persistenceDirty)note(pendingWrites===0?'':'Guardando en segundo plano…')}catch(e){note(e?.message||String(e),true);console.error(e)}finally{busy=false;end();repaintDiscarded()}return true}
+async function task(label,fn){if(busy)return false;busy=true;let end;taskEnd=new Promise(r=>end=r);note(label);try{await fn();if(statusEl.textContent===label&&!persistenceDirty)note(pendingWrites===0?'':'Guardando en segundo plano…')}catch(e){note(e?.message||String(e),true);console.error(e)}finally{busy=false;end();repaintDiscarded();scheduleWayOut()}return true}
 // Un aviso de validación («Escribe…», «Indica…», «Elige…») dice qué falta: el foco va al campo que falta. Así, tocar otra vez
 // el mismo botón no repite el mismo aviso sin efecto. Un selector vacío cuenta como campo que falta.
 function enfocarCampoVacio(msg){let m=String(msg?.message??msg??'');let campos=/^Elige\b/.test(m)?[...document.querySelectorAll('select')]:/^(Escribe|Indica)\b/.test(m)?[...document.querySelectorAll('textarea,input')]:[];let campo=campos.find(x=>x.offsetParent!==null&&!x.disabled&&(x.tagName==='SELECT'?!x.value:!String(x.value||'').trim()));campo?.focus?.()}
@@ -127,6 +127,15 @@ async function taskWhenFree(label,fn){while(busy&&taskEnd)await taskEnd;return t
 function answerGate(buttons,label,fn){let sending=false;return arg=>{if(sending)return false;sending=true;const list=buttons().filter(Boolean);list.forEach(b=>{b.disabled=true});return taskWhenFree(label,async()=>{try{await fn(arg)}catch(e){list.forEach(b=>{b.disabled=false});throw e}finally{sending=false}})}}
 // Lote 2b7 3: botón de respuesta sin función de lista: se usa como onclick (this = el botón). Mismas reglas que answerGate.
 function answerTap(label,fn){let sending=false;return function(){if(sending)return false;sending=true;const b=this&&typeof this==='object'&&'disabled' in this?this:null;if(b)b.disabled=true;return taskWhenFree(label,async()=>{try{await fn()}catch(e){if(b)b.disabled=false;throw e}finally{sending=false}})}}
+// Ninguna pantalla de estudio puede quedar sin nada que tocar: si pasa un momento, no hay trabajo en curso y fuera de «⋯» no queda
+// ningún control útil, se ofrece terminar la sesión. No registra evidencia ni cambia el tema.
+const WAY_OUT_MS=1500;let wayOutTimer=null;
+function studyHasControls(box){return [...box.querySelectorAll('button,textarea,input,select')].some(x=>!x.disabled&&x.offsetParent!==null&&!x.closest('.study-menu'))}
+function ensureWayOut(){
+ if(page!=='session'||busy||typeof document.querySelector!=='function')return false;
+ const box=document.querySelector('.study-panel');if(!box||studyHasControls(box))return false;
+ box.append(E('p','Por ahora no hay nada más que hacer en esta pantalla. Tu avance está guardado.'),B('Seguir con la sesión',()=>{page='session_close';save();render()}));return true}
+function scheduleWayOut(){if(page!=='session'||typeof document.querySelector!=='function')return;clearTimeout(wayOutTimer);wayOutTimer=setTimeout(ensureWayOut,WAY_OUT_MS);wayOutTimer?.unref?.()}
 let navOpen=false,navPage=null;
 // Menú de tres entradas (lote 1b): Hoy · Mi camino · Más. Las páginas antiguas siguen alcanzables desde Mi camino o Más.
 const NAV_TAB_OF_PAGE={dashboard:'hoy',camino:'camino',plan:'camino',expert:'camino',report:'camino',home:'metas'};

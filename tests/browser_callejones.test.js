@@ -225,6 +225,36 @@ async function callejonModoCriterios(browser, registro) {
     assert.ok(!botones.includes('Responder') || botones.includes('Ver el paso') || botones.includes('Ahora lo intento'), 'tras volver de la práctica la sesión pinta una pregunta sin pasar por la lección: ' + botones.join(' | '));
     assert.deepEqual(problemas, [], 'errores de la página tras volver de la práctica por criterios');
     registro.push('modo criterios: volver a la ruta no deja una pregunta con fase CRITERIA');
+
+    // Salida garantizada: con controles a la vista no aparece; sin tema siguiente (la pantalla solo trae texto), sí, y llega al cierre.
+    await page.waitForTimeout(2500);
+    assert.equal(await btn(page, 'Seguir con la sesión').count(), 0, 'la salida de emergencia aparece en una pantalla que sí tiene controles');
+    // Ruta recorrida: con práctica y aprendizaje pendientes (día par) y sin plan de hoy, la sesión sigue o cierra; nunca se queda.
+    for (const conPlan of [true, false]) {
+      await page.evaluate(conPlan => {
+        const goal = g();
+        goal.contextStack = []; goal.pending_repair_diagnosis = null; goal.daily = null; goal.mixed = null;
+        for (const n of goal.nodes) goal.events.push({ type: 'CURRICULUM_CONTINUED', node_id: n.id, pending_dimensions: [], at: Date.now() });
+        if (conPlan) {
+          ensureDaily(goal); goal.daily.started_at = Date.now();
+          goal.daily.plan = [{ kind: 'mixed', status: 'pending' }, { kind: 'learn', status: 'pending' }]; goal.daily.index = 0;
+        }
+        Object.assign(goal.session, { mode: 'DIAGNOSTIC', node: null, direct: null, short_offer: null, visit_close: null, stuck: null, tutor_decision: { node_id: null } });
+        page = 'session'; render();
+      }, conPlan);
+      await page.waitForTimeout(4000);
+      const fuera = await page.evaluate(() => [...document.querySelectorAll('button,textarea,input')].filter(x => x.getClientRects().length && !x.disabled && !x.closest('.study-menu')).length);
+      assert.ok(fuera > 0, 'la ruta recorrida deja una pantalla sin nada que tocar (con plan: ' + conPlan + ')');
+      assert.equal(await btn(page, 'Seguir con la sesión').count(), 0, 'la ruta recorrida depende de la salida de emergencia (con plan: ' + conPlan + ')');
+      if (!conPlan) await page.locator('.session-close').first().waitFor({ state: 'visible', timeout: 5000 });
+    }
+    // Red de seguridad para cualquier otra pantalla que quede vacía.
+    await page.evaluate(() => { page = 'session'; studyBlock(g(), 'Pantalla vacía de prueba'); scheduleWayOut(); });
+    await btn(page, 'Seguir con la sesión').first().waitFor({ state: 'visible', timeout: 6000 }).catch(() => { throw new Error('una pantalla vacía se queda sin nada que tocar'); });
+    await btn(page, 'Seguir con la sesión').first().click();
+    await page.locator('.session-close').first().waitFor({ state: 'visible', timeout: 5000 });
+    assert.deepEqual(problemas, [], 'errores de la página en la salida garantizada');
+    registro.push('ruta recorrida: sigue con lo pendiente o cierra; una pantalla vacía ofrece salida');
   } catch (e) {
     e.message += '\n  visible: ' + (await visibleText(page).catch(() => [])).slice(0, 8).join(' | ');
     throw e;
