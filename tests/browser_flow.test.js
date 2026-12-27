@@ -203,13 +203,20 @@ async function practicaDe(page, url, nombre, fin, nombreCaptura) {
   let primera = true;
   for (let k = 0; k < 14; k++) {
     if (await page.getByText(fin).count()) break;
+    // «Encuentra el error»: después de señalar el paso, se escribe cómo quedaría corregido.
+    if (await btn(page, 'Comprobar mi corrección').count() && await btn(page, 'Comprobar mi corrección').first().isEnabled()) {
+      await page.locator('textarea:visible:not([disabled])').first().fill('bien: antes de aplicar el polvo se revisa la conexión a tierra.');
+      await tap(btn(page, 'Comprobar mi corrección'));
+      await waitVisible(btn(page, 'Siguiente').or(btn(page, 'Continuar')).or(page.getByText(fin)), nombre + ': resultado de la corrección', 25000);
+      continue;
+    }
     if (await btn(page, 'Siguiente').count() && await btn(page, 'Siguiente').first().isVisible()) { await tap(btn(page, 'Siguiente').first()); continue; }
     if (await btn(page, 'Continuar').count() && await btn(page, 'Continuar').first().isVisible()) { await tap(btn(page, 'Continuar').first()); continue; }
     const opcion = page.locator('button.option-card:not([disabled])').first();
     if (await opcion.count()) {
       await tap(opcion);
       await tap(btn(page, 'Responder'));
-      await waitVisible(btn(page, 'Siguiente').or(btn(page, 'Continuar')).or(page.getByText(fin)), nombre + ': resultado de la opción', 25000);
+      await waitVisible(btn(page, 'Siguiente').or(btn(page, 'Continuar')).or(btn(page, 'Comprobar mi corrección')).or(page.getByText(fin)), nombre + ': resultado de la opción', 25000);
       if (primera) { await revisarRespuesta(page, nombre); await shot(page, nombreCaptura); primera = false; }
       continue;
     }
