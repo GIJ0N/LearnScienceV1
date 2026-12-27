@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import backup  # noqa: E402
 from memory_store import DurableMemory  # noqa: E402
 
-NOW = datetime.datetime(2026, 12, 26, 12, 0, tzinfo=datetime.timezone.utc)
+# Hora real: los guardados usan el reloj de verdad, y una fecha fija hacía vencer la copia a las 24 h.
+NOW = datetime.datetime.now(datetime.timezone.utc)
 
 
 def wait_idle(timeout=20):

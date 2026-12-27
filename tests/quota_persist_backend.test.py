@@ -135,13 +135,19 @@ class QuotaPersist(unittest.TestCase):
 
         def worker():
             barrier.wait()
-            results.append(self.gemini(effect))
+            try:
+                proveedor.gemini('x', SCHEMA, max_tokens=50)
+                results.append(True)
+            except ValueError:
+                results.append(False)
 
         threads = [threading.Thread(target=worker) for _ in range(24)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(30)
+        # El simulador se pone una sola vez, fuera de los hilos: si cada hilo lo pone y lo quita, se pisan.
+        with patch.object(proveedor.urllib.request, 'urlopen', side_effect=effect):
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(30)
         successes = sum(1 for r in results if r)
         self.assertEqual(len(results), 24)
         self.assertEqual(successes, 12)

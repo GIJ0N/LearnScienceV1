@@ -62,14 +62,15 @@ class BriefRefillConcurrency(unittest.TestCase):
 
         def worker():
             barrier.wait()
-            with patch.object(rapida.proveedor, 'gemini', side_effect=self.slow_model):
-                outs.append(rapida.brief_refill(self.payload()))
+            outs.append(rapida.brief_refill(self.payload()))
 
         threads = [threading.Thread(target=worker) for _ in range(2)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(30)
+        # El simulador se pone una sola vez, fuera de los hilos: si cada hilo lo pone y lo quita, se pisan.
+        with patch.object(rapida.proveedor, 'gemini', side_effect=self.slow_model):
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(30)
         self.assertEqual(len(outs), 2, 'las dos recargas terminaron')
         return outs
 
