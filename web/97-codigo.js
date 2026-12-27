@@ -128,6 +128,7 @@ function codeResultView(box,goal,node){
  else if(r.evidence_eligible)box.append(E('small','Cuenta como evidencia: escribiste la función sin ayuda y pasaron todos los casos.'));
  else if(codeUI.kind!=='write')box.append(E('small','Esta práctica no crea evidencia de dominio en esta versión.'));
  if(typeof r.passed==='number')box.append(E('p',`Casos que pasan: ${r.passed} de ${r.total}.`));
+ if(r.run_error)box.append(E('p',r.run_error==='TIMEOUT'?'Tu programa tardó demasiado y se detuvo. Revisa si algún ciclo no termina.':'Tu programa se cerró de golpe antes de terminar.'));
  for(const c of (r.visible_results||[]))box.append(E('p',`Caso visible: ${codeUI.item.function}(${(c.args||[]).join(', ')}) esperaba ${c.expected}; obtuviste ${c.error?'un error ('+c.error+')':String(c.got)}.`));
  if(r.hidden_count)box.append(E('small',`Casos ocultos sin mostrar: ${r.hidden_count}.`));
  if(r.correct_output!==undefined&&r.correct_output!==null)box.append(E('p','Salida real del programa:'),X('pre',r.correct_output));

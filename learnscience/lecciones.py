@@ -136,7 +136,7 @@ def make_lesson(data):
         memory_context=' Memoria pertinente y preferencias explícitas: '+core.compact(json.dumps(bounded,ensure_ascii=False),1800)+'. '
     adaptation_mode,adaptation_reason,lesson_depth=lesson_adaptation(memory_result.get('attempts',[]),target_dimension or None)
     band=lesson_band(requested_band,adaptation_mode)
-    reported=[core.compact(x,200) for x in (data.get('reported') or [])[:2] if isinstance(x,str) and core.compact(x,200)]
+    reported=[core.compact(x,200) for x in core.client_list(data.get('reported'))[:2] if isinstance(x,str) and core.compact(x,200)]
     base_prompt=(f'Meta: {goal}; aprender ahora: {name}; concepto al que regresaremos: {parent or goal}. '
             f'{lesson_depth}: 1 explicaci\u00f3n intuitiva de m\u00e1ximo 70 palabras, '
       '2 ejemplo resuelto en pasos, 3 error común, 4 pregunta de comprensión simple, '
@@ -196,7 +196,7 @@ def make_hint(data):
     if not goal or not name or not isinstance(q,dict) or not core.compact(q.get('prompt')):raise ValueError('Falta la meta, el tema o la pregunta para la pista.')
     level=data.get('level')
     level=level if isinstance(level,int) and not isinstance(level,bool) and level in (1,2,3) else 1
-    previous=[core.compact(x,300) for x in (data.get('previous') or [])[:3] if isinstance(x,str)]
+    previous=[core.compact(x,300) for x in core.client_list(data.get('previous'))[:3] if isinstance(x,str)]
     answer=core.compact(data.get('answer'),600);reference=core.compact(q.get('reference'),700)
     guidance={1:'orienta qué mirar o qué dato relacionar, sin nombrar el principio ni la respuesta',
               2:'nombra el principio o la idea clave que hay que aplicar, sin dar la respuesta',

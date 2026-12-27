@@ -6,8 +6,6 @@ from memory_store import HINT_LADDER_VERSION
 from memory_store import normalize_hint_level
 import uuid
 
-_CRITERION_PRIVATE = {}
-
 def _criterion_fingerprint(profile_id, goal_id, activity_id, attempt_id, selected, explanation, help_used, rubric_version, contract_digest, hint_level_max=None):
     payload={'profile_id':profile_id,'goal_id':goal_id,'activity_id':activity_id,'attempt_id':attempt_id,'selected_option_id':selected,'explanation':explanation,'help_used':help_used,'rubric_version':rubric_version,'contract_digest':contract_digest}
     if hint_level_max is not None: payload['hint_level_max']=hint_level_max  # absent key keeps legacy fingerprints stable
@@ -55,7 +53,6 @@ def make_criterion_activity(data):
     contract_digest=hashlib.sha256(json.dumps(public,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     private={'correct_option_id':key,'criteria':public['criteria'],'rubric_version':core.CRITERION_ASSESSMENT_VERSION,'contract_digest':contract_digest,'references':{'explanation':core.compact(raw.get('explanation_reference'),1600)}}
     core.memory().save_criterion_activity(profile_id,goal_id,public,private)
-    _CRITERION_PRIVATE[(profile_id,public['activity_id'])]=private
     return public
 
 
@@ -72,7 +69,7 @@ def evaluate_criterion_activity(data):
     if selected not in {option['id'] for option in public.get('options',[])}:
         raise ValueError('CRITERION_OPTION_INVALID: opción ajena al contrato persistido.')
     if not attempt_id: raise ValueError('Falta attempt_id.')
-    help_used=max(0,int(data.get('help_used',0) or 0))
+    help_used=max(0,core.client_help_used(data))
     hint_level_max=normalize_hint_level(data.get('hint_level_max'))
     saved_store=core.memory().load(profile_id)['store']
     saved_goal=next((g for g in saved_store.get('goals',[]) if g.get('id')==goal_id),{})

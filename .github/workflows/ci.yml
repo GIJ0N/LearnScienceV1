@@ -14,15 +14,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22.x
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -82,6 +82,7 @@ jobs:
           node tests/open_answer_trust.test.js
           node tests/daily_session.test.js
           node tests/daily_next.test.js
+          node tests/learn_block_v1.test.js
           node tests/teaching_before_plan.test.js
           node tests/closing_reminder_truth.test.js
           node tests/study_menu_activity.test.js
@@ -430,3 +431,18 @@ jobs:
 
       - name: Check file size guard
         run: python tools/check_size.py
+
+      - name: Run server hardening tests (lote 6, servidor)
+        run: python tests/segunda_revision_servidor.test.py
+
+      - name: Run quota persistence tests (refunded calls, restart, lock, concurrency)
+        run: python tests/quota_persist_backend.test.py
+
+      - name: Run restore hardening tests (null profile, brief items of absent goals)
+        run: python tests/restore_hardening.test.py
+
+      - name: Run brief refill concurrency tests (real threads, one model call, limit)
+        run: python tests/brief_refill_concurrency.test.py
+
+      - name: Run background backup tests (save-triggered, one flight, real threads)
+        run: python tests/backup_background.test.py

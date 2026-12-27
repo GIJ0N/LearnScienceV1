@@ -104,6 +104,7 @@ node tests/worked_examples.test.js
 node tests/open_answer_trust.test.js
 node tests/daily_session.test.js
 node tests/daily_next.test.js
+node tests/learn_block_v1.test.js
 node tests/discrimination_daily.test.js
 python tests/expert_profile_backend.test.py
 node tests/expert_profile.test.js
@@ -1349,3 +1350,71 @@ Antes: en la enseñanza directa con prerrequisito no firme («Primero conviene: 
 `tests/seguir_otro_tema_primero.test.js` (Node, en CI): cuatro casos (prerrequisito con y sin otro tema; explicación agotada con y sin otro tema). Comprueba que no se crea evidencia, que el tema queda continuado y no reabierto, y que la pantalla de cierre (`.session-close`) aparece solo cuando no queda otro tema. Falla con el `app.js` anterior (verificado) y pasa con el cambio. Los tests relacionados (`daily_turn_callers`, `direct_teaching`, `teaching_ladder`, `lote2f_no_se`, `lote2f_cierre`, `visit_closure`, `session_close`, `stuck_exits`, `daily_next`, `teaching_before_plan`) y `browser_otro_tema` pasan.
 
 Límite de tamaño: `web/40-ensenanza-repaso.js` queda en 40 459 bytes (límite 40 960).
+
+## Lote 6, punto 1: browser_days en rojo (repaso fallado con otro vencido)
+
+Causa comprobada: el paso «hasta el cierre» del recorrido 9b tenía dos rutas posibles según el estado de la visita. En la ruta buena se cuentan 20 toques (el toque 20 es «Seguir con otro tema», con el aviso «Por hoy llegamos al límite»). En la ruta mala se cuentan 23: después del toque 19 vuelve a aparecer la pregunta de repaso «En un lote nuevo…» (toques 20 y 21), aparece «Preparando evidencia adicional», y el bloque de aprendizaje pide sus respuestas completas con «Continuar la ruta con pendientes visibles» y «Seguir» de cierre de tema (toques 22 y 23). Es el mismo recorrido; cambia el estado previo del tema en la visita. Lo que no está demostrado todavía: qué registro concreto del perfil produce la repetición de la pregunta de repaso.
+
+Medidas (recuento de clics del usuario desde la carga de la página, con el registro por clic del propio test):
+- Local, sin carga: 10 de 10 ejecuciones con 20 toques.
+- Con fuente DejaVu (FONTCONFIG) y dos procesos de CPU en segundo plano: 2 de 18 ejecuciones con 23 toques (la primera serie y la segunda); el resto, 20.
+- El registro de cada clic (botón, pantalla y avisos de #status) y de las llamadas de repaso, enseñanza, evaluación y guardado queda en la salida del test cuando la medida falla.
+
+Cambio de producto (decisión de producto del coordinador de la revisión; web/85 y web/87): después de una enseñanza, la sesión ya gastó su tiempo. Si hoy un repaso falló y pasó por enseñanza directa o reparación (un intento fallado con `pass=false` en `reviews[].history` desde el inicio de la sesión), el bloque «Siguiente paso de la ruta» termina con la primera respuesta calificada desde que empezó. UNKNOWN no cuenta. Si esa respuesta falla, su explicación va antes del cierre, porque la enseñanza abierta bloquea el plan. Sin enseñanza previa siguen siendo tres respuestas. Además, el «Repaso hecho» que solo tenía «Seguir» no se muestra si el plan de hoy tiene otro bloque pendiente; el repaso y su próxima fecha quedan en Hoy. No cambian evidencia, repasos ni cobertura.
+
+Pruebas:
+- `tests/learn_block_v1.test.js` (Node, en CI): con repaso fallado hoy, una respuesta calificada cierra el bloque con tema fresco y con respuestas anteriores del mismo tema; UNKNOWN no cuenta; sin fallo, tres respuestas. Comprobado: sin la regla nueva falla en el primer caso.
+- `tests/browser_days.test.js`: el registro por clic se imprime siempre en el caso 9b. Tras el cambio, 9b mide 16 toques en la ejecución local. El estado previo malo no se fija a propósito: no se pudo reproducir el perfil exacto de la ruta de 23 toques, así que el margen se mide en el recorrido real bajo carga, no en un estado sembrado.
+
+Límite: no se han validado Gemini real, Windows ni Safari.
+
+## Lote 6, punto 14: acciones de CI con Node 24
+
+`actions/checkout@v5` (runs.using node24, comprobado en su action.yml), `actions/setup-node@v5` (paso a Node 24 según sus notas de versión) y `actions/setup-python@v6` (paso a Node 24 según sus notas de versión). Se mantiene el fijado por etiqueta de versión que ya usaba el workflow. `node-version: 22.x` del entorno de pruebas no cambia.
+
+## Segunda revisión, lote 6, servidor (C)
+
+`tests/segunda_revision_servidor.test.py` (Python, en CI; sin navegador ni modelo real). Cubre:
+
+- Punto 3: `criterio._CRITERION_PRIVATE` eliminado (nadie lo leía).
+- Punto 4: entradas de lista con número, texto o booleano dan `ValueError` (400) en los sitios alcanzables; `help_used` de tipo incorrecto también; un `TypeError` interno da 500 genérico sin datos de la persona.
+- Punto 5: enrutado y permiso con la ruta sin query string; el token del calendario no aparece en la terminal.
+- Punto 6: código de más de 4000 caracteres se rechaza antes de cortarlo; no crea intento.
+- Punto 9: la auditoría lee 24000 caracteres; un material más largo queda `checked='partial'`.
+- Punto 11: tiempo máximo de lectura del socket de 30 s; una respuesta del modelo más lenta que el límite simulado no se corta; el guardado por HTTP exige `expected_revision`.
+- Punto 12: debrief y cierre rechazan casos que contienen predicción, plan o reporte de una misión, sin llamar al modelo.
+- Punto 13: un hijo que termina por señal devuelve `CRASHED`, no `TIMEOUT`.
+
+## Cuota: llamadas devueltas y reinicio (lote 6, punto 2)
+
+`learnscience/core.py` marca como devuelta (`refunded`) la llamada que el proveedor no respondió (red, tiempo o error del proveedor). La tabla `llm_calls` guarda esa marca en una columna nueva `refunded` (migración aditiva; las filas anteriores quedan con `refunded=0` y siguen contando como antes). `llm_calls_on` cuenta solo las no devueltas: una respuesta inválida del modelo (`ok=0`) sí gasta cuota. `core.calls_used_today()` lee el contador con `core.LOCK`; `rapida.calls_left()` lo usa, así que «Tengo prisa» ya no cuenta llamadas devueltas.
+
+`tests/quota_persist_backend.test.py` (Python, en CI): llamadas devueltas que no cuentan tras reiniciar (simulado con una conexión nueva), respuesta inválida que sí cuenta, «Tengo prisa» con cuota intacta tras fallos, la lectura espera al candado y 24 hilos reales con éxitos y fallos a la vez (la cuenta final es exactamente los éxitos, también tras reiniciar). Se vieron fallar antes del cambio: 5 en lugar de 0 tras reiniciar y 26 en lugar de 30 para «Tengo prisa».
+
+Ida y vuelta con SQLite: una base creada con 79672e8, abierta con el código nuevo (migra, sin pérdida, integridad ok) y de nuevo con 79672e8 (funciona). Límite de reversión: con el código anterior, las filas devueltas vuelven a contar, porque ese código no conoce la columna.
+
+## Restaurar: perfil nulo y preguntas de metas ausentes (lote 6, punto 7)
+
+`memory_store.restore`: un `profile` nulo o de otro tipo, o `preferences` que no sea diccionario, usa las preferencias por defecto (sin error interno, sin tocar nada antes de validar el respaldo). Ver la decisión de no borrar `placement_items` ni `excluded_items` en la parte de restauración de este documento: la actividad abierta del respaldo necesita su clave para calificarse y las preguntas reportadas deben seguir excluidas.
+
+`tests/restore_hardening.test.py` (Python, en CI): siete casos (perfil nulo, perfil de otro tipo, preferencias válidas, preguntas rápidas de metas ausentes y presentes, respaldo sin metas, `placement_items` y `excluded_items` conservados, respaldo inválido sin cambios). Antes del cambio fallaron cuatro (dos errores internos y dos casos de preguntas rápidas).
+
+Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba que restaurar sobre el mismo perfil conserva la reserva «Tengo prisa». Con el respaldo sin esa meta, la reserva ahora se borra, como decide este lote. Se cambió la aserción por esa regla y se añadió el caso en que el respaldo sí trae la meta (la reserva se conserva).
+
+## «Tengo prisa»: recargas simultáneas (lote 6, punto 8)
+
+`learnscience/rapida.py`: un candado por perfil y meta. Una recarga que encuentra el candado ocupado no llama al modelo y responde `skipped: 'en_curso'`. El cálculo de la reserva (ready, sin llamar, sin límite) ocurre también dentro del candado, así dos recargas no ven la misma reserva vacía. `memory_store.save_brief_items(..., limit=BRIEF_MAX)` cuenta las preguntas abiertas y solo inserta lo que cabe, en la misma transacción `BEGIN IMMEDIATE`.
+
+`tests/brief_refill_concurrency.test.py` (Python, en CI): dos hilos reales con barrera y un modelo que tarda 0,4 s: una sola llamada al modelo; con dos abiertas, dos recargas no pasan de 12 (antes: 14 abiertas y dos llamadas); el guardado no supera el límite dentro de la transacción. Vistas fallar antes del cambio.
+
+## Copias en segundo plano al guardar (lote 6, punto 10)
+
+`backup.request_background` (llamado desde `DurableMemory.save` cuando la memoria tiene `auto_backup`, que activa `core.memory()`) arranca una copia si la última tiene más de 24 h. Comparte la marca de una sola copia en curso con el arranque (`_claim`/`_release`), así que no hay duplicados ni dos archivos temporales iguales.
+
+`tests/backup_background.test.py` (Python, en CI): copia al guardar con copia vencida, sin copia si la última es reciente, ocho guardados seguidos sin duplicar, guardados en un hilo mientras la copia corre en otro (hay solape real: 13 a 70 guardados durante la copia en las ejecuciones probadas; el guardado más lento tardó unos 0,13 s con una base de 28 MB), arranque y guardado no a la vez, rotación, y memoria sin la marca no copia. Windows no se ha probado.
+
+### Supervisión del lote 6
+- Una copia fallida espera una hora antes de reintentar (`tests/backup_background.test.py`).
+- El rechazo por texto repetido de una misión dice lo que pasa. Es una barrera contra copias textuales, no una garantía: la garantía es la marca de origen.
+- «Tardó demasiado» y «se cerró de golpe» llegan a la pantalla (`run_error`).
+- El envío de respuestas tiene su propio plazo (300 s) y la subida del cuerpo, 120 s; 30 s queda para el resto de la lectura.

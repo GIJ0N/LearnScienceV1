@@ -1,5 +1,6 @@
 """brief_quick_v1 («Tengo prisa», lote 2c): reserva con clave en el servidor, sesión rápida sin modelo y sin evidencia.
 Proveedor controlado (sin Gemini real) y SQLite temporal fuera del repo."""
+import copy
 import json
 import tempfile
 import unittest
@@ -240,8 +241,15 @@ class BriefQuick(unittest.TestCase):
         self.memory.restore(other, backup)
         self.assertEqual(self.memory.load_brief_items(other, self.goal), [], 'la reserva se regenera, no se restaura')
         self.assertEqual(rapida.brief_status({'profile_id': other, 'goal_id': self.goal})['reserve'], 0)
+        # restore_hardening_v1 (lote 6, punto 7): el respaldo no trae esta meta, así que su reserva se borra al restaurar.
         self.memory.restore(self.profile, backup)
-        self.assertGreaterEqual(rapida.brief_status(self.payload())['reserve'], 3, 'restaurar sobre el mismo perfil no borra la reserva que ya tiene')
+        self.assertEqual(rapida.brief_status(self.payload())['reserve'], 0, 'una meta ausente del respaldo pierde su reserva al restaurar')
+        # Si el respaldo sí trae la meta, su reserva se conserva.
+        self.refill()
+        with_goal = copy.deepcopy(backup)
+        with_goal['store']['goals'] = [{'id': self.goal, 'name': 'Pintura', 'nodes': [], 'events': []}]
+        self.memory.restore(self.profile, with_goal)
+        self.assertGreaterEqual(rapida.brief_status(self.payload())['reserve'], 3, 'si el respaldo trae la meta, su reserva se conserva')
 
 
 if __name__ == '__main__':

@@ -38,6 +38,14 @@ Límite de reversión: restaurar sustituye la base entera; lo escrito después d
 ## Qué NO hace
 - No restaura ni reescribe la base desde una copia, ni automática ni por HTTP.
 - No cifra las copias ni las sube a ninguna parte (copia fuera de la máquina: tu responsabilidad).
-- No hace copias periódicas con el servidor ya en marcha.
+- No hace copias con un temporizador: solo al arrancar y al guardar (ver abajo).
 - No exporta ni importa perfiles (eso sigue siendo el JSON de la app).
 - No ha sido probada en un Windows real con el servidor corriendo en el PC del dueño.
+
+## Copia en segundo plano al guardar (`backup_background_v1`, lote 6 punto 10)
+
+Con el servidor encendido, al guardar (`DurableMemory.save`, con la marca `auto_backup` que activa `core.memory()`), si la última copia tiene más de 24 h, `backup.request_background` arranca una copia en un hilo daemon. Como mucho una copia en curso: el arranque y el guardado comparten la marca (`_claim`), así que nunca hay dos archivos `.partial` iguales. La copia sigue el mismo camino que la del arranque: API de backup en un solo paso, verificación de integridad, nombre final solo al terminar (`os.replace`), y rotación de `KEEP` copias. Si falla, se registra y no afecta al guardado.
+
+Lo que cambia para el guardado: la copia se pide después de confirmar la transacción y fuera del bloqueo de la memoria; el guardado solo espera a que SQLite le deje escribir mientras la copia lee, y en la prueba con una base de 28 MB el guardado más lento tardó unos 0,13 s. Sin WAL, un escritor puede esperar a que termine el paso de copia.
+
+Windows: no se ha probado en un equipo real. Por diseño, el archivo temporal se cierra antes de renombrarlo, la rotación ignora los archivos que no puede borrar (p. ej. abiertos en el Explorador) y no se usan rutas que Windows bloquee. Queda pendiente la prueba con el servidor real en el PC del dueño.
