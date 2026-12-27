@@ -123,6 +123,8 @@ async function terminarHastaCierre(page) {
       await btn(page, 'Comprobar que quedó claro').first().click(); await page.waitForTimeout(300); continue;
     }
     const caja = page.locator('textarea:visible:not([disabled])').first();
+    // «Encuentra el error»: tras señalar el paso, se escribe cómo quedaría corregido.
+    if (await caja.count() && await btn(page, 'Comprobar mi corrección').count() && await btn(page, 'Comprobar mi corrección').first().isVisible()) { await caja.fill(RESPUESTA_BIEN); await btn(page, 'Comprobar mi corrección').first().click(); await page.waitForTimeout(600); continue; }
     if (await caja.count() && await btn(page, 'Responder').count()) { await caja.fill(RESPUESTA_BIEN); await btn(page, 'Responder').click(); await page.waitForTimeout(600); continue; }
     // Hoy: el bloque de hoy se empieza con su botón principal («Empezar · unos N minutos»).
     const empezar = page.getByRole('button', { name: /^Empezar( · unos \d+ minutos)?$/ });
@@ -141,6 +143,18 @@ async function terminarHastaCierre(page) {
   await waitVisible(cierre, 'pantalla de cierre de la sesión de hoy', 25000);
 }
 
+// El plan de hoy lleva práctica en días pares: cada estado se prueba en un día par y en uno impar, sea cual sea la hora
+// de la máquina (en GitHub, UTC, ya era «mañana» y el fallo solo se veía allí).
+function zonasPorDia() {
+  const paridad = {};
+  for (const zona of ['America/Monterrey', 'UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+    const dia = Number(new Intl.DateTimeFormat('en-US', { timeZone: zona, day: 'numeric' }).format(new Date()));
+    paridad[dia % 2] = paridad[dia % 2] || zona;
+  }
+  assert.ok(paridad[0] && paridad[1], 'no hay una zona para cada tipo de día');
+  return [['par', paridad[0]], ['impar', paridad[1]]];
+}
+
 async function main() {
   const { chromium } = loadPlaywright();
   const url = await startServer();
@@ -148,9 +162,9 @@ async function main() {
   const resultados = [];
   try {
     browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
-    for (const nombreFixture of FIXTURES) {
+    for (const [dia, zona] of zonasPorDia()) for (const nombreFixture of FIXTURES) {
       const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'main_b587264_' + nombreFixture + '.json'), 'utf8'));
-      const nombre = NOMBRES[nombreFixture];
+      const nombre = NOMBRES[nombreFixture] + ' ' + dia;
       const goal = fixture.store.goals[0];
       const profileId = await sembrar(url, nombre, fixture.store);
       const antes = {
@@ -158,7 +172,7 @@ async function main() {
         repasos: fixture.store.goals.flatMap(g => (g.reviews || []).map(r => r.id)),
         meta: (fixture.store.motivation || {}).target,
       };
-      const ctx = await browser.newContext({ viewport: VIEW });
+      const ctx = await browser.newContext({ viewport: VIEW, timezoneId: zona });
       const page = await ctx.newPage();
       const errores = [];
       page.on('console', m => { if (m.type() === 'error') errores.push('consola: ' + m.text()); });
@@ -178,7 +192,7 @@ async function main() {
       const meta = page.getByRole('button', { name: goal.goal, exact: true }); // la meta guardada, como en browser_days
       await waitVisible(meta, 'meta «' + goal.goal + '» de ' + nombre, 25000);
       await meta.first().click();
-      await terminarHastaCierre(page).catch(e => { throw new Error(nombreFixture + ': ' + e.message); });
+      await terminarHastaCierre(page).catch(e => { throw new Error(nombreFixture + ' (día ' + dia + '): ' + e.message); });
       const texto = await page.evaluate(() => document.body.innerText);
       assert.ok(!/No se guardó la memoria|Algo salió mal/.test(texto), nombreFixture + ': aviso de guardado o error visible');
       await page.waitForTimeout(800); // deja que el guardado en segundo plano termine
@@ -193,7 +207,7 @@ async function main() {
       const repasosDespues = new Set(despues.goals.flatMap(g => (g.reviews || []).map(r => r.id)));
       assert.deepEqual(antes.repasos.filter(id => !repasosDespues.has(id)), [], nombreFixture + ': se perdieron repasos');
       if (antes.meta !== undefined) assert.equal((despues.motivation || {}).target, antes.meta, nombreFixture + ': la meta diaria cambió');
-      resultados.push(nombreFixture + ': cierre alcanzado, ' + antes.evidencia.length + ' evidencias y ' + antes.repasos.length + ' repasos conservados');
+      resultados.push(nombreFixture + ' (día ' + dia + '): cierre alcanzado, ' + antes.evidencia.length + ' evidencias y ' + antes.repasos.length + ' repasos conservados');
     }
   } finally {
     if (browser) await browser.close().catch(() => {});
