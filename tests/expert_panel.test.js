@@ -34,7 +34,7 @@ assert.equal(layers([ev({ phase: 'COMPREHENSION', node_id: 'b' })]).layers.compr
 // 2 Independencia: dos actividades distintas; la misma actividad dos veces no basta.
 assert.equal(layers([ev({ is_independent: true })]).layers.independence, 'partial');
 // L2a: dos aciertos seguidos no bastan; hace falta además un acierto escrito local de otro día.
-const T0 = Date.UTC(2026, 10, 10, 12), DAYT = 86400000;
+const DAYT = 86400000, T0 = Date.now() - 3 * DAYT; // relativo a hoy: con una fecha fija, la evidencia caducaba sola con los meses
 const indep = (at, n) => ev({ is_independent: true, timestamp: at, observed_dimensions: ['direct_application'], attempt_id: 'i' + n, question: { prompt: 'Problema independiente ' + n } });
 const written = (at, n) => ({ ...indep(at, n), evaluator_trust: 'deterministic', evaluator_version: 'local-production-v1', production_kind: 'numeric', purpose: 'practice' });
 assert.equal(layers([indep(T0, 1), indep(T0, 2)]).layers.independence, 'partial', 'mismo día: parcial');

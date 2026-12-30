@@ -145,10 +145,16 @@ async function terminarHastaCierre(page) {
 
 // El plan de hoy lleva práctica en días pares: cada estado se prueba en un día par y en uno impar, sea cual sea la hora
 // de la máquina (en GitHub, UTC, ya era «mañana» y el fallo solo se veía allí).
-function zonasPorDia() {
+// La paridad es la de dailyDayNumber (día civil desde epoch), no la del día del mes: el 31 y el 1 son ambos impares.
+function dailyDayNumberInZone(zona, at = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zona, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(at);
+  const n = tipo => Number(parts.find(p => p.type === tipo).value);
+  return Math.floor(Date.UTC(n('year'), n('month') - 1, n('day')) / 86400000);
+}
+function zonasPorDia(at = new Date()) {
   const paridad = {};
   for (const zona of ['America/Monterrey', 'UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
-    const dia = Number(new Intl.DateTimeFormat('en-US', { timeZone: zona, day: 'numeric' }).format(new Date()));
+    const dia = dailyDayNumberInZone(zona, at);
     paridad[dia % 2] = paridad[dia % 2] || zona;
   }
   assert.ok(paridad[0] && paridad[1], 'no hay una zona para cada tipo de día');

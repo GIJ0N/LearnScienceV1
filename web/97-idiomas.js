@@ -166,8 +166,8 @@ function langWordsBlock(goal){
   let list=E('div');box.append(list);
   if(langUI?.proposal)for(let w of langUI.proposal.words){list.append(E('p',`${w.word} — ${w.translation}`),X('small',w.example))}
   box.append(B('Pedir hasta 12 palabras',()=>task('Preparando palabras…',async()=>{
-    let out=await api('/api/lang/words',{goal_id:goal.id,topic:topic.value,band:Number(band.value)});
-    langUI={...(langUI||{}),proposal:out};render();
+    const at=screenKey();let out=await api('/api/lang/words',{goal_id:goal.id,topic:topic.value,band:Number(band.value)});
+    langUI={...(langUI||{}),proposal:out};renderAt(at);
   })));
   if(langUI?.proposal)box.append(B('Guardar este lote',()=>{try{langAddWords(goal,langUI.proposal.words,now());langUI={...langUI,proposal:null};save();render()}catch(e){note(e.message||String(e),true)}}),B('Descartar',()=>{langUI={...langUI,proposal:null};render()},true));
   return box;
@@ -193,11 +193,11 @@ function langWritingBlock(goal){
   text.oninput=()=>{langUI={...(langUI||{}),draft:text.value};draftSave(langDp,langDk,text.value)};
   box.append(text);
   let out=E('div');box.append(out);
-  box.append(B('Pedir revisión',answerTap('Revisando…',async()=>{
+  box.append(B('Pedir revisión',answerTap('Revisando…',async()=>{const at=screenKey();
     let draft=text.value;
     let res=await api('/api/lang/feedback',{goal_id:goal.id,text:draft});
     langUI={...(langUI||{}),draft,feedback:{text:draft,errors:res.errors,corrected:draft,results:null}};
-    render();
+    renderAt(at);
   })));
   let fb=langUI?.feedback;
   if(fb&&fb.errors.length){
@@ -206,13 +206,13 @@ function langWritingBlock(goal){
     let corrected=langInput(E('textarea'),goal.language.target);corrected.maxLength=600;corrected.value=fb.corrected||fb.text;
     corrected.oninput=()=>{langUI={...langUI,feedback:{...langUI.feedback,corrected:corrected.value}}};
     box.append(E('p','Corrige tu texto, sin ver la respuesta:'),corrected);
-    box.append(B('Comprobar mi corrección',answerTap('Comprobando…',async()=>{
+    box.append(B('Comprobar mi corrección',answerTap('Comprobando…',async()=>{const at=screenKey();
       let cur=langUI.feedback;
       let res=await api('/api/lang/feedback/recheck',{goal_id:goal.id,text:cur.text,corrected:corrected.value,errors:cur.errors});
       let merged=langRecheckMerge(cur.errors,res.results);
       langEvent(goal,'LANG_FEEDBACK',{errors:cur.errors.length,resolved:merged.filter(m=>m.resolved).length},now());save();
       langUI={...langUI,feedback:{...cur,corrected:corrected.value,results:merged}};
-      render();
+      renderAt(at);
     })));
     if(fb.results)for(let m of fb.results)out.append(E('p',m.resolved?`✓ ${m.fragment}: resuelto`:`○ ${m.fragment}: forma correcta «${m.correct}»`));
   }
