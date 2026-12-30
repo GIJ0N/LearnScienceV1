@@ -23,9 +23,9 @@ async function missionLoadOffer(goal,changed=false){
   if(!node){page='dashboard';render();return}
   if(missionUI)missionUI.offer=null;
   render();
-  const ran=await task('Preparando la misión…',async()=>{const res=await missionFetch(goal,node,place,changed?avoid:'',prev+(changed?1:0));if(missionUI?.goalId!==goal.id)return;missionUI.offer={node_id:node.id,place,mission:res.mission,changes:prev+(changed?1:0)}});
+  const at=screenKey(),ran=await task('Preparando la misión…',async()=>{const res=await missionFetch(goal,node,place,changed?avoid:'',prev+(changed?1:0));if(missionUI?.goalId!==goal.id)return;missionUI.offer={node_id:node.id,place,mission:res.mission,changes:prev+(changed?1:0)}});
   if(missionUI){missionUI.loading=false;missionUI.failed=!missionUI.offer}
-  render();
+  renderAt(at);
 }
 function missionAccept(goal){
   const o=missionUI?.offer;if(!o)return;

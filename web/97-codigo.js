@@ -73,8 +73,8 @@ function codeView(){
  if(!codeUI.kind){
   box.append(E('p','Tema: '+node.name));
   for(const kind of ['predict','parsons','write'])box.append(B(CODE_KIND_LABELS[kind],()=>task('Preparando tu práctica…',async()=>{
-   const item=await api('/api/code/item',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,goal:goal.goal,node:{id:node.id,name:node.name,outcome:node.outcome||''},kind});
-   codeUI={...codeUI,kind,item,result:null,answer:null,attemptId:newId('attempt')};render()
+   const at=screenKey(),item=await api('/api/code/item',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,goal:goal.goal,node:{id:node.id,name:node.name,outcome:node.outcome||''},kind});
+   codeUI={...codeUI,kind,item,result:null,answer:null,attemptId:newId('attempt')};renderAt(at)
   }),true));
   box.append(B('Cambiar de tema',()=>{codeUI={...codeUI,nodeId:null};render()},true));
   return
@@ -89,9 +89,9 @@ function codeItemView(box,goal,node){
  box.append(E('small','Esta versión no da pistas. El resultado crea evidencia solo si escribes la función sin ayuda y pasan todos los casos.'));
  const attemptId=codeUI.attemptId||(codeUI.attemptId=newId('attempt'));
  const send=(payload,answerText)=>task('Comprobando…',async()=>{
-  const res=await api('/api/code/check',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:item.item_id,attempt_id:attemptId,...payload});
+  const at=screenKey(),res=await api('/api/code/check',{profile_id:goal.profile_id||activeProfile?.profile_id,goal_id:goal.id,item_id:item.item_id,attempt_id:attemptId,...payload});
   applyCodeResult(goal,node,res,attemptId,answerText,null,item);
-  codeUI={...codeUI,result:res,answer:answerText};render()
+  codeUI={...codeUI,result:res,answer:answerText};renderAt(at)
  });
  if(codeUI.kind==='predict'){
   box.append(X('pre',item.code));

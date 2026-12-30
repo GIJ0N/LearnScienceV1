@@ -81,6 +81,69 @@ function storeConRepasoPendiente() {
   return store;
 }
 
+async function abrir(browser, url, nombre, store) {
+  await sembrar(url, nombre, store);
+  const ctx = await browser.newContext({ viewport: VIEW });
+  const page = await ctx.newPage();
+  await page.goto(url);
+  await page.getByRole('button', { name: nombre, exact: true }).click();
+  await page.getByRole('button', { name: 'Hoy', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+  const meta = page.getByRole('button', { name: 'Pintura en polvo', exact: true });
+  if (await meta.count()) await meta.first().click();
+  return { ctx, page };
+}
+
+const ESCRITO = 'Quiero aprender a leer planos';
+// Sale a la pantalla de metas mientras el modelo prepara algo, escribe ahí y espera a que llegue la respuesta.
+async function escribirFuera(page, ruta, que) {
+  const llegada = page.waitForResponse(r => r.url().includes(ruta), { timeout: 20000 });
+  await page.evaluate(() => { page = 'home'; render(); });
+  const caja = page.locator('textarea:visible, input[type=text]:visible, input:not([type]):visible').first();
+  await caja.waitFor({ state: 'visible', timeout: 5000 });
+  await caja.fill(ESCRITO);
+  await llegada;
+  await page.waitForFunction(() => !busy, null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  assert.equal(await caja.inputValue(), ESCRITO, que + ': al terminar de cargar no se borra lo que escribes en otra pantalla');
+}
+
+async function salirMientrasCarga(browser, url) {
+  await fetch(url + '__control?reset=1&delay=/api/review:' + DELAY_MS);
+  const { ctx, page } = await abrir(browser, url, 'Repaso y salida', storeConRepasoPendiente());
+  await page.getByRole('button', { name: /^(Empezar( · unos \d+ minutos)?|Continuar|Seguir donde ibas)$/ }).first().click();
+  await page.locator('.study-panel').first().waitFor({ state: 'visible', timeout: 10000 });
+  await escribirFuera(page, '/api/review', 'repaso');
+  await page.evaluate(() => { page = 'session'; render(); });
+  await page.getByRole('button', { name: 'Responder', exact: true }).waitFor({ state: 'visible', timeout: 5000 });
+  await ctx.close();
+}
+
+async function repasoFallido(browser, url) {
+  const store = storeConRepasoPendiente(), goal = store.goals[0], id = goal.reviews[0].id;
+  // Sin actividad guardada que reutilizar: el fallo debe verse.
+  goal.reviews[0].target_dimension = 'memory';
+  delete goal.lessons[id];
+  await fetch(url + '__control?reset=1&fail=/api/review:9');
+  const { ctx, page } = await abrir(browser, url, 'Repaso fallido', store);
+  await page.getByRole('button', { name: /^(Empezar( · unos \d+ minutos)?|Continuar|Seguir donde ibas)$/ }).first().click();
+  await page.getByText(/No se pudo preparar un repaso compatible/).first().waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(await page.locator('.study-panel').getByText('Preparando el repaso…', { exact: true }).count(), 0,
+    'el aviso de carga se quita cuando el repaso falla');
+  await ctx.close();
+}
+
+async function leccionLenta(browser, url) {
+  const store = storeConRepasoPendiente(), goal = store.goals[0], id = goal.nodes[0].id;
+  goal.reviews = [];
+  delete goal.lessons[id];
+  await fetch(url + '__control?reset=1&delay=/api/lesson:' + DELAY_MS);
+  const { ctx, page } = await abrir(browser, url, 'Lección y salida', store);
+  await page.evaluate(nodeId => { g().session = { mode: 'TEACH', node: nodeId, stack: [], tries: 0, hints: 0 }; page = 'session'; render(); }, id);
+  await page.getByText('Preparando solo esta microlección…').first().waitFor({ state: 'visible', timeout: 5000 });
+  await escribirFuera(page, '/api/lesson', 'lección');
+  await ctx.close();
+}
+
 async function main() {
   const { chromium } = loadPlaywright();
   const url = await startServer();
@@ -116,6 +179,9 @@ async function main() {
       'mientras se evalúa la respuesta no debe aparecer la salida de pantalla vacía');
     await page.getByRole('button', { name: 'Continuar', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
     await ctx.close();
+    await salirMientrasCarga(browser, url);
+    await repasoFallido(browser, url);
+    await leccionLenta(browser, url);
     console.log('browser_repaso_lento: OK');
   } finally {
     await browser.close().catch(() => {});

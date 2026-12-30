@@ -100,7 +100,7 @@ function addExternalValidation(goal,competencyId,input={}){
 }
 function expertProfileBlock(box,goal){
  const profile=goal.expert_profile;
- if(!profile){if(goalAreas(goal).length)box.append(B('Definir qué es ser experto aquí',()=>task('Definiendo las competencias…',async()=>{if(await requestExpertProfile(goal)){render()}else note('No se pudo definir el perfil ahora; inténtalo más tarde.',true)}),true));return false}
+ if(!profile){if(goalAreas(goal).length)box.append(B('Definir qué es ser experto aquí',()=>task('Definiendo las competencias…',async()=>{const at=screenKey();if(await requestExpertProfile(goal)){renderAt(at)}else note('No se pudo definir el perfil ahora; inténtalo más tarde.',true)}),true));return false}
  box.append(E('p','Competencias propuestas por el modelo para esta meta: revísalas; no son una norma oficial.'));
  for(const comp of profile.competencies){
   const st=competencyState(goal,comp);
