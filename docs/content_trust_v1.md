@@ -25,8 +25,23 @@ Una explicación pedagógicamente buena pero falsa es peor que una simple.
   explicación completa (ya auditada).
 - Diagnóstico (`/api/placement/items`): una sola auditoría del lote; las preguntas señaladas se
   descartan, y si no queda ninguna se devuelve error sin guardar nada.
+- Mapa (`/api/map`, `/api/map/expand`): una auditoría por área (tema, resultado, pregunta y respuesta de referencia). Con
+  errores se regenera una vez; si persisten, se entrega la versión con menos errores y `content_check.flagged` lista los
+  temas dudosos (la meta no se bloquea). La lista de áreas no se audita.
+- Repaso (`/api/review`): una auditoría y una regeneración; si también falla se descarta y el cliente usa una pregunta
+  guardada compatible u ofrece reintentar.
 - Se apaga con `CONTENT_VERIFY=0` (pruebas, banco de prompts).
-- Costo: +1 llamada por lección, por lote de pasos y por lote de diagnóstico.
+- Costo: +1 llamada por lección, por lote de pasos, por lote de diagnóstico, por área del mapa y por pregunta de repaso
+  (hasta 4 en total si hay que regenerar).
+
+## Lo que ve la persona
+
+- `checked:false` → «Sin revisar…»; `checked:'partial'` → «Revisado solo en parte…»; temas en `flagged` → aviso en el mapa y
+  en la pregunta del diagnóstico de ese tema. Contenido anterior sin `content_check`: no se afirma nada.
+- El aviso no cambia la evidencia ni la ruta.
+- Una pregunta del mapa reutilizada como repaso conserva el aviso de su área.
+- Sin auditoría ni aviso todavía: comprobaciones de evidencia adicional (`/api/confirmation`), «Tengo prisa», distinguir ideas, composición, reparaciones a fondo y microtutoría,
+  ejercicios de código, palabras de idiomas y modelo del sistema.
 
 ## «Esto está mal» (`/api/content/report`)
 

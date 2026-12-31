@@ -284,7 +284,7 @@ def make_lesson_steps(data):
     audit=proveedor.audit_content(goal,name,'\n'.join(f"Paso {i}: predice: {o['predict']['prompt']}. Explicación: {o['body']}. Resolución: {o['resolution']}. Pregunta: {comun.choice_material(pub,priv)}" for i,(o,(pub,priv)) in enumerate(zip(out,saved),1)))
     if audit['issues']:raise ValueError('La lección por pasos no pasó la revisión de contenido; se usará la explicación completa.')
     core.memory().save_placement_items(profile_id,goal_id,saved)
-    return {'schema_version':diagnostico.STEP_VERSION,'steps':out}
+    return {'schema_version':diagnostico.STEP_VERSION,'steps':out,'content_check':{'checked':audit['checked']}}
 
 
 def app_model_steps(goal,name,parent,material,start=''):

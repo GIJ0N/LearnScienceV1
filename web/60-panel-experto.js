@@ -37,6 +37,34 @@ const REPORT_VERSION='usage_report_v1',REPORT_MIN_N=3,REPORT_MODALITIES=[
 ['beto','Enséñale a Beto',e=>e.type==='BETO_SESSION',e=>e.status==='CORRECT',true],
 ['challenge','Retos del mundo real',e=>e.type==='CHALLENGE_REPORT',e=>e.status==='CORRECT',true]],
 REPORT_RETENTION=[['lt1d','Menos de 1 día',0,1],['d1_3','1 a 3 días',1,3],['d3_7','3 a 7 días',3,7],['d7_21','1 a 3 semanas',7,21],['gt21d','Más de 3 semanas',21,Infinity]];
+// Tiempo hasta dominar (usage_report_v1): se deriva de lo ya registrado; no crea ni cambia evidencia.
+// Empieza en el primer estudio del tema (el diagnóstico no cuenta) y acaba en la primera respuesta con la que la cobertura
+// ya bastaba. «confirmed» exige además el acierto de otro día. Solo entran temas que hoy siguen con evidencia suficiente.
+const STUDY_GAP_MS=10*60000,STUDY_START_TYPES=new Set(['TEACHING_EXPOSURE','CONTENT_EXPOSURE','STEP_CHECK','DIRECT_TEACHING','EVIDENCE']);
+function studyMinutes(events,id,from,to){let total=0,prev=null;for(const e of events){if(prev!==null&&e.t>from&&e.t<=to&&e.id===id&&e.t-prev<=STUDY_GAP_MS)total+=e.t-prev;prev=e.t}return Math.round(total/60000)}
+function masteryTimes(goal){
+ const stamp=e=>Number(e?.timestamp??e?.at)||0,all=(Array.isArray(goal?.events)?goal.events:[]).filter(e=>e&&typeof e==='object'&&stamp(e)>0),
+  line=all.map(e=>({t:stamp(e),id:e.node_id||null})).sort((a,b)=>a.t-b.t),out=[];
+ for(const n of Array.isArray(goal?.nodes)?goal.nodes:[]){
+  const c=(goal.coverage||[]).find(x=>x&&x.id===n.id);if(!c||!settled(goal,n.id)||(c.dimensions||[]).some(d=>(d?.evidence||[]).some(e=>!stamp(e))))continue;// sin fecha no se inventa un tiempo
+  const mine=all.filter(e=>e.node_id===n.id),starts=mine.filter(e=>STUDY_START_TYPES.has(e.type)&&e.evidence_role!=='diagnostic'&&e.phase!=='DIAGNOSTIC').map(stamp);if(!starts.length)continue;
+  const from=Math.min(...starts),at=t=>deriveCoverage({...c,dimensions:(c.dimensions||[]).map(d=>({...d,evidence:(d.evidence||[]).filter(e=>stamp(e)<=t)}))},{events:all.filter(e=>stamp(e)<=t)});
+  let enough=null,confirmed=null;
+  for(const t of [...new Set(mine.map(stamp))].filter(t=>t>=from).sort((a,b)=>a-b)){const r=at(t);if(enough===null&&r.total>0&&r.done===r.total)enough=t;if(r.mastered){confirmed=t;break}}
+  if(enough===null)continue;
+  out.push({node_id:n.id,name:String(n.name||''),answers:mine.filter(e=>e.type==='EVIDENCE'&&stamp(e)>=from&&stamp(e)<=enough).length,minutes:studyMinutes(line,n.id,from,enough),days_to_enough:(enough-from)/DAY,days_to_confirmed:confirmed===null?null:(confirmed-from)/DAY});
+ }
+ return out
+}
+function median(xs){if(!xs.length)return null;const s=[...xs].sort((a,b)=>a-b),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2}
+function masterySummary(goal){const topics=masteryTimes(goal),conf=topics.map(t=>t.days_to_confirmed).filter(x=>x!==null);return {topics,n:topics.length,median_minutes:median(topics.map(t=>t.minutes)),median_answers:median(topics.map(t=>t.answers)),median_days:median(topics.map(t=>t.days_to_enough)),confirmed_n:conf.length,median_days_confirmed:median(conf)}}
+function masteryLines(m){
+ if(!m.n)return ['Tiempo por tema: aún no hay temas con evidencia suficiente.'];
+ const mins=x=>x<1?'menos de 1 min':`${Math.round(x)} min`,dur=d=>d<1?'menos de un día':`${Math.round(d)} ${Math.round(d)===1?'día':'días'}`,L=['Tiempo por tema (minutos activos estimados; no cuenta pausas de más de 10 minutos):'];
+ if(m.n>=REPORT_MIN_N)L.push(`  Lo típico: ${mins(m.median_minutes)} y ${Math.round(m.median_answers)} respuestas hasta tener evidencia suficiente`+(m.confirmed_n>=REPORT_MIN_N?`; confirmado en ${dur(m.median_days_confirmed)}.`:'.'));
+ for(const t of m.topics.slice(-8))L.push(`  ${t.name}: ${mins(t.minutes)}, ${t.answers} ${t.answers===1?'respuesta':'respuestas'}, `+(t.days_to_confirmed===null?'falta confirmarlo otro día':'confirmado en '+dur(t.days_to_confirmed)));
+ return L
+}
 function usageReport(goal,now=Date.now()){let events=Array.isArray(goal?.events)?goal.events.filter(e=>e&&typeof e==='object'):[],reviews=Array.isArray(goal?.reviews)?goal.reviews:[],ts=e=>Number(e?.timestamp??e?.at)||null,times=events.filter(e=>e.type!=='MISSION_SKIPPED'&&!(e.type==='MISSION_VERDICT'&&e.verdict==='not_done')).map(ts).filter(Boolean),// lote 3d 9: «Ahora no» y «No pude hacerla» no son días activos
 rate=(c,n)=>n>=REPORT_MIN_N?c/n:null,
 days=new Set(times.map(t=>new Date(t).toISOString().slice(0,10))),
@@ -50,20 +78,20 @@ period:{first:times.length?Math.min(...times):null,last:times.length?Math.max(..
 modalities,retention,retention_with_help:rev.length-clean.length,calibration:calibrationSummary(goal),
 independence:{learning:learn.length,with_help:helped.length,rate_with_help:rate(helped.length,learn.length)},
 expert,reviews:(()=>{let live=reviews.filter(r=>r&&(!Array.isArray(goal?.nodes)||goal.nodes.some(n=>n&&n.id===r.id)));return {due:live.filter(r=>Number(r.due)<=now).length,overdue_3d:live.filter(r=>Number(r.due)<=now-3*DAY).length,total:live.length}})(),
-content_flags:(Array.isArray(goal?.flagged_content)?goal.flagged_content:[]).length,schedule:goal&&Array.isArray(goal.nodes)?scheduleSummary(goal,now):null}}
+content_flags:(Array.isArray(goal?.flagged_content)?goal.flagged_content:[]).length,schedule:goal&&Array.isArray(goal.nodes)?scheduleSummary(goal,now):null,mastery:masterySummary(goal)}}
 function reportLines(rep){let pct=r=>r===null?'':` (${Math.round(r*100)} %)`,fmt=t=>t?new Date(t).toLocaleDateString('es-MX'):'—',L=[];
 L.push(`Informe de uso · ${rep.goal}`,`Días activos: ${rep.period.active_days} · Eventos en los últimos 7 días: ${rep.period.events_last_7_days} · Primera: ${fmt(rep.period.first)} · Última: ${fmt(rep.period.last)}`);
 L.push('Retención:');for(let r of rep.retention)L.push(`  ${r.label}: `+(r.n===0?'sin repasos todavía':r.rate===null?`${r.n} respuestas (aún pocas)`:`${r.correct} de ${r.n}${pct(r.rate)}`));
 L.push(`  Repasos con ayuda (no cuentan): ${rep.retention_with_help}`);
 let cal=rep.calibration;L.push(cal.decisive?`Calibración: coincidió en ${cal.aligned} de ${cal.decisive} respuestas decisivas (${Math.round(cal.rate*100)} %).`:'Calibración: aún no hay respuestas con confianza clara (≥ 70 % o ≤ 40 %).');
 L.push(`Independencia: respuestas con ayuda ${rep.independence.with_help} de ${rep.independence.learning}${pct(rep.independence.rate_with_help)}`);
-L.push('Modalidades:');if(!rep.modalities.length)L.push('  Aún sin registros.');for(let m of rep.modalities)L.push(`  ${m.label}: ${m.correct} de ${m.n} correctas`+(m.provisional?' · provisional, no cuenta como dominio':''));
+if(rep.mastery)L.push(...masteryLines(rep.mastery));L.push('Modalidades:');if(!rep.modalities.length)L.push('  Aún sin registros.');for(let m of rep.modalities)L.push(`  ${m.label}: ${m.correct} de ${m.n} correctas`+(m.provisional?' · provisional, no cuenta como dominio':''));
 L.push('Nivel por tema: '+(Object.entries(rep.expert).map(([k,v])=>`${k}: ${v} ${v===1?'tema':'temas'}`).join(' · ')||'sin temas'));
 L.push(`Pendiente: repasos vencidos ${rep.reviews.due} (más de 3 días: ${rep.reviews.overdue_3d}) · Contenidos reportados: ${rep.content_flags}`);if(rep.schedule){let sc=rep.schedule;L.push(`Calendario: ${sc.due_total} vencidos, hoy ${sc.today}${sc.later?` (${sc.later} se reparten en días siguientes)`:''} · `+personalText(sc.personal))}return L}
 function reportView(){let goal=g();if(!goal){page='home';render();return}app.replaceChildren();nav();let rep=usageReport(goal),b=block('Informe de uso · '+goal.goal),sec=(title,lines)=>{let s=block(title);for(let l of lines)s.append(E('p',l))},L=reportLines(rep);
 b.append(E('p','Resumen de lo registrado en esta meta. Solo lectura: no cambia tu progreso.'));
 let i1=L.findIndex(x=>x==='Retención:'),i2=L.findIndex(x=>x.startsWith('Calibración:')),i3=L.findIndex(x=>x.startsWith('Independencia:')),i4=L.findIndex(x=>x==='Modalidades:'),i5=L.findIndex(x=>x.startsWith('Nivel por tema:'));
-sec('Actividad',[L[1]]);sec('Retención: ¿recuerdas con el tiempo?',L.slice(i1+1,i2).map(x=>x.trim()));sec('Calibración',[L[i2].replace(/^Calibración: /,'')]);sec('Independencia',[L[i3].replace(/^Independencia: /,'')]);
+sec('Actividad',[L[1]]);sec('Retención: ¿recuerdas con el tiempo?',L.slice(i1+1,i2).map(x=>x.trim()));sec('Calibración',[L[i2].replace(/^Calibración: /,'')]);sec('Independencia',[L[i3].replace(/^Independencia: /,'')]);sec('¿Cuánto tardas por tema?',L.slice(i3+1,i4).map(x=>x.trim().replace(/^Tiempo por tema \((.*)\):$/,(_,t)=>t[0].toUpperCase()+t.slice(1)+'.').replace(/^Tiempo por tema: a/,'A')));
 sec('Modalidades',L.slice(i4+1,i5).map(x=>x.trim()));sec('Nivel por tema',[L[i5].replace(/^Nivel por tema: /,'')]);sec('Pendiente',[L[L.length-1].replace(/^Pendiente: /,'')]);
 usageCostBlock();modelsBlock();let actions=block('Compartir');actions.append(B('Descargar informe (JSON)',()=>downloadReport(goal)),B('Copiar resumen',()=>copyReport(goal),true))}
 function modelRoleLines(m){let name=x=>typeof x==='string'&&x?x:'no válido';if(!m||typeof m!=='object')return {lines:[],warnings:[]};let lines=['Genera el contenido: '+name(m.generate),'Audita el contenido: '+name(m.audit),'Califica tus respuestas: '+name(m.judge)],warnings=[];if(Array.isArray(m.errors)&&m.errors.length)warnings.push('Hay una variable de modelo no válida; ese rol no funcionará hasta corregirla.');if(m.generate&&m.generate===m.judge&&m.generate===m.audit)warnings.push('El mismo modelo genera, audita y califica: un error puede pasar dos veces.');else{if(m.generate&&m.generate===m.judge)warnings.push('El mismo modelo genera y califica: un error puede pasar dos veces.');if(m.generate&&m.generate===m.audit)warnings.push('El mismo modelo genera y audita: un error puede pasar dos veces.')}if(m.roles_configurable===false)warnings.push('Con este proveedor no se pueden separar los roles.');return {lines,warnings}}
@@ -79,7 +107,7 @@ function applyExpertProfile(goal,res){
  const names=new Set();
  for(const c of list){if(!c||typeof c.id!=='string'||!String(c.name||'').trim()||!String(c.criterion||'').trim()||!EXPERT_PROFILE_RISKS.includes(c.risk)||!Array.isArray(c.area_ids)||!c.area_ids.length||c.area_ids.some(id=>!areaIds.has(id))||names.has(c.id))throw policyError('INVALID_EXPERT_PROFILE','Una competencia del perfil es inválida.');names.add(c.id)}
  if(goal.expert_profile)return false;
- goal.expert_profile={version:EXPERT_PROFILE_VERSION,competencies:list.map(c=>({id:c.id,name:String(c.name).slice(0,120),criterion:String(c.criterion).slice(0,220),risk:c.risk,area_ids:[...c.area_ids]})),generated_at:now()};
+ goal.expert_profile={version:EXPERT_PROFILE_VERSION,competencies:list.map(c=>({id:c.id,name:String(c.name).slice(0,120),criterion:String(c.criterion).slice(0,220),risk:c.risk,area_ids:[...c.area_ids]})),generated_at:now(),...(res.content_check?{content_check:res.content_check}:{})};
  save();return true
 }
 function requestExpertProfile(goal){
@@ -101,7 +129,7 @@ function addExternalValidation(goal,competencyId,input={}){
 function expertProfileBlock(box,goal){
  const profile=goal.expert_profile;
  if(!profile){if(goalAreas(goal).length)box.append(B('Definir qué es ser experto aquí',()=>task('Definiendo las competencias…',async()=>{const at=screenKey();if(await requestExpertProfile(goal)){renderAt(at)}else note('No se pudo definir el perfil ahora; inténtalo más tarde.',true)}),true));return false}
- box.append(E('p','Competencias propuestas por el modelo para esta meta: revísalas; no son una norma oficial.'));
+ box.append(E('p','Competencias propuestas por el modelo para esta meta: revísalas; no son una norma oficial.'));uncheckedNote(box,profile.content_check);
  for(const comp of profile.competencies){
   const st=competencyState(goal,comp);
   box.append(X('p',`${comp.name} · ${st.state}`),X('small',comp.criterion),X('p',`Temas abiertos: ${st.topics}`+(st.topics?' · '+Object.entries(st.labels).map(([k,v])=>`${k}: ${v}`).join(', '):'')+(st.unopened?` · ${st.unopened} ${st.unopened===1?'área sin abrir':'áreas sin abrir'}`:'')));

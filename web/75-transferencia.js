@@ -43,7 +43,7 @@ async function fetchTransferProbe(goal){
  if(goal.production!==p)return false;
  const steps=Array.isArray(res?.steps)?res.steps.filter(x=>x&&x.id&&String(x.text||'').trim()):[];
  if(res&&res.item_id&&res.node_id===p.node_id&&res.transfer_probe_version===TRANSFER_VERSION&&(res.kind==='numeric'||res.kind==='ordering')&&String(res.prompt||'').trim()&&(res.kind==='numeric'||steps.length>=4)){
-  p.kind=res.kind;
+  p.kind=res.kind;p.content_check=res.content_check||null;
   p.item={item_id:res.item_id,kind:res.kind,expected_unit:res.kind==='numeric'?String(res.expected_unit||'').slice(0,16):null,difficulty_band:'standard',difficulty_reason:'Sondeo de transferencia: dificultad estándar.',prompt:richClip(res.prompt,800),steps:res.kind==='ordering'?steps.map(x=>({id:String(x.id),text:String(x.text).slice(0,200)})):null,context_family:String(res.context_family||'').slice(0,40)};
   if(!transferIssued(goal,p.node_id).some(e=>e.item_id===res.item_id))goal.events.push({type:'TRANSFER_PROBE_ISSUED',node_id:p.node_id,item_id:res.item_id,context_family:p.item.context_family,at:now(),policy_version:TRANSFER_VERSION});
   save();return true

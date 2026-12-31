@@ -85,17 +85,23 @@ def review_question(data):
         target_kind=core.REVIEW_ACTIVITY_FAMILIES[target_dimension]
         target_instruction=(f' La dimensión objetivo es {target_dimension}. Usa kind exacto {target_kind} y '
           f'observable_dimensions exactamente ["{target_dimension}"], sin dimensiones adicionales. No la atribuyas a otra capacidad.')
-    raw=proveedor.gemini(f'Objetivo: {goal}; concepto: {concept}; nivel de repaso: {core.compact(data.get("level"),5)}. '
-      'Crea UNA pregunta nueva de recuperación que aplique el mismo concepto a otro contexto. Declara kind y observable_dimensions limitadas a lo que la pregunta observa.'+target_instruction+
-      ' No repitas: '+core.compact(data.get('previous'),300)+'. Respuesta de referencia breve.',core.REVIEW_SCHEMA,550)
-    q=raw.get('question',{}) if isinstance(raw,dict) else {}
-    try:q=comun.clean_question(q,700,700)
-    except ValueError:raise ValueError('Pregunta de repaso incompleta.')
-    if target_dimension:
-        expected_kind=core.REVIEW_ACTIVITY_FAMILIES[target_dimension]
-        if q.get('_invalid_observable_dimensions') or q.get('kind')!=expected_kind or q.get('observable_dimensions')!=[target_dimension]:
-            raise ValueError(f'La actividad de repaso para {target_dimension} debe usar kind {expected_kind} y observar únicamente {target_dimension}.')
-    return {'question':q,'target_dimension':target_dimension or None,'temporal_policy_version':core.TEMPORAL_POLICY_VERSION}
+    extra=''
+    for _ in range(2):  # content_trust_v1: se audita y, si hay errores, se regenera una vez con el motivo
+        raw=proveedor.gemini(f'Objetivo: {goal}; concepto: {concept}; nivel de repaso: {core.compact(data.get("level"),5)}. '
+          'Crea UNA pregunta nueva de recuperación que aplique el mismo concepto a otro contexto. Declara kind y observable_dimensions limitadas a lo que la pregunta observa.'+target_instruction+extra+
+          ' No repitas: '+core.compact(data.get('previous'),300)+'. Respuesta de referencia breve.',core.REVIEW_SCHEMA,550)
+        q=raw.get('question',{}) if isinstance(raw,dict) else {}
+        try:q=comun.clean_question(q,700,700)
+        except ValueError:raise ValueError('Pregunta de repaso incompleta.')
+        if target_dimension:
+            expected_kind=core.REVIEW_ACTIVITY_FAMILIES[target_dimension]
+            if q.get('_invalid_observable_dimensions') or q.get('kind')!=expected_kind or q.get('observable_dimensions')!=[target_dimension]:
+                raise ValueError(f'La actividad de repaso para {target_dimension} debe usar kind {expected_kind} y observar únicamente {target_dimension}.')
+        audit=proveedor.audit_content(goal,concept,f"Pregunta: {q['prompt']}\nRespuesta de referencia: {q['reference']}")
+        if not audit['issues']:
+            return {'question':q,'target_dimension':target_dimension or None,'temporal_policy_version':core.TEMPORAL_POLICY_VERSION,'content_check':{'checked':audit['checked']}}
+        extra=' Corrige estos errores de una versión anterior: '+core.compact(' | '.join(audit['issues']),600)+'.'
+    raise ValueError('La pregunta de repaso no pasó la revisión de contenido.')
 
 
 def micro_start(data):

@@ -44,8 +44,8 @@ class StartLevelInPrompts(unittest.TestCase):
     def test_start_level_reaches_area_and_expand_prompts(self):
         with patch.object(app, 'gemini', side_effect=[raw_areas(), NODES]) as g:
             out = app.make_area_map({'goal': GOAL, 'context': '', 'start_level': 'cero', 'start_known': 'Solo sé sumar'})
-        self.assertEqual(g.call_count, 2)
-        for text in prompts_of(g):
+        self.assertEqual(g.call_count, 3, 'áreas, temas y una revisión')
+        for text in prompts_of(g)[:2]:
             self.assertIn(LEVEL_CERO, text)
             self.assertIn('fundamentos', text)
             self.assertIn('Solo sé sumar', text)
@@ -78,7 +78,7 @@ class LongGoal(unittest.TestCase):
         self.assertLess(len(goal), 600)
         with patch.object(app, 'gemini', side_effect=[raw_areas(), NODES]) as g:
             app.make_area_map({'goal': goal, 'context': ''})
-        self.assertTrue(all('ULTIMO_TRAMO' in text for text in prompts_of(g)))
+        self.assertTrue(all('ULTIMO_TRAMO' in text for text in prompts_of(g)[:2]))
 
     def test_goal_over_600_chars_is_cut_at_600(self):
         goal = GOAL + ' ' + 'x' * 700 + 'FIN_DESCARTADO'

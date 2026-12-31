@@ -39,7 +39,7 @@ class AreaMap(unittest.TestCase):
 
     def test_two_calls_first_area_expanded_rest_pending(self):
         out, g = self.create()
-        self.assertEqual(g.call_count, 2)
+        self.assertEqual(g.call_count, 3, 'áreas, temas y una revisión')
         self.assertEqual(out['map_version'], 2)
         self.assertEqual([a['id'] for a in out['areas']], [f'area-{i}' for i in range(1, 6)])
         self.assertEqual([a['status'] for a in out['areas']], ['expanded'] + ['pending'] * 4)
@@ -98,7 +98,7 @@ class Expansion(unittest.TestCase):
         self.assertEqual([n['id'] for n in out['nodes']], [f'area-2-n{i}' for i in range(1, 5)])
         self.assertEqual(out['nodes'][0]['prerequisites'], ['area-1-n6'])
         self.assertEqual(out['nodes'][1]['prerequisites'], ['area-2-n1'])
-        self.assertIn('area-1-n6', g.call_args[0][0], 'el modelo ve los ids existentes')
+        self.assertIn('area-1-n6', g.call_args_list[0][0][0], 'el modelo ve los ids existentes')
         self.assertEqual(out['area_id'], 'area-2')
 
     def test_repeated_topic_is_merged_into_the_existing_one(self):

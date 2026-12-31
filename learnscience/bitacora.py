@@ -62,7 +62,7 @@ def _context(data):
     fields = {key: core.compact(raw.get(key), limit) for key, limit in CASE_LOG_LIMITS.items()}
     if not fields['title'] or not fields['symptom']:
         raise ValueError('El caso necesita título y síntoma para pedir el debrief.')
-    if _echoes_mission(profile_id, fields):
+    if _echoes_mission(profile_id, {key: raw.get(key) for key in CASE_LOG_LIMITS}):  # sobre el texto completo: recortado, un trozo pasaría
         raise ValueError(MISSION_ECHO_REFUSED)  # antes de cualquier llamada al modelo
     names = {n.get('id'): core.compact(n.get('name'), 90) for n in goal.get('nodes') or [] if isinstance(n, dict)}
     node_ids = []
@@ -146,6 +146,10 @@ def case_close(data):
     answers = [core.compact(x, CASE_DEBRIEF_LIMITS['answer']) for x in core.client_list(data.get('answers'))[:3] if isinstance(x, str)]
     if not any(questions):
         raise ValueError('Falta el debrief para cerrarlo.')
+    # Las preguntas y respuestas del cierre también salen al proveedor: misma comprobación que el caso, sobre el texto sin
+    # recortar (recortado, el comienzo de un texto de misión pasaría) y antes de llamar.
+    if _echoes_mission(core.compact(data.get('profile_id'), 80), {key: ' '.join(x for x in core.client_list(data.get(key))[:3] if isinstance(x, str)) for key in ('questions', 'answers')}):
+        raise ValueError(MISSION_ECHO_REFUSED)
     prompt = ('Cierre de debrief de un caso real. Escribe de 2 a 4 lecciones para la próxima vez, de máximo 160 caracteres cada una. '
               'Usa SOLO lo que el aprendiz escribió en el caso y en sus respuestas. No inventes datos de la planta: ni cifras, equipos, '
               'nombres ni causas. Si una causa no la confirmó el aprendiz, márcala como «posible». '
