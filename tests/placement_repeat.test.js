@@ -56,6 +56,17 @@ for (const area of ['area-1', null]) { // la prueba por área y «Diagnosticar l
   for (const id of IDS) assert.equal(p.curriculumContinued(g, id), true, id + ' se salta de nuevo');
 }
 
+// Cadena a → b → c → d con d saltado, «No sé» en c y terminar: por d no se preguntó, así que sigue saltado y con su repaso.
+for (const area of ['area-1', null]) {
+  const h = goalOf(['d']);
+  p.startPlacement(h, area); answer(h, 'c', 'UNKNOWN');
+  assert.equal(p.placementStatuses(h).d, 'conflict', 'si la prueba sigue, sí se pregunta');
+  p.finishPlacement(h, 'learner_stopped', false);
+  assert.equal(p.curriculumContinued(h, 'd'), true);
+  assert.deepEqual([ids(h, 'PLACEMENT_SKIP_REVOKED'), h.reviews.map(r => r.id)], [[], ['d']]);
+  assert.deepEqual([names(p.placementSummary(h).placed), names(p.placementSummary(h).learn)], [['d'], ['a', 'b', 'c']]);
+}
+
 // Acertar un tema puesto en duda no le quita lo que tenía, aunque no se confirme por escrito.
 let g = goalOf(['d']);
 p.startPlacement(g, 'area-1'); answer(g, 'a', 'MISCONCEPTION'); answer(g, 'd', 'CORRECT');

@@ -10,7 +10,7 @@ Que quien ya sabe parte de la meta no la recorra tema por tema, y que se pueda e
 - Los prerrequisitos de otra área deducidos como sabidos también se saltan, como en el diagnóstico inicial, y quedan con repaso programado.
 - Se puede dejar desde la primera pregunta. Quien eligió empezar desde el principio lo conserva (`placement.from_start`).
 - Repetir la prueba (por área o de toda la meta): los temas ya saltados no se vuelven a preguntar (`placement.placed_nodes`, estado `placed`), salvo que falle algo en lo que se apoyan.
-- Lo que la prueba contradice deja de estar saltado: `PLACEMENT_SKIP_REVOKED` anula los saltos y continuaciones anteriores de ese tema (no se borran) y retira su repaso si nunca se usó. El resumen y la ruta dicen lo mismo.
+- Solo lo que se preguntó y se falló deja de estar saltado: `PLACEMENT_SKIP_REVOKED` anula los saltos y continuaciones anteriores de ese tema (no se borran) y retira su repaso si nunca se usó. Si la prueba termina sin preguntar un tema saltado, sigue saltado y con su repaso, aunque se haya fallado algo en lo que se apoya. El resumen y la ruta dicen lo mismo.
 - Ubicar no es dominio: crea `PLACEMENT_SKIP`, nunca cobertura.
 
 ## 2. «Ponme a prueba»
