@@ -46,6 +46,7 @@ node tests/qa_round4.test.js
 python tests/qa_round4_backend.test.py
 node tests/usage_report.test.js
 node tests/fast_track.test.js
+node tests/placement_repeat.test.js
 node tests/confianza_medicion.test.js
 python tests/confianza_medicion.test.py
 python tests/reported_items_backend.test.py

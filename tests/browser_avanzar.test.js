@@ -233,6 +233,26 @@ async function sinProveedor(browser, url) {
   await ctx.close();
 }
 
+// El tema saltado no se vuelve a preguntar, y el aviso de llamadas se actualiza al volver a Hoy.
+async function repetirPrueba(browser, url) {
+  const { ctx, page } = await abrir(browser, url, 'Repetir', await metaNueva(url, G => { G.events.push({ type: 'PLACEMENT_SKIP', node_id: G.areas[0].node_ids[0], basis: 'probed', at: Date.now() - 86400000 }); }));
+  const errores = vigilar(page, []);
+  await page.evaluate(() => { briefInfo[g().id] = { reserve: 0, calls_left: 60, can_refill: false, at: Date.now() - 120000 }; render(); });
+  await page.waitForFunction(() => briefInfo[g().id].calls_left !== 60, null, { timeout: 10000 });
+  await page.evaluate(() => { briefInfo[g().id] = { ...briefInfo[g().id], calls_left: 12, at: Date.now() }; render(); });
+  await ver(page.getByText('Quedan 12 llamadas a la IA hoy; quizá no alcancen para una sesión intensiva completa.'));
+  await boton(page, 'Mi camino').click();
+  await boton(page, 'Comprobar qué ya sé: Preparación de la pieza').click();
+  await ver(page.locator('.option-card'));
+  let e = await estado(page);
+  const primero = e.areas[0].node_ids[0];
+  assert.ok(Object.values(e.placement.items).filter(i => i.used || i.item_id === e.placement.current_item).every(i => i.node_id !== primero));
+  await boton(page, 'Dejar la comprobación').click();
+  await ver(page.getByText(/Ya los habías saltado y siguen fuera de la ruta/));
+  assert.deepEqual(errores, []);
+  await ctx.close();
+}
+
 async function intensivo(browser, url) {
   const { ctx, page } = await abrir(browser, url, 'Intensivo', await metaNueva(url));
   const errores = vigilar(page, []);
@@ -255,7 +275,7 @@ async function main() {
   const url = await startServer();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   try {
-    for (const caso of [pruebaPorArea, pruebaSuperada, pruebaFallida, sinProveedor, intensivo]) {
+    for (const caso of [pruebaPorArea, pruebaSuperada, pruebaFallida, sinProveedor, repetirPrueba, intensivo]) {
       try { await caso(browser, url); } catch (e) { e.message = caso.name + ': ' + e.message; if (process.env.DEPURA) for (const c of browser.contexts()) for (const p of c.pages()) console.error(await p.locator('body').innerText()); throw e; }
     }
     console.log('browser_avanzar: OK');
