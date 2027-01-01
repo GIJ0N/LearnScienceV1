@@ -209,6 +209,30 @@ async function pruebaFallida(browser, url) {
   }
 }
 
+// Sin proveedor (cuota o red), ni la prueba de un tema ni la de un área pueden dejar a la persona atorada.
+async function sinProveedor(browser, url) {
+  const { ctx, page } = await abrir(browser, url, 'Sin proveedor', await metaNueva(url));
+  const errores = vigilar(page, []);
+  await fetch(url + '__control?reset=1&fail=/api/confirmation:99&fail=/api/placement/items:99');
+  await boton(page, 'Mi camino').click();
+  await page.getByRole('button', { name: /^Ponme a prueba: / }).first().click();
+  await ver(boton(page, 'Reintentar comprobación'));
+  await ver(boton(page, 'Ver la lección'));
+  await boton(page, 'Dejar la prueba').last().click();
+  await ver(boton(page, 'Empezar · unos 5 minutos').or(boton(page, 'Continuar')));
+  await boton(page, 'Mi camino').click();
+  await boton(page, 'Comprobar qué ya sé: Preparación de la pieza').click();
+  await ver(boton(page, 'Reintentar'));
+  await boton(page, 'Dejar la comprobación').click();
+  await ver(page.getByText('Resultado del diagnóstico · Preparación de la pieza'));
+  const e = await estado(page);
+  assert.equal(e.placement.status, 'done');
+  assert.ok(!e.events.some(x => x.type === 'PLACEMENT_SKIP'));
+  assert.deepEqual(errores, []);
+  await fetch(url + '__control?reset=1');
+  await ctx.close();
+}
+
 async function intensivo(browser, url) {
   const { ctx, page } = await abrir(browser, url, 'Intensivo', await metaNueva(url));
   const errores = vigilar(page, []);
@@ -231,7 +255,7 @@ async function main() {
   const url = await startServer();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   try {
-    for (const caso of [pruebaPorArea, pruebaSuperada, pruebaFallida, intensivo]) {
+    for (const caso of [pruebaPorArea, pruebaSuperada, pruebaFallida, sinProveedor, intensivo]) {
       try { await caso(browser, url); } catch (e) { e.message = caso.name + ': ' + e.message; if (process.env.DEPURA) for (const c of browser.contexts()) for (const p of c.pages()) console.error(await p.locator('body').innerText()); throw e; }
     }
     console.log('browser_avanzar: OK');

@@ -8,6 +8,7 @@ Que quien ya sabe parte de la meta no la recorra tema por tema, y que se pueda e
 - «Comprobar qué ya sé: …» en Mi camino. En un área sin abrir, «Ya la conozco: abrir y comprobar» la abre primero.
 - Al estrenar un área (no la primera), Hoy lo ofrece una sola vez (`goal.area_probe_seen`).
 - Los prerrequisitos de otra área deducidos como sabidos también se saltan, como en el diagnóstico inicial, y quedan con repaso programado.
+- Se puede dejar desde la primera pregunta. Quien eligió empezar desde el principio lo conserva (`placement.from_start`).
 - Ubicar no es dominio: crea `PLACEMENT_SKIP`, nunca cobertura.
 
 ## 2. «Ponme a prueba»
@@ -15,8 +16,9 @@ Que quien ya sabe parte de la meta no la recorra tema por tema, y que se pueda e
 - Evidencia normal e independiente: dos aciertos por dimensión y, tras dos respuestas abiertas, el problema escrito que ya exige `open_answer_trust_v1`. Se intenta una vez por prueba.
 - Cualquier fallo, «No sé» o problema escrito fallado lleva a la lección del mismo tema; no abre una reparación larga.
 - Superada = evidencia suficiente; sigue faltando el acierto de otro día. Si el tema no admite problema escrito, termina «por confirmar».
+- Se puede dejar en cualquier momento, también si la pregunta no llega; el tema queda como estaba. Sin ningún acierto, al terminar lleva a la lección.
 - Está en la pregunta inicial de un tema, en «⋯» durante la lección y en Mi camino para temas sin estudiar.
-- Eventos: `QUICK_TEST_STARTED`, `QUICK_TEST_ENDED` (`passed`, `pending`, `teach`). No son evidencia.
+- Eventos: `QUICK_TEST_STARTED`, `QUICK_TEST_ENDED` (`passed`, `pending`, `teach`, `left`). No son evidencia.
 
 ## 3. Sesión intensiva
 - «Intensivo · unos 20 min» en Hoy, solo si no hay un plan a medias. Vale para ese día (`goal.daily.intensive`).

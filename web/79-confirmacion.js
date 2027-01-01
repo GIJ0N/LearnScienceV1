@@ -64,8 +64,8 @@ async function confirmationView(box,goal,node){
    if(goal!==g()||s.mode!=='CONFIRMATION'||s.confirmation!==c)return;
    c.question=acceptConfirmation(goal,node.id,response.question,target,{band:PRACTICE_BANDS.includes(response.difficulty_band)?response.difficulty_band:decision.band,reason:decision.reason});c.target_dimension=target;generated=true;save();renderAt(at)
   });
-  if(!ran){markViewPending(goal,node.id);loading.textContent='Hay otra acción en curso; la comprobación se prepara en cuanto termine.';return}
-  if(!generated){loading.textContent='No se pudo preparar una comprobación válida. Tu evidencia se conserva.';box.append(B('Reintentar comprobación',()=>render(),true))}return
+  if(!ran){markViewPending(goal,node.id);loading.textContent='Hay otra acción en curso; la comprobación se prepara en cuanto termine.';if(test)quickTestExits(box,goal,node.id);return}
+  if(!generated){loading.textContent='No se pudo preparar una comprobación válida. Tu evidencia se conserva.';box.append(B('Reintentar comprobación',()=>render(),true));if(test)quickTestExits(box,goal,node.id)}return
  }
  renderQuestion(box,c.question,node.id,'CONFIRMATION','evidence_confirmation');
  if(test)box.append(B('No sé; enséñamelo',()=>quickTestToTeach(goal,node.id),true))

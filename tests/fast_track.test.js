@@ -63,11 +63,31 @@ assert.equal(p.quickTestTarget(g, id), 'direct_application', 'no repite una dime
 // Sin problema escrito posible, la prueba termina por confirmar: nunca da el tema por aprendido.
 give(g, ok(id, 'direct_application')); give(g, ok(id, 'direct_application'));
 g.events.push({ type: 'ANCHOR_UNAVAILABLE', node_id: id, at: NOW });
-g.session = { ...g.session, mode: 'CONFIRMATION', node: id, confirmation: { node_id: id, attempts: 4, purpose: 'test', question: null } };
+g.session = { ...g.session, mode: 'CONFIRMATION', node: id, confirmation: { node_id: id, attempts: 4, purpose: 'test', question: null, started_at: NOW - 100000 } };
 let box = element();
 assert.equal(p.quickTestStep(box, g, g.nodes[0]), true);
 assert.match(all(box), /Prueba terminada/); assert.doesNotMatch(all(box), /superada/i);
 assert.deepEqual(buttons(box), ['Seguir', 'Ver la lección']);
+
+// Seis respuestas inciertas, sin ningún acierto: no se dice «respondiste bien» ni se continúa; va a la lección.
+g = load(goalOf()); g.placement = { status: 'declined' };
+g.session = { ...g.session, mode: 'CONFIRMATION', node: id, confirmation: { node_id: id, attempts: 6, purpose: 'test', question: null, started_at: NOW - 100000 } };
+p.quickTestStep(element(), g, g.nodes[0]);
+assert.equal(g.session.mode, 'TEACH');
+assert.ok(!g.events.some(e => e.type === 'CURRICULUM_CONTINUED'));
+
+// Dejar la prueba: el tema queda como estaba y no se pierde el tema padre.
+g = load(goalOf()); g.placement = { status: 'declined' }; g.session.stack = ['area-1-n2'];
+p.startQuickTest(g, id);
+assert.deepEqual([g.session.confirmation.purpose, g.session.stack], ['test', ['area-1-n2']]);
+p.quickTestLeave(g);
+assert.deepEqual([g.session.mode, g.session.node, g.session.confirmation], ['DIAGNOSTIC', null, null]);
+assert.ok(!g.events.some(e => ['CURRICULUM_CONTINUED', 'EVIDENCE'].includes(e.type)));
+
+// Quien eligió «empezar desde el principio» no pierde esa elección al comprobar un área.
+g = load(goalOf()); g.start_level = 'cero'; g.placement = { status: 'declined' };
+p.startPlacement(g, 'area-2'); p.finishPlacement(g, 'learner_stopped', false);
+assert.deepEqual([g.placement.status, g.placement.from_start], ['done', true]);
 
 // Problema escrito fallado durante la prueba: a la lección, no a otra pregunta.
 g = load(goalOf()); g.placement = { status: 'declined' };

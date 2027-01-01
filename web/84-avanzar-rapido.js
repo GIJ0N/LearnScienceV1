@@ -36,7 +36,7 @@ function confirmationLimit(c){return c?.purpose==='test'?QUICK_TEST_MAX:MAX_CONF
 function startQuickTest(goal,id){
  if(!canQuickTest(goal,id)){note('Este tema no se puede poner a prueba ahora.',true);return false}
  const s=goal.session;clearTeachingFor(goal,s.node);setTodayLearnTopic(goal,id);
- Object.assign(s,{adaptive:{...(s.adaptive||{}),node_id:id,attempts:0},direct_prompts:[],ladder:{},short_fails:{},short_offer:null,visit_close:null,visit_at:now(),target_dimension:null,stack:[],tries:0});
+ Object.assign(s,{adaptive:{...(s.adaptive||{}),node_id:id,attempts:0},direct_prompts:[],ladder:{},short_fails:{},short_offer:null,visit_close:null,visit_at:now(),target_dimension:null,tries:0});
  goal.events.push({type:'QUICK_TEST_STARTED',node_id:id,at:now(),policy_version:FAST_VERSION});
  return startConfirmation(goal,id,'test')
 }
@@ -45,10 +45,13 @@ function quickTestToTeach(goal,id){goal.session.confirmation=null;goal.session.t
 function probeToTest(goal,id){return intensiveToday(goal)&&canQuickTest(goal,id)&&startQuickTest(goal,id)}
 function quickTestFailed(event,result){return isLearningFailure(event)||(event.result==='UNKNOWN'&&result?.error_type==='lack_of_exposure')}
 function quickTestEnd(goal,id,outcome){
- goal.events.push({type:'QUICK_TEST_ENDED',node_id:id,outcome,at:now(),policy_version:FAST_VERSION});dailyLearnEnd(goal,'closed');
+ const late=!dailyToday(goal)&&dailyEndedAtMidnight(goal);goal.events.push({type:'QUICK_TEST_ENDED',node_id:id,outcome,at:now(),policy_version:FAST_VERSION});if(dailyToday(goal))dailyLearnEnd(goal,'closed');
  const next=()=>{if(outcome==='pending')continuePending(goal);else if(awaitingDelayed(goal,id)){schedule(goal,id,lastEvidenceEvent(goal),pendingReviewDimension(goal,id));finishAwaitingDelayed(goal,id)}else finishPractice(goal,id)};
- goal.session.stack=[];next()
+ next();if(late){page='session_close';save();render()}// empezada antes de medianoche: termina en su cierre, no abre otro tema
 }
+// Salir sin terminar: el tema queda como estaba (ni aprendido ni «continuado»).
+function quickTestLeave(goal){const s=goal.session;goal.events.push({type:'QUICK_TEST_ENDED',node_id:s.node,outcome:'left',at:now(),policy_version:FAST_VERSION});s.confirmation=null;s.mode='DIAGNOSTIC';s.node=null;s.target_dimension=null;if(dailyToday(goal))dailyLearnEnd(goal,'left');page='dashboard';save();render();return true}
+function quickTestExits(box,goal,id){box.append(B('Ver la lección',()=>quickTestToTeach(goal,id),true),B('Dejar la prueba',()=>quickTestLeave(goal),true))}
 // Pinta el estado de la prueba. Devuelve true si no toca generar otra pregunta.
 function quickTestStep(box,goal,node){
  const c=goal.session.confirmation,id=node.id;c.started_at=c.started_at||now();
@@ -57,7 +60,9 @@ function quickTestStep(box,goal,node){
  if(settled(goal,id)){box.append(E('h3','Prueba superada ✓'),E('p',verified(goal,id)?'Lo resolviste sin ayuda. No necesitas la lección.':'Lo resolviste sin ayuda y no necesitas la lección. Falta confirmarlo otro día.'),B('Seguir',()=>quickTestEnd(goal,id,'passed')));return true}
  // Un solo intento de problema escrito por prueba: se corrige en el servidor sin modelo y sostiene las respuestas abiertas.
  if(!c.written_tried&&!goal.production&&!anchorCooling(goal,id)&&!anchorUnavailableEvent(goal,id)){const need=anchorNeed(goal,id);if(need){c.written_tried=true;startProduction(goal,{node_id:id,purpose:'anchor',source_attempt_id:need});render();return true}}
- if(c.attempts>=QUICK_TEST_MAX||!quickTestTarget(goal,id)){box.append(E('h3','Prueba terminada'),E('p','Respondiste bien, pero todavía falta evidencia para darlo por aprendido. Queda por confirmar en los repasos y puedes seguir con la ruta.'),B('Seguir',()=>quickTestEnd(goal,id,'pending')),B('Ver la lección',()=>quickTestToTeach(goal,id),true));return true}
+ if(c.attempts>=QUICK_TEST_MAX||!quickTestTarget(goal,id)){
+  if(!(goal.events||[]).some(e=>e&&e.type==='EVIDENCE'&&e.node_id===id&&Number(e.timestamp)>=c.started_at&&resultStatus(e.result??e.status)==='CORRECT')){quickTestToTeach(goal,id);return true}// sin ningún acierto no hay nada que confirmar
+  box.append(E('h3','Prueba terminada'),E('p','Todavía falta evidencia para darlo por aprendido. Queda por confirmar en los repasos y puedes seguir con la ruta.'),B('Seguir',()=>quickTestEnd(goal,id,'pending')),B('Ver la lección',()=>quickTestToTeach(goal,id),true));return true}
  box.append(E('small','Ponme a prueba: sin explicación previa. Si algo falla, te lo enseño.'));return false
 }
 // ----- Sesión intensiva -----

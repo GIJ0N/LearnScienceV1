@@ -47,7 +47,7 @@ function dashboard(){
  if(quota.primary)primary=quota.primary;
  if(quota.line)card.append(E('p',quota.line));
  if(primary)card.append(primary);
- const probe=!dayDone&&!hoyInProgress(goal)&&!quota.line&&!offered&&!activeRepair&&!blockedByOther&&topic?areaProbeOffer(goal,topic.id):null;if(probe)card.append(probe);
+ const probe=!dayDone&&!quota.line&&!offered&&!activeRepair&&!blockedByOther&&topic?areaProbeOffer(goal,topic.id):null;if(probe)card.append(probe);
  const resume=missionResumeButton(goal,now());if(resume&&!tarjetaMision)card.append(resume);
  if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;
@@ -124,6 +124,7 @@ function studyMenu(goal,act=null){
  // «Esto está mal» toma el tipo de la actividad abierta (pregunta, lección…): reportButton lo sustituye.
  menu.report=(...xs)=>{report.replaceChildren(...xs)};
  if(act&&PRACTICE_ACTIVITY_KINDS.has(act.kind))menu.put(B('Salir de la práctica',()=>{save();page='dashboard';render()},true));
+ else if(goal.session?.confirmation?.purpose==='test'&&goal.session.mode==='CONFIRMATION'&&!topContext(goal))menu.put(B('Dejar la prueba',()=>quickTestLeave(goal),true));
  else if(goal.session?.node&&!topContext(goal)&&goal.session.mode!=='CONFIRMATION')menu.put(B('Dejar este tema por ahora',()=>continuePending(goal),true));
  menu.report(...studyReportButton(goal,act));
  return menu
