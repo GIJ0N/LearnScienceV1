@@ -56,6 +56,8 @@ LIMITS = {
     "web/78-registro-reparacion.js": 52911,
     "web/79-confirmacion.js": 40960,
     "web/80-tutor-ruta.js": 55904,
+    # fast_track_v1: parte nueva (mínimo 40 KB).
+    "web/84-avanzar-rapido.js": 40960,
     "web/85-sesion-diaria.js": 40960,
     "web/88-hoy-camino.js": 40960,
     "web/87-motivacion.js": 51986,

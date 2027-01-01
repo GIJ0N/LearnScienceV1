@@ -16,9 +16,9 @@ function confirmationPrompts(goal,id){
  const lesson=goal.lessons?.[id]||{},node=goal.nodes.find(n=>n.id===id);
  return [...new Set([node?.probe?.prompt,...['check','guided','independent','integration'].map(key=>lesson[key]?.prompt),...(goal.events||[]).filter(e=>e.type==='EVIDENCE'&&e.node_id===id).map(e=>e.question?.prompt)].filter(Boolean))]
 }
-function startConfirmation(goal,id){
+function startConfirmation(goal,id,purpose=null){
  if(topContext(goal)){note('Primero termina o abandona la reparación que ya está abierta.',true);return false}
- goal.session.node=id;goal.session.mode='CONFIRMATION';goal.session.confirmation={node_id:id,attempts:0,question:null,target_dimension:null};goal.session.hints=0;goal.session.hint_level_max=null;
+ goal.session.node=id;goal.session.mode='CONFIRMATION';goal.session.confirmation={node_id:id,attempts:0,question:null,target_dimension:null,...(purpose?{purpose}:{})};goal.session.hints=0;goal.session.hint_level_max=null;
  save();page='session';render();return true
 }
 // Cierre de INTEGRATE con confirmación diferida pendiente: no escribe CURRICULUM_CONTINUED, para que el selector lo reofrezca otro día.
@@ -38,6 +38,7 @@ function acceptConfirmation(goal,id,question,target,difficulty=null){
 async function confirmationView(box,goal,node){
  let pending=pendingEvidenceDimensions(goal,node.id),s=goal.session,c=s.confirmation;
  if(!c||c.node_id!==node.id)c=s.confirmation={node_id:node.id,attempts:0,question:null,target_dimension:null};
+ const test=c.purpose==='test';if(test){if(quickTestStep(box,goal,node))return}else{
  box.append(E('p','Un acierto no basta: buscamos dos respuestas independientes en preguntas distintas por dimensión. Es evidencia inicial, no certificación de expertise.'),X('p','Pendiente: '+(pending.map(d=>d.name||d.id).join(', ')||'ninguna dimensión')));
  box.append(B('Continuar la ruta con pendientes visibles',()=>{closureFromPractice(goal,node.id,'continued',lastEvidenceEvent(goal));finishPractice(goal,node.id)},true),B('Volver a aprender esta habilidad',()=>{delete goal.lessons[node.id];s.confirmation=null;s.mode='TEACH';save();render()},true));
  if(c.purpose==='delayed'){
@@ -52,10 +53,11 @@ async function confirmationView(box,goal,node){
  if(c.purpose==='challenge'&&c.attempts>=1){box.append(E('p','Desafío terminado. Puedes continuar; este intento no certifica transferencia ni expertise.'));return}
  if(!pending.length&&c.purpose!=='challenge'){box.append(E('p','La evidencia inicial requerida ya es suficiente. Los repasos y la transferencia se comprueban por separado.'));return}
  if(c.attempts>=MAX_CONFIRMATIONS_PER_VISIT){box.append(E('p','Terminamos las tres comprobaciones de esta visita. Puedes continuar y volver desde la cobertura, sin marcar dominio.'),B('Continuar',()=>dailyTurn(goal,()=>continuePending(goal)),true));return}
- const target=c.purpose==='challenge'?c.target_dimension:confirmationTarget(goal,node.id);
+ }
+ const target=test?quickTestTarget(goal,node.id):c.purpose==='challenge'?c.target_dimension:confirmationTarget(goal,node.id);
  if(!target){box.append(E('p','Lo pendiente requiere un repaso diferido o una evaluación de transferencia. Puedes continuar; no se acredita por repetir ahora.'));return}
  if(!c.question||c.target_dimension!==target){
-  const loading=box.appendChild(E('p','Preparando una comprobación independiente…'));let generated=false;
+  const loading=box.appendChild(E('p',test?'Preparando una pregunta…':'Preparando una comprobación independiente…'));let generated=false;
   const at=viewKey(),ran=await task('Preparando evidencia adicional…',async()=>{
    const decision=practiceBand(goal,node.id,c.purpose==='challenge'?'challenge':'confirmation'),response=await api('/api/confirmation',confirmationPayload(goal,node,target,decision.band));
    // A paused or changed session must not accept a late generation response.
@@ -65,5 +67,6 @@ async function confirmationView(box,goal,node){
   if(!ran){markViewPending(goal,node.id);loading.textContent='Hay otra acción en curso; la comprobación se prepara en cuanto termine.';return}
   if(!generated){loading.textContent='No se pudo preparar una comprobación válida. Tu evidencia se conserva.';box.append(B('Reintentar comprobación',()=>render(),true))}return
  }
- renderQuestion(box,c.question,node.id,'CONFIRMATION','evidence_confirmation')
+ renderQuestion(box,c.question,node.id,'CONFIRMATION','evidence_confirmation');
+ if(test)box.append(B('No sé; enséñamelo',()=>quickTestToTeach(goal,node.id),true))
 }

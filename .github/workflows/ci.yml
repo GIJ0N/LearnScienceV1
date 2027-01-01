@@ -50,6 +50,7 @@ jobs:
           node tests/qa_round4.test.js
           python tests/qa_round4_backend.test.py
           node tests/usage_report.test.js
+          node tests/fast_track.test.js
           node tests/confianza_medicion.test.js
           python tests/confianza_medicion.test.py
           python tests/reported_items_backend.test.py
@@ -319,6 +320,8 @@ jobs:
 
       - name: Test that a slow review does not offer the empty-screen exit
         run: node tests/browser_repaso_lento.test.js
+      - name: Avanzar rápido en navegador
+        run: node tests/browser_avanzar.test.js
 
       - name: Check that app.js is built from web parts
         run: |

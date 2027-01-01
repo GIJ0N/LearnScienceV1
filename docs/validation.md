@@ -45,6 +45,7 @@ python tests/qa_round3_backend.test.py
 node tests/qa_round4.test.js
 python tests/qa_round4_backend.test.py
 node tests/usage_report.test.js
+node tests/fast_track.test.js
 node tests/confianza_medicion.test.js
 python tests/confianza_medicion.test.py
 python tests/reported_items_backend.test.py
@@ -268,6 +269,10 @@ modifica y el resultado no demuestra retención humana.
 
 ## Ronda QA 1 (`fix/qa-round-1`)
 Corrige lo hallado en la prueba real con Gemini: `maxOutputTokens` con margen para tokens de razonamiento (causa del `MAX_TOKENS`); la lección por pasos que falla ya no se desactiva para siempre (aviso visible y botón para reintentar); el diagnóstico solo deduce prerrequisitos con ≥2 aciertos directos y termina en una pantalla de resultados; las áreas muestran ✓ solo con verificación y ≈ si se saltaron por diagnóstico; la etiqueta experta pasa a «Iniciando» con avance parcial; el prompt exige español correcto y ejemplos exactos. `node tests/qa_round1.test.js` cubre lo verificable sin proveedor real. No sustituye una segunda prueba en el navegador ni una revisión semántica de las preguntas.
+
+## Avanzar más rápido (`fast_track_v1`)
+
+`node tests/fast_track.test.js` (reglas) y `node tests/browser_avanzar.test.js` (Chromium, 390×844, proveedor simulado): prueba limitada a un área, también sin abrir; «Ponme a prueba» superada sin generar lección, fallida, con «No sé», sin problema escrito disponible y con el problema escrito fallado; y sesión intensiva. Ninguna concede dominio. Diseño en `docs/fast_track_v1.md`.
 
 ## Confianza y medición
 
