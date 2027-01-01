@@ -160,7 +160,7 @@ def make_placement_items(data):
     else:
       raise ValueError(failure)
     core.memory().save_placement_items(profile_id,goal_id,validated)
-    return {'schema_version':PLACEMENT_VERSION,'items':[p for p,_ in validated]}
+    return {'schema_version':PLACEMENT_VERSION,'items':[p for p,_ in validated],'content_check':{'checked':audit['checked']}}
 
 
 def validated_placement_production(raw,allowed):

@@ -217,7 +217,7 @@ class DepthProfiles(unittest.TestCase):
         nodes = self.nodes()
         with patch.object(app, 'gemini', return_value=nodes) as g:
             app.expand_map({'goal': 'Entender barcos', 'area_id': 'area-2', 'areas': areas, 'existing_nodes': [], 'depth': 'profesional'})
-        self.assertIn('nivel profesional', g.call_args[0][0])
+        self.assertIn('nivel profesional', g.call_args_list[0][0][0])
 
 
 if __name__ == '__main__':

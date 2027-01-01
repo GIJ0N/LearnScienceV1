@@ -57,7 +57,7 @@ body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inse
 @media(max-width:820px){.app-nav{top:calc(7px + env(safe-area-inset-top,0px))}}
 @media(max-width:640px){main{padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:600px){button,.nav-button,.nav-toggle,summary,.box a,.app-nav a,.reminders-panel label{min-height:44px;min-width:44px}.box a,.app-nav a{display:inline-flex;align-items:center}input,textarea,select,.reminder-link input,.network-toolbar input{font-size:16px}}
-.policy-notice{margin:14px 0;padding:14px 16px;border:1px solid var(--sun);border-left:6px solid var(--sun);border-radius:14px;background:var(--surface);color:var(--ink)}.policy-notice p{margin:.3rem 0;max-width:68ch}
+.policy-notice{margin:14px 0;padding:14px 16px;border:1px solid var(--sun);border-left:6px solid var(--sun);border-radius:14px;background:var(--surface);color:var(--ink)}.policy-notice p{margin:.3rem 0;max-width:68ch;color:var(--ink)}
 .transfer-offer{margin:10px 0;padding:12px 14px;border:1px dashed var(--line);border-radius:14px;background:var(--unknown-bg);color:var(--ink)}
 .transfer-offer p{margin:.3rem 0;max-width:68ch}
 .closure{margin:14px 0;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink)}.closure h3{margin:0 0 .5rem}.closure-ideas{margin:0 0 12px;padding-left:1.7em}.closure-ideas li{max-width:68ch;margin:.4rem 0;padding-left:.3em}.closure-ideas li::marker{font-family:var(--font-title);font-weight:700;color:var(--go-deep)}.closure-chain{margin:12px 0;padding:10px 12px;border:1px solid var(--info);border-radius:14px;max-width:68ch}.closure-chain p{margin:.2rem 0}.closure-chain>div{margin:6px 0;padding:8px 10px;border:1px solid var(--info);border-radius:12px;background:var(--unknown-bg)}.closure-chain>span{display:block;text-align:center;color:var(--info);font-weight:700;line-height:1.4}.closure-links,.closure-explain{margin:12px 0;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--unknown-bg)}.closure-links summary,.closure-explain summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.closure-links p,.closure-explain p{max-width:68ch}.closure-explain textarea{max-width:68ch}.closure small{display:block;color:var(--muted);margin-top:10px}
@@ -78,7 +78,7 @@ main{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 .nav-toggle{display:none!important}
 .safety-foot{margin:18px 0 0;font-size:.85em;color:var(--muted)}
 .ai-mark{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font-size:.75em;font-weight:700;border:1px solid var(--line);color:var(--muted)}
-.ai-note{display:none}
+.ai-note{display:none}.unchecked-note{margin:6px 0 10px;font-size:.85em;color:var(--muted)}
 .option-card,.verdict{transition:background-color .2s ease,border-color .2s ease,color .2s ease}
 .waiting{animation:waitPulse 1.6s ease-in-out infinite}
 @keyframes waitPulse{0%,100%{opacity:1}50%{opacity:.55}}

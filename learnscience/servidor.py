@@ -34,9 +34,10 @@ def _save_profile(data):
 ROUTES['/api/profile/save'] = _save_profile
 
 def _calls_today():
-    # Mismo candado que el resto de escrituras del contador (core.LOCK): la lectura no ve un valor a medio actualizar.
-    with core.LOCK:
-        return core.CALLS[date.today().isoformat()]
+    # Lo registrado en la base sobrevive al reinicio del servidor; si la base no responde, cuenta la memoria del proceso.
+    try:return core.calls_used_today()
+    except Exception:
+        with core.LOCK:return core.CALLS[date.today().isoformat()]
 
 SEND_TIMEOUT = 300
 BODY_TIMEOUT = 120

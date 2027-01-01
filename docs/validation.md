@@ -45,6 +45,8 @@ python tests/qa_round3_backend.test.py
 node tests/qa_round4.test.js
 python tests/qa_round4_backend.test.py
 node tests/usage_report.test.js
+node tests/confianza_medicion.test.js
+python tests/confianza_medicion.test.py
 python tests/reported_items_backend.test.py
 node tests/reported_items.test.js
 python tests/local_confirmation_backend.test.py
@@ -266,6 +268,10 @@ modifica y el resultado no demuestra retención humana.
 
 ## Ronda QA 1 (`fix/qa-round-1`)
 Corrige lo hallado en la prueba real con Gemini: `maxOutputTokens` con margen para tokens de razonamiento (causa del `MAX_TOKENS`); la lección por pasos que falla ya no se desactiva para siempre (aviso visible y botón para reintentar); el diagnóstico solo deduce prerrequisitos con ≥2 aciertos directos y termina en una pantalla de resultados; las áreas muestran ✓ solo con verificación y ≈ si se saltaron por diagnóstico; la etiqueta experta pasa a «Iniciando» con avance parcial; el prompt exige español correcto y ejemplos exactos. `node tests/qa_round1.test.js` cubre lo verificable sin proveedor real. No sustituye una segunda prueba en el navegador ni una revisión semántica de las preguntas.
+
+## Confianza y medición
+
+`python tests/confianza_medicion.test.py` y `node tests/confianza_medicion.test.js` cubren: auditoría de los temas del mapa (limpia, corregida, con dudas que persisten, corrección peor o fallida, sin auditor) y de las preguntas de repaso; el cierre de un caso no envía texto copiado de una misión en preguntas ni respuestas; `/api/health` cuenta las llamadas de hoy tras reiniciar; tiempo por tema (pausas, diagnóstico, ayuda y registros sin fecha) y avisos «Sin revisar». Proveedor simulado: no miden si Gemini real detecta errores.
 
 ## Contenido confiable (`content_trust_v1`)
 `python tests/content_trust_backend.test.py` y `node tests/content_trust.test.js` cubren: auditoría de contenido que falla abierta y se marca como no verificada; una regeneración de la lección con los errores detectados y descarte si la segunda también falla; descarte solo de las preguntas señaladas del diagnóstico; pistas por pregunta en 3 niveles que nunca revelan la clave; reportes «Esto está mal» guardados y borrados en cascada; profundidad del mapa (curiosidad, sólido, profesional, experto) en ambos prompts; guardados agrupados con el último estado; etiquetas traducidas. Usan respuestas controladas con `CONTENT_VERIFY` activado solo en esta prueba. No miden si la auditoría de Gemini real detecta errores de física: eso necesita la segunda prueba QA con temas distintos.
