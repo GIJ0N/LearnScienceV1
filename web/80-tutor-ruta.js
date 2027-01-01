@@ -71,7 +71,7 @@ function chooseNext(goal,options={}){
   s.mode='CONFIRMATION';s.confirmation={node_id:s.node,attempts:0,question:null,target_dimension:decision.target_dimension,purpose:decision.purpose==='delayed'?'delayed':decision.action==='CHALLENGE'?'challenge':'confirmation'};
   if(decision.action==='CHALLENGE')s.adaptive.challenged=[...new Set([...s.adaptive.challenged,s.node])];
  }else if(decision.action==='REVIEW'){s.mode='REVIEW';s.adaptive.reviews+=1}
- else if(decision.action==='INTRODUCE')s.mode=goal.start_level==='cero'&&goal.placement?.status==='declined'?'TEACH':'DIAGNOSTIC';
+ else if(decision.action==='INTRODUCE')s.mode=goal.start_level==='cero'&&(goal.placement?.status==='declined'||goal.placement?.from_start===true)?'TEACH':'DIAGNOSTIC';
  else {s.mode=decision.action==='SCAFFOLD'?'GUIDED':'TEACH';if(['REPAIR','PREREQUISITE'].includes(decision.action))delete goal.lessons[s.node]}
  save();page='session';render();return decision
 }

@@ -47,6 +47,7 @@ function dashboard(){
  if(quota.primary)primary=quota.primary;
  if(quota.line)card.append(E('p',quota.line));
  if(primary)card.append(primary);
+ const probe=!dayDone&&!quota.line&&!offered&&!activeRepair&&!blockedByOther&&topic?areaProbeOffer(goal,topic.id):null;if(probe)card.append(probe);
  const resume=missionResumeButton(goal,now());if(resume&&!tarjetaMision)card.append(resume);
  if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;
@@ -55,9 +56,10 @@ function dashboard(){
  card.append(way);
  const links=E('div');links.className='hoy-links';
  // Lote 2e 15 c: sin cuota, el botón principal de arriba ya dice lo que hay; este enlace no llevaría a nada.
- if(!activeRepair&&!blockedByOther&&!offered&&!quota.line)links.append(B('Tengo prisa',()=>briefStart(goal),true));
+ if(!activeRepair&&!blockedByOther&&!offered&&!quota.line){links.append(B('Tengo prisa',()=>briefStart(goal),true));if(intensiveOffered(goal)&&(dayDone||!hoyInProgress(goal)))links.append(intensiveButton(goal))}
  if(CASE_RECOMMENDED_PROFILES.includes(domainProfileOf(goal)))links.append(B('Registrar un caso',()=>caseQuickGoto(goal.id),true));// Lote 3d 7: siempre el caso rápido; «Completar» lleva al largo
  if(links.children.length)card.append(links);
+ if(Array.from(links.children).some(x=>x.textContent.startsWith('Intensivo'))){const t=intensiveQuotaText(briefInfo[goal.id]?.calls_left);if(t)card.append(E('small',t))}
  app.append(card);
  const notice=policyNoticeView(goal);if(notice)app.append(notice);app.append(safetyFoot());
 }
@@ -74,7 +76,7 @@ function caminoView(){
  if(goalAreas(goal).length)renderAreas(block('Áreas de la meta'),goal);
  renderEvidenceMap(block('Mapa de habilidades y evidencia'),goal);
  let list=block('Cobertura del objetivo');
- for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>focusTopic(goal,n.id),true));if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}
+ for(let n of relevant(goal)){let c=coverageOf(goal,n.id),progress=deriveCoverage(c,{events:goal.events||[]}),mark=progress.mastered?'✓':progress.status==='UNKNOWN'?'○':'→';list.append(E('p',`${mark} ${n.name} · ${coverageLabel(progress.status)} · ${progress.dimensions.filter(d=>d.required).map(d=>humanLabel(d.name||d.id)+': '+coverageLabel(d.status)).join(', ')} · ${n.outcome}`));if(!activeRepair&&!blockedByOther){list.append(B('Retomar habilidad: '+n.name,()=>focusTopic(goal,n.id),true));if(canQuickTest(goal,n.id)&&!lastExposure(goal,n.id))list.append(B('Ponme a prueba: '+n.name,()=>startQuickTest(goal,n.id),true));else if(canOfferEvidenceCheck(goal,n.id))list.append(B('Comprobar evidencia: '+n.name,()=>startConfirmation(goal,n.id),true));let offer=anchorOffer(goal,n.id);if(offer)list.append(offer);let tOffer=transferOffer(goal,n.id);if(tOffer)list.append(tOffer)}}
  if(!blockedByOther&&goal.reviews.length)schedulePanel(block('Calendario de repasos'),goal);
  if(!blockedByOther&&dailyToday(goal))dailyPanel(block('Sesión de hoy'),goal);
  {const prog=block('Progreso');prog.append(E('p','Tu nivel y el informe de lo que has demostrado, cada uno en su pantalla.'),B('Nivel experto',()=>{page='expert';render()},true),B('Informe',()=>{page='report';render()},true));
@@ -122,6 +124,7 @@ function studyMenu(goal,act=null){
  // «Esto está mal» toma el tipo de la actividad abierta (pregunta, lección…): reportButton lo sustituye.
  menu.report=(...xs)=>{report.replaceChildren(...xs)};
  if(act&&PRACTICE_ACTIVITY_KINDS.has(act.kind))menu.put(B('Salir de la práctica',()=>{save();page='dashboard';render()},true));
+ else if(goal.session?.confirmation?.purpose==='test'&&goal.session.mode==='CONFIRMATION'&&!topContext(goal))menu.put(B('Dejar la prueba',()=>quickTestLeave(goal),true));
  else if(goal.session?.node&&!topContext(goal)&&goal.session.mode!=='CONFIRMATION')menu.put(B('Dejar este tema por ahora',()=>continuePending(goal),true));
  menu.report(...studyReportButton(goal,act));
  return menu
