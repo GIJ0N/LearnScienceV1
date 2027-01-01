@@ -75,6 +75,30 @@ assert.equal(p.curriculumContinued(g, 'b'), true, 'estudiarlo y continuar despu�
 g = goalOf(['a', 'b']); g.placement = { ...g.placement, finished_at: AT + 1000, summary: { a: 'held', b: 'gap' } };
 assert.deepEqual([p.placementSkipped(g, 'a'), p.placementSkipped(g, 'b')], [true, false]);
 
+assert.ok(p.startPlacement(g, 'area-1') && p.finishPlacement(g, 'learner_stopped', false));
+assert.equal(p.curriculumContinued(g, 'b'), false, 'el fallo antiguo sobrevive a otra prueba que se abandona');
+assert.ok(names(p.placementSummary(g).learn).includes('b'));
+
+// El selector de la siguiente actividad también respeta el retiro.
+g = goalOf(); g.events.push({ type: 'CURRICULUM_CONTINUED', node_id: 'a', at: AT });
+p.startPlacement(g, 'area-1'); answer(g, 'a', 'MISCONCEPTION'); p.finishPlacement(g, 'resolved', false);
+assert.equal(p.selectTutorAction(g, Date.now(), {}).node_id, 'a');
+
+// Fallado mientras un repaso de prerrequisito tenía el salto en pausa: el salto no revive al cerrarse ese repaso.
+g = goalOf(['b']); const repaso = { type: 'PREREQUISITE_REVIEW', proposal_id: 'x', source_node_id: 'c', prerequisite_node_id: 'b', at: AT };
+g.events.push(repaso); p.startPlacement(g, 'area-1'); answer(g, 'b', 'MISCONCEPTION'); p.finishPlacement(g, 'resolved', false);
+g.events = g.events.filter(e => e !== repaso);
+p.startPlacement(g, 'area-1'); p.finishPlacement(g, 'learner_stopped', false);
+assert.equal(p.curriculumContinued(g, 'b'), false);
+
+// Prueba que estaba a medias al actualizar: sin `placed_nodes` el resumen también coincide.
+g = goalOf(['a', 'b']); p.startPlacement(g, 'area-1'); delete g.placement.placed_nodes; p.finishPlacement(g, 'learner_stopped', false);
+assert.deepEqual([names(p.placementSummary(g).learn), names(p.placementSummary(g).placed)], [['c', 'd'], ['a', 'b']]);
+
+// Lo ya saltado no gasta las confirmaciones por escrito de lo que sí se pregunta.
+g = goalOf(['c', 'd']); p.startPlacement(g, 'area-1');
+assert.deepEqual(g.placement.production.node_ids, ['b']);
+
 assert.equal(p.placementHasUnknown(goalOf(IDS)), false, 'sin nada que preguntar no se ofrece el diagnóstico');
 assert.equal(p.placementHasUnknown(goalOf(['a'])), true);
 assert.ok(!g.events.some(e => e.type === 'EVIDENCE'));

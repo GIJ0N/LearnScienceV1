@@ -7,7 +7,7 @@ let briefState=null;
 const briefInfo={};
 function briefLoadInfo(goal){
  if(!goal)return;
- api('/api/brief/status',{goal_id:goal.id}).then(d=>{briefInfo[goal.id]={reserve:Number(d.reserve)||0,calls_left:Number(d.calls_left),can_refill:d.can_refill===true,at:now()};if(page==='dashboard')render()}).catch(()=>{briefInfo[goal.id]={reserve:0,calls_left:null,can_refill:false,at:now(),failed:true}});
+ api('/api/brief/status',{goal_id:goal.id}).then(d=>{briefInfo[goal.id]={reserve:Number(d.reserve)||0,calls_left:Number(d.calls_left),can_refill:d.can_refill===true,at:now()};if(page==='dashboard')render()}).catch(()=>{const old=briefInfo[goal.id];briefInfo[goal.id]=old&&!old.failed&&dailyDate(old.at)===dailyDate(now())?{...old,at:now(),loading:false}:{reserve:0,calls_left:null,can_refill:false,at:now(),failed:true}});
 }
 // Hoy: sin llamadas de hoy, el botón principal ofrece las preguntas rápidas o dice que vuelva mañana. Nunca muestra un error.
 // Lote 2e 13: el botón dice cuántas preguntas hay de verdad («1 pregunta rápida» si solo hay una).
