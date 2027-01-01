@@ -9,6 +9,8 @@ Que quien ya sabe parte de la meta no la recorra tema por tema, y que se pueda e
 - Al estrenar un área (no la primera), Hoy lo ofrece una sola vez (`goal.area_probe_seen`).
 - Los prerrequisitos de otra área deducidos como sabidos también se saltan, como en el diagnóstico inicial, y quedan con repaso programado.
 - Se puede dejar desde la primera pregunta. Quien eligió empezar desde el principio lo conserva (`placement.from_start`).
+- Repetir la prueba (por área o de toda la meta): los temas ya saltados no se vuelven a preguntar (`placement.placed_nodes`, estado `placed`), salvo que falle algo en lo que se apoyan.
+- Solo lo que se preguntó y se falló deja de estar saltado: `PLACEMENT_SKIP_REVOKED` anula los saltos y continuaciones anteriores de ese tema (no se borran) y retira su repaso si nunca se usó. Si la prueba termina sin preguntar un tema saltado, sigue saltado y con su repaso, aunque se haya fallado algo en lo que se apoya. El resumen y la ruta dicen lo mismo.
 - Ubicar no es dominio: crea `PLACEMENT_SKIP`, nunca cobertura.
 
 ## 2. «Ponme a prueba»
@@ -24,7 +26,7 @@ Que quien ya sabe parte de la meta no la recorra tema por tema, y que se pueda e
 - «Intensivo · unos 20 min» en Hoy, solo si no hay un plan a medias. Vale para ese día (`goal.daily.intensive`).
 - Hasta 4 repasos vencidos, práctica variada y de cálculo si hay (todos los días) y dos temas. Con poca cuota: un tema y sin práctica.
 - Acertar la pregunta inicial de un tema lleva a «Ponme a prueba» en vez de a la lección.
-- Suele gastar unas 40 llamadas; con menos de 40 restantes, Hoy lo avisa. El límite propio es `DAILY_CALL_LIMIT` (30 por defecto).
+- Suele gastar unas 40 llamadas; con menos de 40 restantes, Hoy lo avisa (la cuenta se vuelve a pedir al volver a Hoy, como mucho cada minuto). El límite propio es `DAILY_CALL_LIMIT` (30 por defecto).
 
 ## Reversión
 El código anterior ignora los campos y eventos nuevos. Una prueba a medias se vería como una comprobación normal.

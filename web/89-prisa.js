@@ -7,7 +7,7 @@ let briefState=null;
 const briefInfo={};
 function briefLoadInfo(goal){
  if(!goal)return;
- api('/api/brief/status',{goal_id:goal.id}).then(d=>{briefInfo[goal.id]={reserve:Number(d.reserve)||0,calls_left:Number(d.calls_left),can_refill:d.can_refill===true,at:now()};if(page==='dashboard')render()}).catch(()=>{briefInfo[goal.id]={reserve:0,calls_left:null,can_refill:false,at:now(),failed:true}});
+ api('/api/brief/status',{goal_id:goal.id}).then(d=>{briefInfo[goal.id]={reserve:Number(d.reserve)||0,calls_left:Number(d.calls_left),can_refill:d.can_refill===true,at:now()};if(page==='dashboard')render()}).catch(()=>{const old=briefInfo[goal.id];briefInfo[goal.id]=old&&!old.failed&&dailyDate(old.at)===dailyDate(now())?{...old,at:now(),loading:false}:{reserve:0,calls_left:null,can_refill:false,at:now(),failed:true}});
 }
 // Hoy: sin llamadas de hoy, el botón principal ofrece las preguntas rápidas o dice que vuelva mañana. Nunca muestra un error.
 // Lote 2e 13: el botón dice cuántas preguntas hay de verdad («1 pregunta rápida» si solo hay una).
@@ -16,7 +16,8 @@ function briefQuotaView(goal){
  const info=briefInfo[goal.id];
  if(info===undefined){briefInfo[goal.id]=null;briefLoadInfo(goal);return {}}
  // Lote 2f 6: la cuota y la reserva se piden de nuevo cuando cambia el día; la vista de hoy muestra el dato de hoy.
- if(info&&dailyDate(info.at)!==dailyDate(now())){briefLoadInfo(goal)}
+  // También tras un minuto: lo gastado al estudiar cambia la cuenta, y los avisos de cuota dependen de ella.
+ if(info&&!info.loading&&(dailyDate(info.at)!==dailyDate(now())||now()-info.at>60000)){info.loading=true;briefLoadInfo(goal)}
  if(!info||info.failed||!(info.calls_left===0))return {};
  if(info.reserve>=1)return {primary:B(briefLabel(Math.min(info.reserve,BRIEF_PICK_UI)),()=>briefStart(goal)),line:'Hoy ya se usó el límite gratis de la IA; mañana se renueva.',hidePrimary:false};
  return {line:'Por hoy ya no hay llamadas; vuelve mañana.',hidePrimary:true};

@@ -8,7 +8,7 @@ function noteTeachingExposure(goal,id,at){goal.events.push({type:'TEACHING_EXPOS
 function canOfferEvidenceCheck(goal,id){let c=(goal.coverage||[]).find(x=>x&&x.id===id);if(!c||settled(goal,id))return false;let r=deriveCoverage(c,{events:goal.events||[]});return r.total===0||r.done<r.total}
 // Una confirmación ya es posible en `at`: el próximo acierto tendría como referencia la última exposición y ya cumple el día y las 8 h.
 function delayedReady(goal,id,at=now()){const c=(goal?.coverage||[]).find(x=>x&&x.id===id);return Boolean(c)&&otherLocalDay(delayedReference(c,goal.events||[],at),at)}
-function curriculumContinued(goal,id){return placementSkipped(goal,id)||(goal.events||[]).some(event=>event.type==='CURRICULUM_CONTINUED'&&event.node_id===id)}
+function curriculumContinued(goal,id){return placementSkipped(goal,id)||(goal.events||[]).findLastIndex(event=>event.type==='CURRICULUM_CONTINUED'&&event.node_id===id)>skipRevokedAt(goal.events||[],id)}
 function readyToAdvance(goal,id){return verified(goal,id)||curriculumContinued(goal,id)||awaitingDelayed(goal,id)}
 function pendingEvidenceDimensions(goal,id){return coverageOf(goal,id).dimensions.filter(d=>d.required!==false&&!sufficient(d))}
 function confirmationTarget(goal,id){let pending=pendingEvidenceDimensions(goal,id).filter(d=>CONFIRMATION_KINDS[d.id]&&(d.id!=='memory'||independentSuccesses(d).length===0));return (pending.find(d=>independentSuccesses(d).length)||pending[0])?.id||null}

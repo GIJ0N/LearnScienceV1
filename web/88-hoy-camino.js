@@ -88,7 +88,7 @@ function practiceBox(goal){
  if(blockedByOther||activeRepair){box.append(E('p','Para proteger el contexto activo, las prácticas sueltas están disponibles después de pausar o cerrar la reparación.'));return box}
  const rq=reviewQueue(goal,now()),due=rq.ordered;
  if((goal.mixed&&goal.mixed.status&&goal.mixed.status!=='done')||(goal.beto&&goal.beto.status&&goal.beto.status!=='done')||(goal.production&&goal.production.status==='active'))box.append(B('Continuar la práctica en curso',()=>{page='session';render()}),E('small','Termina o sal de la práctica en curso para ver las demás (Encuentra el error, Beto, retos…).'));
- if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementPriorEvidence(goal).length<goal.nodes.length)box.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));
+ if(!PLACEMENT_ACTIVE_STATES.has(goal.placement?.status)&&placementHasUnknown(goal))box.append(B('Diagnosticar lo que ya sé',()=>{startPlacement(goal);page='session';render()},true));
  if(goal.criterion_draft?.activity)box.append(B(goal.criterion_draft.status==='EVALUATED'?'Ver resultado de criterios':'Continuar opción + explicación',()=>resumeCriterionActivity(goal)));
  if(compositionAvailable(goal))box.append(B('Práctica de composición',()=>{startMixed(goal,'composition');page='session';render()},true));
  if(mixedAvailable(goal))box.append(B('Práctica intercalada',()=>{startMixed(goal);page='session';render()},true));
