@@ -69,17 +69,18 @@ assert.equal(p.caseTurn(g, NOW).area_id, 'area-1');
 assert.deepEqual(p.casePickFor(g, g.areas[0]).sort(), ['area-1-n1', 'area-1-n2', 'area-1-n3']);
 worked(g, 'area-2-n1', NOW - DAY);
 assert.ok(!p.casePickFor(g, g.areas[0]).includes('area-2-n1'), 'con 3 temas propios no mezcla otra área');
-// en curso: una etapa cada dos días; en intensiva o con la ruta terminada, cada día
+// en curso: una etapa cada tres días; en intensiva, cada día
 g.expert_since = NOW; g.cases = [{ case_id: 'c1', title: 'T', status: 'ACTIVE', node_ids: ['area-1-n1', 'area-1-n2', 'area-1-n3'], stage_count: 3 }]; g.area_cases = [{ area_id: 'area-1', case_id: 'c1', at: NOW }];
 g.events.push({ type: 'EXPERT_STAGE_DONE', case_id: 'c1', at: NOW });
 assert.equal(p.caseTurn(g, NOW), null, 'una etapa por día');
-assert.equal(p.caseTurn(g, NOW + DAY), null);
+assert.equal(p.caseTurn(g, NOW + 2 * DAY), null);
 assert.equal(p.caseTurn(g, NOW + DAY, { intensive: true }).case_id, 'c1');
-assert.equal(p.caseTurn(g, NOW + 2 * DAY).case_id, 'c1', 'retoma el mismo caso');
+assert.equal(p.caseTurn(g, NOW + 3 * DAY).case_id, 'c1', 'retoma el mismo caso');
 // repasos vencidos: esperan su turno, pero el caso no queda fuera para siempre
-assert.equal(slot(g, NOW + 2 * DAY, 2), null);
-assert.equal(slot(g, NOW + 3 * DAY, 2).kind, 'case_stage');
-assert.equal('late' in slot(g, NOW + 3 * DAY, 2), false);
+assert.equal(slot(g, NOW + 4 * DAY, 2), null);
+assert.equal(slot(g, NOW + 5 * DAY, 2).kind, 'case_stage');
+assert.equal('late' in slot(g, NOW + 5 * DAY, 2), false);
+assert.equal(slot(g, NOW + 10 * DAY).kind, 'mission', 'la misión con 10 días de espera va antes que el caso');
 // terminado o abandonado: no se repite en esa área
 for (const status of ['FINISHED', 'ABANDONED']) { g.cases[0].status = status; assert.equal(p.areaHadCase(g, g.areas[0]), true); assert.equal(p.caseTurn(g, NOW + 9 * DAY), null, status); }
 // un caso hecho por su cuenta en Más también cuenta
@@ -100,15 +101,27 @@ for (const due of [0, 1, 2]) {
     for (const b of p.ensureDaily(g, NOW + d * DAY, {}).plan) if (b.kind in count) count[b.kind] += 1;
   }
   assert.ok(count.learn >= 30, `con ${due} repasos hay temas nuevos al menos la mitad de los días: ` + JSON.stringify(count));
-  assert.ok(count.case_stage >= 12 && count.mission >= 3, `con ${due} repasos llegan el caso y la misión: ` + JSON.stringify(count));
+  assert.ok(count.case_stage >= 9 && count.mission >= 3, `con ${due} repasos llegan el caso y la misión: ` + JSON.stringify(count));
 }
 // un caso pedido en «Más» sin área avanzada no desplaza la ruta; uno programado por Hoy sigue aunque el área baje
 g = load(goalOf()); worked(g, 'area-1-n1'); g.cases = [{ case_id: 'm', title: 'T', status: 'ACTIVE', node_ids: ['area-1-n1'] }];
 assert.equal(p.caseTurn(g, NOW), null);
 g.area_cases = [{ area_id: 'area-1', case_id: 'm', at: NOW }]; assert.equal(p.caseTurn(g, NOW).case_id, 'm');
 
+// «Hoy no» devuelve el repaso que se apartó
+g = ready(3); g.expert_since = NOW - 6 * DAY; g.reviews = [1, 2].map(i => ({ id: 'area-1-n' + i, due: NOW - DAY, step: 1, history: [], deferrals: [] }));
+p.ensureDaily(g, NOW, {}); assert.deepEqual(g.daily.plan.map(b => b.kind), ['review', 'case_stage']);
+g.daily.plan[0].status = 'done'; g.daily.index = 1; p.caseTodaySnooze(g);
+assert.deepEqual(g.daily.plan.map(b => b.kind), ['review', 'case_stage', 'review', 'learn']); assert.equal(g.daily.extra_due, 0);
+// el caso no tapa la práctica variada ni la misión: en 30 días de caso seguido quedan días pares e impares libres
+{ g = ready(3); g.expert_since = NOW; const free = [0, 0]; g.cases = [{ case_id: 'c', title: 'T', status: 'ACTIVE', node_ids: [] }]; g.area_cases = [{ area_id: 'area-1', case_id: 'c', at: NOW }];
+  for (let d = 0; d < 30; d++) { g.daily = null; const plan = p.ensureDaily(g, NOW + d * DAY, {}).plan; if (!plan.some(b => b.kind === 'case_stage')) free[d % 2] += 1; }
+  assert.ok(free[0] >= 7 && free[1] >= 7, JSON.stringify(free)); }
+
 // --- la misión ---
-g = ready(3); g.area_cases = [{ area_id: 'area-1', case_id: 'viejo', at: NOW - 9 * DAY }];
+g = ready(3); g.area_cases = [{ area_id: 'area-1', case_id: 'viejo', at: NOW - 9 * DAY }]; g.cases = [];
+assert.ok(p.caseTurn(g, NOW), 'un caso perdido al restaurar no deja al área sin el suyo');
+g.cases = [{ case_id: 'viejo', status: 'FINISHED', node_ids: [] }];
 const m = [0, 1].map(k => slot(g, NOW + k * DAY)).filter(Boolean);
 assert.equal(m.length, 1, 'días alternos: los otros son de práctica'); assert.equal(m[0].kind, 'mission');
 assert.ok(['area-1-n1', 'area-1-n2', 'area-1-n3'].includes(m[0].node_id));

@@ -139,10 +139,10 @@ async function casoEnHoy(browser, url) {
   assert.equal(e.events.filter(x => x.type === 'EXPERT_STAGE_DONE').every(x => x.creates_evidence === false), true);
   assert.equal(e.area_cases.length, 1);
   assert.ok(Number(e.racha) >= 1, 'el día de caso cuenta para la racha: ' + e.racha);
-  // Al día siguiente descansa; dos días después sigue con la etapa 2 sin crear otro caso.
+  // Los dos días siguientes descansa; al tercero sigue con la etapa 2 sin crear otro caso.
   await dia(page, 1);
   assert.equal(await page.getByText(/una etapa de tu caso/).count(), 0);
-  await dia(page, 2);
+  await dia(page, 3);
   await ver(page.getByText(/una etapa de tu caso «La capa se levanta en un lote de puertas»/));
   await boton(page, 'Empezar · unos 5 minutos').click();
   await ver(page.getByText(/^Etapa 2 de 3/));
@@ -158,7 +158,7 @@ async function casoEnHoy(browser, url) {
   await ver(page.getByText('Listo por hoy ✓'));
   e = await estado(page);
   assert.equal(e.cases.filter(c => c.status === 'FINISHED').length, 1);
-  await dia(page, 4);
+  await dia(page, 6);
   assert.equal(await page.getByText(/^Hoy: .*caso/).count(), 0, 'un solo caso por área');
   assert.deepEqual(errores, []);
   await ctx.close();
@@ -233,17 +233,50 @@ async function casoAbandonado(browser, url) {
   await page.waitForFunction(() => !busy && dailyCurrent(g())?.kind === 'learn');
   const e = await estado(page);
   assert.equal(e.area_cases.length, 1);
+  // El bloque apunta a un caso que el servidor ya no tiene (perfil restaurado): hay salida y no se ofrece reintentar en vano.
+  await page.evaluate(() => { const x = g(); x.daily.plan = [{ kind: 'case_stage', case_id: 'case-perdido', status: 'pending' }]; x.daily.index = 0; x.session.mode = 'DIAGNOSTIC'; x.session.node = null; caseReset(x); page = 'case'; render(); });
+  await ver(page.getByText('Este caso ya no está disponible.'));
+  await boton(page, 'Seguir con la ruta').click();
+  await page.waitForFunction(() => !busy && dailyCurrent(g())?.kind === 'learn');
+  assert.deepEqual(errores, []);
+  await ctx.close();
+}
+
+// El servidor creó el caso pero la respuesta se perdió: el segundo intento lo retoma. Y si se cerró en otra pantalla, se repinta.
+async function casoRecuperado(browser, url) {
+  const { ctx, page } = await abrir(browser, url, 'Caso recuperado', await metaNueva(url, avanzada()));
+  const errores = vigilar(page, []);
+  let cortes = 1;
+  await page.route(u => new URL(u).pathname === '/api/case', async r => { if (cortes-- > 0) { await r.fetch(); await r.abort(); } else await r.continue(); });
+  await boton(page, 'Empezar · unos 5 minutos').click();
+  await boton(page, 'Empezar el caso').click();
+  await page.waitForFunction(() => !busy);
+  await boton(page, 'Empezar el caso').click();
+  await ver(page.getByText(/^Etapa 1 de 3 ·/));
+  assert.equal((await estado(page)).area_cases.length, 1);
+  await page.evaluate(() => api('/api/case/abandon', { goal_id: g().id, case_id: caseUI.view.case_id }));
+  await page.locator('textarea').first().fill('bien: ' + LARGA);
+  await boton(page, 'Calificar esta etapa').click();
+  await ver(page.getByText(/^Este caso quedó cerrado/));
+  await boton(page, 'Seguir con la ruta').click();
+  await page.waitForFunction(() => !busy && dailyCurrent(g())?.kind === 'learn');
   assert.deepEqual(errores, []);
   await ctx.close();
 }
 
 async function misionEnHoy(browser, url) {
   // El área ya tuvo su caso: queda la misión, en un día impar.
-  const { ctx, page } = await abrir(browser, url, 'Mision en Hoy', await metaNueva(url, avanzada((G, ids) => { G.area_cases = [{ area_id: G.areas[0].id, case_id: 'case-viejo', at: Date.now() - 5 * DAY }]; G.mission_place = 'casa'; })));
+  const { ctx, page } = await abrir(browser, url, 'Mision en Hoy', await metaNueva(url, avanzada((G, ids) => { G.area_cases = [{ area_id: G.areas[0].id, case_id: 'case-viejo', at: Date.now() - 5 * DAY }]; G.cases = [{ case_id: 'case-viejo', title: 'Caso anterior', status: 'FINISHED', node_ids: ids.slice(0, 3), stage_count: 3, created_at: Date.now() - 5 * DAY }]; G.mission_place = 'casa'; })));
   const errores = vigilar(page, []);
   const par = await page.evaluate(() => dailyDayNumber(now()) % 2 === 0);
   await dia(page, par ? 1 : 0);
   await boton(page, 'Empezar · unos 5 minutos').click();
+  await ver(boton(page, 'La hago'));
+  // sin llamadas de IA la misión sigue a mano, y «Mi camino» también la abre
+  await page.evaluate(() => { page = 'dashboard'; briefInfo[g().id] = { reserve: 0, calls_left: 0, at: now() }; render(); });
+  await boton(page, 'Continuar').click();
+  await ver(boton(page, 'La hago'));
+  await page.evaluate(() => { missionUI = null; return task('Abriendo tu sesión…', async () => { dailyRun(g()); }); });
   await ver(boton(page, 'La hago'));
   await foto(page, '7-mision');
   let e = await estado(page);
@@ -269,7 +302,7 @@ async function main() {
   const url = await startServer();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   try {
-    for (const caso of [casoEnHoy, casoSinSalida, casoTerminado, casoAbandonado, misionEnHoy]) {
+    for (const caso of [casoEnHoy, casoSinSalida, casoTerminado, casoAbandonado, casoRecuperado, misionEnHoy]) {
       try { await caso(browser, url); } catch (e) { e.message = caso.name + ': ' + e.message; if (process.env.DEPURA) for (const c of browser.contexts()) for (const p of c.pages()) console.error(await p.locator('body').innerText()); throw e; }
     }
     console.log('browser_experto: OK');
