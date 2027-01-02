@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LearnAnything</title>
+<meta name="claude:search" content="Tutor personal para aprender cualquier tema: escribes una meta, la convierte en una ruta de temas, diagnostica lo que ya sabes y da lecciones cortas, preguntas calificadas, repasos y casos prácticos. Pantalla «Hoy» con una sesión de unos 5 minutos. También: app para estudiar, tutor adaptativo, Ruta.">
+<style>
+@@APP_CSS@@
+.booting main>*{display:none}
+#boot{position:fixed;inset:0;display:grid;place-content:center;gap:14px;padding:32px;background:#f3f5f0;color:#1c2b25;text-align:center;z-index:50}
+#boot h2{margin:0;font-size:30px}#boot p{margin:0;max-width:34ch;color:#45564e}
+#boot-track{height:8px;border-radius:8px;background:#d8dfd6;overflow:hidden}#boot-bar{height:100%;width:2%;background:#1f7a5a;border-radius:8px;transition:width .2s}
+#nube{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff1cf;color:#4a3700;border-radius:12px;padding:10px 14px;margin:0 0 12px}#nube[hidden]{display:none}
+#nube button,#pregunta button,#boot button{min-height:44px;border-radius:12px;border:0;padding:8px 16px;font:inherit;font-weight:600;background:#1f7a5a;color:#fff}
+#pregunta{border:0;border-radius:16px;padding:20px;max-width:min(92vw,420px);color:#1c2b25;background:#fff}#pregunta::backdrop{background:#0008}#pregunta p{color:inherit}#pregunta #pregunta-no{background:#e6ebe4;color:#1c2b25}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="booting">
+<div id="boot" role="status"><h2>LearnAnything</h2><p id="boot-text">Preparando el tutor…</p><div id="boot-track"><div id="boot-bar"></div></div><button id="boot-retry" hidden>Reintentar</button></div>
+<dialog id="pregunta"><p id="pregunta-texto"></p><div class="two"><button id="pregunta-si">Sí</button><button id="pregunta-no">No</button></div></dialog>
+@@APP_BODY@@
+<script src="bridge.js"></script>
+<script src="app.js"></script>
+<script src="overrides.js"></script>
+</body>
+</html>
