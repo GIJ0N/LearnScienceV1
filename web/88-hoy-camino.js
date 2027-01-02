@@ -96,7 +96,7 @@ function practiceBox(goal){
  if(errorHuntAvailable(goal))box.append(B('Encuentra el error',()=>{startMixed(goal,'error_hunt');page='session';render()},true));
  if(betoAvailable(goal))box.append(B('Enséñale a Beto',()=>{startBeto(goal);page='session';render()},true));
  if(challengeAvailable(goal))box.append(B('Retos del mundo real',()=>{startChallenge(goal);page='session';render()},true));
- if(caseAvailable(goal))box.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>{page='case';render()},true));
+ if(caseAvailable(goal))box.append(B(caseActiveEntry(goal)?'Continuar el caso práctico':'Caso práctico',()=>caseOpenAll(goal),true));
  if(productionAvailable(goal))box.append(B('Práctica de cálculo',()=>{startProduction(goal);page='session';render()},true));
  if(goal.challenge&&goal.challenge.status==='active')box.append(B('Continuar el reto',()=>{page='session';render()},true),E('small','Termina o descarta el reto para ver las demás prácticas.'));
  box.append(B('Practicar opción + explicación',()=>task('Preparando actividad de criterios…',()=>requestCriterionActivity(goal))),B(`Repasar (${due.length})`,()=>{if(!due.length){note('Aún no hay repasos pendientes.');return}goal.session.mode='REVIEW';goal.session.node=rq.offer[0]||due[0].id;save();page='session';render()},due.length===0));
@@ -106,7 +106,7 @@ function masView(){
  let goal=g();app.replaceChildren();nav();
  if(goal){const notice=policyNoticeView(goal);if(notice)app.append(notice);app.append(practiceBox(goal));app.append(caseLogCard(goal));app.append(missionPlaceCard(goal));app.append(domainCard(goal,{changed:()=>{save();render()}}));app.append(sysModelCard(goal));{let lc=langCard(goal);if(lc)app.append(lc)}if(goal.domain_profile==='motor'||(Array.isArray(goal.motor_log)&&goal.motor_log.length))app.append(motorCard(goal));{let cc=codeCard(goal);if(cc)app.append(cc)}}
  const ajustes=block('Ajustes y cuenta');
- if(goal)ajustes.append(B('Fuentes',()=>{page='sources';render()},true),B('Caso práctico',()=>{page='case';render()},true));
+ if(goal)ajustes.append(B('Fuentes',()=>{page='sources';render()},true),B('Caso práctico',()=>caseOpenAll(goal),true));
  ajustes.append(B('Preferencias',()=>{page='preferences';render()},true),B('Aprendizaje',()=>{page='learning';render()},true),B('Perfiles',()=>{page='profiles';render()},true),B('Metas',()=>{page='home';render()},true),B('Exportar respaldo',()=>task('Preparando respaldo…',backup),true));
  if(authActive())ajustes.append(B('Cerrar sesión',()=>task('Cerrando sesión…',logout),true));
  app.append(migrationBox());app.append(safetyFoot());

@@ -103,7 +103,7 @@ function caseHome(b,goal){
 }
 async function caseViewPage(){
  const goal=g();if(!goal){page='home';render();return}if(caseUI.goal_id!==goal.id)caseReset(goal);const b=studyBlock(goal,'Caso práctico · '+goal.goal);
- if(!caseUI.loaded){b.append(E('p','Buscando tu caso…'));const at=screenKey();let ran=await task('Cargando tu caso…',async()=>{await caseRefresh(goal)});if(!ran){markViewPending(goal);b.append(E('p','Hay otra acción en curso; tu caso se carga en cuanto termine.'));return}if(caseUI.loaded){renderAt(at);return}b.append(E('p','No pude leer el caso ahora. No se perdió nada.'),B('Reintentar',()=>render()),B('Volver al mapa',()=>{page='dashboard';render()},true));if(expertToday(goal,'case_stage'))b.append(B('Seguir con la ruta',()=>expertToLearn(goal),true));return}
+ if(!caseUI.loaded){b.append(E('p','Buscando tu caso…'));const at=screenKey();let ran=await task('Cargando tu caso…',async()=>{await caseRefresh(goal,caseBrowse===goal.id?'':expertToday(goal,'case_stage')?.case_id||'')});if(!ran){markViewPending(goal);b.append(E('p','Hay otra acción en curso; tu caso se carga en cuanto termine.'));return}if(caseUI.loaded){renderAt(at);return}b.append(E('p','No pude leer el caso ahora. No se perdió nada.'),B('Reintentar',()=>render()),B('Volver al mapa',()=>{page='dashboard';render()},true));if(expertToday(goal,'case_stage'))b.append(B('Seguir con la ruta',()=>expertToLearn(goal),true));return}
  const view=caseUI.view;if(caseUI.conflicts)b.append(E('small',`${caseUI.conflicts} etapa(s) tienen un identificador de intento en conflicto y no se registraron como evidencia.`));
  if(view&&caseUI.model){caseModelScreen(b,goal,view);return}
  if(caseTodayScreen(b,goal,view))return;

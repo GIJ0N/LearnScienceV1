@@ -189,6 +189,54 @@ async function casoSinSalida(browser, url) {
   await ctx.close();
 }
 
+async function casoTerminado(browser, url) {
+  const { ctx, page } = await abrir(browser, url, 'Caso terminado', await metaNueva(url, avanzada()));
+  const errores = vigilar(page, []);
+  await boton(page, 'Empezar · unos 5 minutos').click();
+  await boton(page, 'Empezar el caso').click();
+  for (let i = 1; i <= 3; i++) {
+    await ver(page.getByText(new RegExp('^Etapa ' + i + ' de 3 ·')));
+    await page.locator('textarea').first().fill('No sé');
+    await boton(page, 'Calificar esta etapa').click();
+    if (i < 3) await boton(page, 'Hacer otra etapa ahora').click();
+  }
+  await ver(page.getByText('Terminaste el caso ✓'));
+  await page.reload(); // terminado y recargado: sigue el resumen, nunca la oferta de otro caso
+  await ver(page.getByText('Terminaste el caso ✓'));
+  assert.equal(await boton(page, 'Empezar el caso').count(), 0);
+  await boton(page, 'Seguir').click();
+  await ver(page.getByText('Avanzaste en tu caso «La capa se levanta en un lote de puertas».'));
+  assert.equal(await page.getByText('Lo que ya puedes hacer:').count(), 0, 'con «No sé» no hay logros');
+  const e = await estado(page);
+  assert.equal(e.events.filter(x => x.type === 'EVIDENCE' && x.case_id).length, 0);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+}
+
+// Abandonar y recargar no ofrece otro caso de la misma área; «Más» conserva los casos anteriores.
+async function casoAbandonado(browser, url) {
+  const { ctx, page } = await abrir(browser, url, 'Caso abandonado', await metaNueva(url, avanzada()));
+  const errores = vigilar(page, []);
+  await boton(page, 'Empezar · unos 5 minutos').click();
+  await boton(page, 'Empezar el caso').click();
+  await boton(page, 'Abandonar este caso').click();
+  await ver(page.getByText(/^Este caso quedó cerrado/));
+  await page.reload();
+  await ver(page.getByText(/^Este caso quedó cerrado/));
+  assert.equal(await boton(page, 'Empezar el caso').count(), 0);
+  await page.evaluate(() => { page = 'mas'; render(); });
+  await boton(page, 'Caso práctico').first().click();
+  await ver(boton(page, 'Empezar otro caso').or(boton(page, 'Empezar un caso')));
+  await boton(page, 'Volver al mapa').click();
+  await boton(page, 'Continuar').click();
+  await boton(page, 'Seguir con la ruta').click();
+  await page.waitForFunction(() => !busy && dailyCurrent(g())?.kind === 'learn');
+  const e = await estado(page);
+  assert.equal(e.area_cases.length, 1);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+}
+
 async function misionEnHoy(browser, url) {
   // El área ya tuvo su caso: queda la misión, en un día impar.
   const { ctx, page } = await abrir(browser, url, 'Mision en Hoy', await metaNueva(url, avanzada((G, ids) => { G.area_cases = [{ area_id: G.areas[0].id, case_id: 'case-viejo', at: Date.now() - 5 * DAY }]; G.mission_place = 'casa'; })));
@@ -221,7 +269,7 @@ async function main() {
   const url = await startServer();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   try {
-    for (const caso of [casoEnHoy, casoSinSalida, misionEnHoy]) {
+    for (const caso of [casoEnHoy, casoSinSalida, casoTerminado, casoAbandonado, misionEnHoy]) {
       try { await caso(browser, url); } catch (e) { e.message = caso.name + ': ' + e.message; if (process.env.DEPURA) for (const c of browser.contexts()) for (const p of c.pages()) console.error(await p.locator('body').innerText()); throw e; }
     }
     console.log('browser_experto: OK');

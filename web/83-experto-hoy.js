@@ -14,8 +14,11 @@ function casePickFor(goal,area){const ids=caseEvidencedNodes(goal),own=ids.filte
 function areaHadCase(goal,area){const active=(goal.cases||[]).find(c=>c&&c.status==='ACTIVE')?.case_id;return (goal.area_cases||[]).some(x=>x&&x.area_id===area.id&&x.case_id!==active)||(goal.cases||[]).some(c=>c&&c.status!=='ACTIVE'&&(c.node_ids||[]).filter(id=>area.node_ids.includes(id)).length>=2)}
 function caseAreaNext(goal){return readyAreas(goal).find(a=>!areaHadCase(goal,a)&&casePickFor(goal,a).length>=CASE_MIN_TOPICS)||null}
 function lastExpertEventAt(goal,test,field='at'){return (goal.events||[]).reduce((m,e)=>e&&test(e)?Math.max(m,Number(e[field])||0):m,0)}
-function caseLastStage(goal){return Math.max(lastExpertEventAt(goal,e=>e.type==='EXPERT_STAGE_DONE'),lastExpertEventAt(goal,e=>e.type==='EVIDENCE'&&e.case_id,'timestamp'))}
-function missionLast(goal){return Math.max(lastExpertEventAt(goal,e=>e.type==='MISSION_SKIPPED'),...(goal.missions||[]).map(r=>Number(r?.created_at)||0))}
+// Ofrecer cuenta como turno aunque no se responda: saltarlo o salir no deja a la persona sin temas nuevos.
+function expertOffered(goal,kind){return Number(goal.expert_offered?.[kind])||0}
+function expertPlanned(goal,plan,at){const b=plan.find(x=>x.kind==='case_stage'||x.kind==='mission');if(b)goal.expert_offered={...(goal.expert_offered||{}),[b.kind]:at}}
+function caseLastStage(goal){return Math.max(expertOffered(goal,'case_stage'),lastExpertEventAt(goal,e=>e.type==='EXPERT_STAGE_DONE'),lastExpertEventAt(goal,e=>e.type==='EVIDENCE'&&e.case_id,'timestamp'))}
+function missionLast(goal){return Math.max(expertOffered(goal,'mission'),lastExpertEventAt(goal,e=>e.type==='MISSION_SKIPPED'),...(goal.missions||[]).map(r=>Number(r?.created_at)||0))}
 function daysApart(from,at){return from?dailyDayNumber(at)-dailyDayNumber(from):Infinity}
 // Desde cuándo espera: permite que, con repasos todos los días, el caso y la misión no queden fuera para siempre.
 function expertTouch(goal,at=now()){if(!goal.expert_since&&((goal.cases||[]).some(c=>c&&c.status==='ACTIVE')||readyAreas(goal).length))goal.expert_since=at}
@@ -23,14 +26,15 @@ function caseTurn(goal,at=now(),opts={}){
  if(Number(goal.expert_snooze)>at)return null;
  const last=caseLastStage(goal),every=opts.intensive||!nextNode(goal)?1:CASE_EVERY_DAYS;if(daysApart(last,at)<every)return null;
  const active=(goal.cases||[]).find(c=>c&&c.status==='ACTIVE'),area=active?null:caseAreaNext(goal);if(!active&&!area)return null;
- return {kind:'case_stage',case_id:active?active.case_id:null,area_id:area?area.id:null,status:'pending',late:daysApart(Math.max(last,Number(goal.expert_since)||(last?0:at)),at)>=CASE_LATE_DAYS}
+ if(active&&!(goal.area_cases||[]).some(x=>x&&x.case_id===active.case_id)&&!readyAreas(goal).length)return null;// un caso pedido en «Más» no desplaza la ruta antes de tiempo
+ return {kind:'case_stage',case_id:active?active.case_id:null,area_id:area?area.id:null,status:'pending',late:daysApart(Math.max(last,Number(goal.expert_since)||at),at)>=CASE_LATE_DAYS}
 }
 // Tema de la misión: de un área avanzada, con aciertos propios, sin misión previa si es posible y el más reciente.
 function missionAreaTopic(goal){const ids=new Set(readyAreas(goal).flatMap(a=>a.node_ids)),used=new Set((goal.missions||[]).map(r=>r&&r.node_id)),own=caseEvidencedNodes(goal).filter(id=>ids.has(id)&&topicAdvanced(goal,id));return own.find(id=>!used.has(id))||own[0]||null}
 function missionTurn(goal,at=now()){
- if(!readyAreas(goal).length||missionOpen(goal,at))return null;
+ const node_id=missionAreaTopic(goal);if(!node_id||missionOpen(goal,at))return null;
  const last=missionLast(goal);if(daysApart(last,at)<MISSION_EVERY_DAYS)return null;
- return {kind:'mission',node_id:missionAreaTopic(goal),status:'pending',late:daysApart(Math.max(last,Number(goal.expert_since)||(last?0:at)),at)>=MISSION_LATE_DAYS}
+ return {kind:'mission',node_id,status:'pending',late:daysApart(Math.max(last,Number(goal.expert_since)||at),at)>=MISSION_LATE_DAYS}
 }
 // Qué ocupa el hueco de hoy. Con dos repasos vencidos solo entra si ya lleva días esperando (y entonces queda un repaso).
 function expertSlot(goal,at,due,opts={}){
@@ -42,8 +46,12 @@ function expertSlot(goal,at,due,opts={}){
 // ----- Dentro de la sesión -----
 function expertToday(goal,kind){const b=goal&&dailyToday(goal)?dailyCurrent(goal):null;return b&&b.kind===kind&&b.status==='pending'?b:null}
 // El caso no puede seguir hoy (o la persona lo deja para otro día): la sesión continúa con el tema de la ruta.
-function expertToLearn(goal){const d=dailyToday(goal),b=dailyCurrent(goal);if(!d||!b)return false;b.status='skipped';if(!d.plan.slice(d.index+1).some(x=>x.kind==='learn'))d.plan.push({kind:'learn',status:'pending'});dailyAdvance(d);save();return dailyNext(goal)}
+function expertToLearn(goal){const d=dailyToday(goal),b=dailyCurrent(goal);if(!d||!b){save();page='dashboard';render();return true}b.status='skipped';if(!d.plan.slice(d.index+1).some(x=>x.kind==='learn'))d.plan.push({kind:'learn',status:'pending'});dailyAdvance(d);save();return dailyNext(goal)}
+// «Más → Caso práctico» abre tus casos aunque hoy toque una etapa; un caso activo se sigue como la etapa de hoy.
+let caseBrowse=null;
+function caseOpenAll(goal){caseBrowse=goal.id;page='case';render()}
 function caseTodayRun(goal,b){
+ caseBrowse=null;if(b.case_id&&caseUI.view&&caseUI.view.case_id!==b.case_id)caseReset(goal);
  const area=b.area_id?expertAreas(goal).find(a=>a.id===b.area_id):null,active=caseActiveEntry(goal);
  if(!active&&!b.case_id&&!(area&&casePickFor(goal,area).length>=CASE_MIN_TOPICS))return expertToLearn(goal);
  b.started_at=b.started_at||now();save();page='case';render();return true
@@ -52,9 +60,10 @@ function caseTodaySnooze(goal){goal.expert_snooze=now()+CASE_SNOOZE_DAYS*DAY;goa
 function caseTodayFinish(goal,b){goal.events.push({type:'EXPERT_STAGE_DONE',case_id:b.case_id||null,at:now(),creates_evidence:false,policy_version:EXPERT_TODAY_VERSION});dailyMark(goal,'case_stage');save();return dailyNext(goal)}
 // Pantalla del caso cuando es el bloque de hoy. Devuelve false si no lo es: se pinta la pantalla de siempre.
 function caseTodayScreen(box,goal,view){
- const b=expertToday(goal,'case_stage');if(!b)return false;
+ const b=expertToday(goal,'case_stage');if(!b||(caseBrowse===goal.id&&view?.status!=='ACTIVE'))return false;
  const mine=view&&(view.status==='ACTIVE'||view.case_id===b.case_id)?view:null;
  const later=()=>B('Hoy no; seguir con la ruta',()=>caseTodaySnooze(goal),true);
+ if(!mine&&b.case_id){box.append(E('p','Este caso ya quedó guardado en «Mis casos».'),B('Seguir con la ruta',()=>expertToLearn(goal)),B('Mis casos',()=>caseOpenAll(goal),true));return true}
  if(!mine){
   const area=expertAreas(goal).find(a=>a.id===b.area_id),pick=area?casePickFor(goal,area):[];
   if(pick.length<CASE_MIN_TOPICS){box.append(E('p','Este caso ya no está disponible.'),B('Seguir con la ruta',()=>expertToLearn(goal)));return true}

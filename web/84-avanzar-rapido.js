@@ -81,7 +81,7 @@ function intensivePlan(goal,at=now(),opts={}){
 }
 function makeIntensive(goal,at=now(),opts={}){
  expertTouch(goal,at);
- const prev=dailyToday(goal,at),round=prev?(Number(prev.round)||1)+1:1,plan=intensivePlan(goal,at,{...opts,round});
+ const prev=dailyToday(goal,at),round=prev?(Number(prev.round)||1)+1:1,plan=intensivePlan(goal,at,{...opts,round});expertPlanned(goal,plan,at);
  goal.events.push({type:'SESSION_PLAN',date:dailyDate(at),plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION,round,intensive:true});
  goal.daily={version:DAILY_VERSION,date:dailyDate(at),plan,index:0,low_quota:Boolean(opts.lowQuota),intensive:true,started_at:at,round,extra_due:Math.max(0,dailyDueReviews(goal,at).length-INTENSIVE_REVIEWS)};
  save();return goal.daily

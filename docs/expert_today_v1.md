@@ -12,13 +12,16 @@ Quien solo sigue «Hoy» también debe aplicar lo aprendido. El caso práctico (
 - Con dos repasos vencidos espera; a los 3 días de la última etapa (o de haber un área avanzada, si aún no hubo ninguna) entra y deja uno de los repasos para después.
 - Un caso por área. Terminado, abandonado, o hecho por cuenta propia con 2 o más de sus temas: no se vuelve a programar. En «Más» se pueden pedir otros.
 - No entra con poca cuota ni con una reparación abierta. Necesita 3 temas con respuestas propias, 2 de ellos del área.
-- «Hoy no; seguir con la ruta» lo aparta 3 días y sigue con un tema. Esa salida está siempre, también sin proveedor.
+- Ofrecer la etapa cuenta como turno aunque se salte o se salga de la pantalla: al día siguiente hay tema nuevo.
+- «Hoy no; seguir con la ruta» lo aparta 3 días y sigue con un tema, también sin proveedor. Si el caso ya se cerró o no se pudo leer, la salida es «Seguir con la ruta».
+- Un caso pedido en «Más» entra en Hoy solo cuando haya un área avanzada.
+- «Más → Caso práctico» abre los casos anteriores aunque hoy toque una etapa.
 
 ## Misión (`mission`)
-Como mucho una por semana, en días impares (los pares son de práctica variada), sobre un tema del área y de preferencia sin misión previa. No usa el modelo, así que entra también con poca cuota. Conserva el tema del día. No se ofrece con otra abierta; «Ahora no» se respeta una semana.
+Como mucho una por semana, en días impares (los pares son de práctica variada), sobre un tema del área y de preferencia sin misión previa. No usa el modelo, así que entra también con poca cuota. Conserva el tema del día. No se ofrece con otra abierta; «Ahora no», saltarla o no responderla la aparta una semana.
 
 ## Estado y eventos
-- `goal.area_cases[] = {area_id, case_id, at}`, `goal.expert_since` (desde cuándo espera), `goal.expert_snooze`.
+- `goal.area_cases[] = {area_id, case_id, at}`, `goal.expert_since` (desde cuándo espera), `goal.expert_snooze`, `goal.expert_offered = {case_stage, mission}` (última vez que entró en un plan).
 - Eventos `EXPERT_STAGE_DONE` y `EXPERT_STAGE_SNOOZED`, con `creates_evidence:false`.
 
 ## Evidencia

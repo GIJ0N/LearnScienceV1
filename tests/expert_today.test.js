@@ -70,7 +70,7 @@ assert.deepEqual(p.casePickFor(g, g.areas[0]).sort(), ['area-1-n1', 'area-1-n2',
 worked(g, 'area-2-n1', NOW - DAY);
 assert.ok(!p.casePickFor(g, g.areas[0]).includes('area-2-n1'), 'con 3 temas propios no mezcla otra área');
 // en curso: una etapa cada dos días; en intensiva o con la ruta terminada, cada día
-g.cases = [{ case_id: 'c1', title: 'T', status: 'ACTIVE', node_ids: ['area-1-n1', 'area-1-n2', 'area-1-n3'], stage_count: 3 }]; g.area_cases = [{ area_id: 'area-1', case_id: 'c1', at: NOW }];
+g.expert_since = NOW; g.cases = [{ case_id: 'c1', title: 'T', status: 'ACTIVE', node_ids: ['area-1-n1', 'area-1-n2', 'area-1-n3'], stage_count: 3 }]; g.area_cases = [{ area_id: 'area-1', case_id: 'c1', at: NOW }];
 g.events.push({ type: 'EXPERT_STAGE_DONE', case_id: 'c1', at: NOW });
 assert.equal(p.caseTurn(g, NOW), null, 'una etapa por día');
 assert.equal(p.caseTurn(g, NOW + DAY), null);
@@ -91,6 +91,21 @@ p.caseTodaySnooze(g);
 assert.deepEqual(g.daily.plan.map(b => b.kind + ':' + b.status), ['case_stage:skipped', 'learn:pending']);
 assert.equal(g.events.filter(e => e.type === 'EVIDENCE').length, before, 'dejarlo no crea evidencia');
 assert.equal(p.caseTurn(g, NOW + 2 * DAY), null); assert.ok(p.caseTurn(g, NOW + 4 * DAY));
+
+// saltar, salir o abandonar la pantalla no deja sin temas nuevos (60 días sin cumplir el bloque)
+for (const due of [0, 1, 2]) {
+  g = ready(3); const count = { case_stage: 0, mission: 0, learn: 0 };
+  for (let d = 0; d < 60; d++) {
+    g.reviews = Array.from({ length: due }, (_, i) => ({ id: 'area-1-n' + (i + 1), due: NOW - DAY, step: 1, history: [], deferrals: [] })); g.daily = null;
+    for (const b of p.ensureDaily(g, NOW + d * DAY, {}).plan) if (b.kind in count) count[b.kind] += 1;
+  }
+  assert.ok(count.learn >= 30, `con ${due} repasos hay temas nuevos al menos la mitad de los días: ` + JSON.stringify(count));
+  assert.ok(count.case_stage >= 12 && count.mission >= 3, `con ${due} repasos llegan el caso y la misión: ` + JSON.stringify(count));
+}
+// un caso pedido en «Más» sin área avanzada no desplaza la ruta; uno programado por Hoy sigue aunque el área baje
+g = load(goalOf()); worked(g, 'area-1-n1'); g.cases = [{ case_id: 'm', title: 'T', status: 'ACTIVE', node_ids: ['area-1-n1'] }];
+assert.equal(p.caseTurn(g, NOW), null);
+g.area_cases = [{ area_id: 'area-1', case_id: 'm', at: NOW }]; assert.equal(p.caseTurn(g, NOW).case_id, 'm');
 
 // --- la misión ---
 g = ready(3); g.area_cases = [{ area_id: 'area-1', case_id: 'viejo', at: NOW - 9 * DAY }];

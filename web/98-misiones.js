@@ -77,6 +77,7 @@ function missionPlaceCard(goal){
 function missionPlaceScreen(box,goal){
   box.append(E('h3',MISSION_PLACE_QUESTION));
   for(const place of MISSION_PLACES)box.append(B(MISSION_PLACE_LABELS[place],()=>{goal.mission_place=place;missionUI.step='offer';save();render()},true));
+  if(expertToday(goal,'mission'))box.append(B('Ahora no',()=>{missionEvent(goal,'MISSION_SKIPPED',missionTopic(goal)?.id);save();missionExit(goal)},true));
 }
 // Lote 3d 5: si el lugar de la meta o el de la misión es trabajo, manda el más estricto: la instrucción se recompone
 // (observar y leer_dato dicen «sin tocar nada» dentro del texto) y el aviso fijo se ve.
@@ -140,7 +141,7 @@ function missionReportScreen(box,goal,rec){
   const ta=E('textarea');ta.placeholder='Lo que viste, con tus palabras.';ta.maxLength=MISSION_MAX.report;ta.value=rec.observed||'';box.append(ta);
   box.append(E('small',MISSION_NO_NAMES));
   box.append(B('Guardar lo que viste',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo de lo que viste para guardarlo.',true);return}missionSaveReport(goal,rec,text,now());missionUI.step='compare';save();render()}));
-  box.append(B('Volver a Hoy',()=>missionExit(goal),true),missionLeaveButton(goal,rec));
+  box.append(B(expertToday(goal,'mission')?'Seguir con la sesión':'Volver a Hoy',()=>missionExit(goal),true),missionLeaveButton(goal,rec));
 }
 function missionCompareScreen(box,goal,rec){
   box.append(E('h3','Lo que predijiste y lo que viste'));

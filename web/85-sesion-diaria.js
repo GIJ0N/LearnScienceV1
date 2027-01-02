@@ -29,7 +29,7 @@ function buildDailyPlan(goal,at=now(),opts={}){
 }
 function ensureDaily(goal,at=now(),opts={}){
  const date=dailyDate(at);if(goal.daily&&goal.daily.version===DAILY_VERSION&&goal.daily.date===date)return goal.daily;
- expertTouch(goal,at);const plan=buildDailyPlan(goal,at,opts);goal.events=Array.isArray(goal.events)?goal.events:[];
+ expertTouch(goal,at);const plan=buildDailyPlan(goal,at,opts);expertPlanned(goal,plan,at);goal.events=Array.isArray(goal.events)?goal.events:[];
  goal.events.push({type:'SESSION_PLAN',date,plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION});
  goal.daily={version:DAILY_VERSION,date,plan,index:0,low_quota:Boolean(opts.lowQuota),started_at:at,round:1,extra_due:Math.max(0,dailyDueReviews(goal,at).length-plan.filter(b=>b.kind==='review').length)};return goal.daily
 }
