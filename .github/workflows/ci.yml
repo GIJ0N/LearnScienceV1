@@ -51,6 +51,7 @@ jobs:
           python tests/qa_round4_backend.test.py
           node tests/usage_report.test.js
           node tests/fast_track.test.js
+          node tests/expert_today.test.js
           node tests/placement_repeat.test.js
           node tests/confianza_medicion.test.js
           python tests/confianza_medicion.test.py
@@ -323,6 +324,8 @@ jobs:
         run: node tests/browser_repaso_lento.test.js
       - name: Avanzar rápido en navegador
         run: node tests/browser_avanzar.test.js
+      - name: Navegador · caso práctico y misión en Hoy (expert_today_v1)
+        run: node tests/browser_experto.test.js
 
       - name: Check that app.js is built from web parts
         run: |

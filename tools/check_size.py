@@ -56,6 +56,8 @@ LIMITS = {
     "web/78-registro-reparacion.js": 52911,
     "web/79-confirmacion.js": 40960,
     "web/80-tutor-ruta.js": 55904,
+    # expert_today_v1: parte nueva (mínimo 40 KB).
+    "web/83-experto-hoy.js": 40960,
     # fast_track_v1: parte nueva (mínimo 40 KB).
     "web/84-avanzar-rapido.js": 40960,
     "web/85-sesion-diaria.js": 40960,

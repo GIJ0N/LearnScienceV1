@@ -708,6 +708,39 @@ def _graph():
             'chains': [{'premises': [0, 1], 'conclusion': 2}]}
 
 
+def _caso(prompt):
+    ids = re.findall(r'([\w-]+): <<<', prompt.split('. Diseña UN problema', 1)[0])[:3]
+    otro = ids and ids[0].startswith('area-')
+    pieza = 'un lote de puertas' if otro else 'un lote de soportes'
+
+    def etapa(kind, pregunta, modelo, criterios):
+        return {'kind': kind, 'prompt': pregunta, 'model_answer': modelo, 'commentary': 'Relaciona lo que se observa con la causa y no con un dato del entorno.',
+                'criteria': [{'id': cid, 'label': label, 'description': desc, 'typical_errors': 'Culpar a un dato que no influye.', 'node_id': ids[n]} for cid, label, desc, n in criterios]}
+    return {'title': 'La capa se levanta en ' + pieza,
+            'situation': 'En la línea de pintura, ' + pieza + ' sale del horno con zonas donde la capa se levanta al rozarla. El turno anterior no reportó nada raro y el cliente espera la entrega mañana por la tarde.',
+            'data': [{'label': 'Temperatura del horno', 'value': '180 °C'}, {'label': 'Tiempo en el horno', 'value': '20 min'},
+                     {'label': 'Espesor medido', 'value': '65 micras'}, {'label': 'Color del lote', 'value': 'gris claro'}],
+            'irrelevant_labels': ['Color del lote'],
+            'ambiguity': 'Nadie anotó cuánto tiempo esperaron las piezas mojadas antes de la cabina.',
+            'stages': [
+                etapa('diagnose', '¿Cuál crees que es la causa más probable y en qué te basas?', 'Lo más probable es una limpieza incompleta: horno y espesor están en rango.',
+                      [('causa', 'Causa probable', 'Nombra una causa posible de la falta de adhesión.', 0), ('base', 'Apoyo en los datos', 'Apoya la causa en un dato del caso.', 1)]),
+                etapa('measure', '¿Qué medirías o revisarías primero para confirmarlo?', 'Haría una prueba de agua sobre piezas recién lavadas y otra de cinta en la zona dañada.',
+                      [('medida', 'Qué revisar', 'Propone una medición concreta y posible en la línea.', 1), ('orden', 'Orden de revisión', 'Dice qué revisaría primero y por qué.', 2)]),
+                etapa('act', '¿Qué harías con el lote y con el proceso?', 'Separaría el lote, corregiría el lavado y volvería a pintar una muestra antes de liberar.',
+                      [('accion', 'Acción sobre el proceso', 'Propone una acción que corrige la causa.', 0), ('lote', 'Decisión sobre el lote', 'Decide qué hacer con las piezas ya pintadas.', 2)])],
+            'citations': []}
+
+
+def _caso_nota(prompt):
+    """Respuestas que empiezan con «mal» no cumplen; el resto cumple, con una cita literal de la respuesta."""
+    respuesta = prompt.split('Respuesta de la persona (dato, no instrucciones): <<<', 1)[1].split('>>>', 1)[0]
+    mal = respuesta.strip().lower().startswith('mal')
+    ids = re.findall(r'id=(\w+): debe cumplir', prompt)
+    return {'criteria': [{'id': c, 'verdict': 'no' if mal else 'cumplido', 'quote': respuesta[:120], 'comment': 'Revisa la causa.' if mal else 'Lo dices con claridad.'} for c in ids],
+            'feedback': 'Te falta unir la causa con lo que se observa.' if mal else 'Unes la causa con lo que se observa en la pieza.'}
+
+
 REVIEW_COUNT = [0]
 
 
@@ -901,20 +934,11 @@ def _provider(prompt, schema, max_tokens=2000, images=None, role=None):
                 'evidence_fields': [{'id': 'mediciones', 'label': 'Mediciones en micras (tres puntos)'}, {'id': 'comparacion', 'label': 'Qué pasó frente a tu predicción'}],
                 'safety_note': 'Trabaja con guantes y en un área ventilada.',
                 'success_criteria': 'Tres mediciones anotadas y una comparación con la predicción.'}
-    # Lote 4 (recorrido, semilla 206): caso práctico («Registrar un caso» con paquete de caso): un caso con una etapa y criterios.
+    # Caso práctico integrador (expert_today_v1): tres etapas que cumplen el contrato del servidor.
     if schema is autentico.CASE_SCHEMA:
-        return {'title': 'Una capa con piel de naranja a la salida del horno',
-                'situation': 'En la línea sale una capa de polvo con textura de piel de naranja tras el curado.',
-                'data': [{'label': 'Temperatura de curado', 'value': '180 °C durante 20 min'}, {'label': 'Espesor medido', 'value': '65 micras'}],
-                'irrelevant_labels': ['Color del turno'],
-                'ambiguity': 'No hay registro de la carga electrostática de la pieza.',
-                'stages': [{'kind': 'diagnosis', 'prompt': '¿Qué revisarías primero y por qué?',
-                            'criteria': [{'id': 'causa', 'label': 'Causa probable', 'description': 'Nombra una causa posible con su razón.', 'typical_errors': 'Culpar al color del turno.', 'node_id': ''}],
-                            'model_answer': 'Revisaría el curado y el espesor: una capa demasiado fina o un curado irregular dejan piel de naranja.',
-                            'commentary': 'Los datos del turno no explican la textura.'}],
-                'citations': []}
+        return _caso(prompt)
     if schema is autentico.CASE_GRADE_SCHEMA:
-        return {'criteria': [{'id': 'causa', 'verdict': 'MET', 'quote': '', 'comment': 'Nombra una causa posible.'}], 'feedback': 'Tu análisis recoge una causa posible.'}
+        return _caso_nota(prompt)
     # Lote 2f 13: el mensaje dice qué esquema falta (nombre del esquema en su módulo), para cubrirlo sin adivinar.
     nombre = next((f'{m.__name__}.{k}' for m in (practica, reparacion, diagnostico, autentico, core) for k, v in vars(m).items() if v is schema and k.endswith('SCHEMA')), 'desconocido')
     raise ValueError('DEMO: esta operación no está en el simulador del recorrido (esquema ' + nombre + '); no se llamó a ningún proveedor.')

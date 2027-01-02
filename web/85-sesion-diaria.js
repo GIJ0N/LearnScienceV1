@@ -1,4 +1,4 @@
-const DAILY_VERSION='daily_session_v1',DAILY_MAX_REVIEWS=2,DAILY_LEARN_ANSWERS=3,DAILY_QUOTA_MARGIN=4,DAILY_LABELS={resume_repair:'Continuar la reparación abierta',review:'Repaso guardado',mixed:'Práctica variada',produce:'Práctica de cálculo',learn:'Siguiente paso de la ruta',case_review:'Repasa tu caso'};
+const DAILY_VERSION='daily_session_v1',DAILY_MAX_REVIEWS=2,DAILY_LEARN_ANSWERS=3,DAILY_QUOTA_MARGIN=4,DAILY_LABELS={resume_repair:'Continuar la reparación abierta',review:'Repaso guardado',mixed:'Práctica variada',produce:'Práctica de cálculo',learn:'Siguiente paso de la ruta',case_review:'Repasa tu caso',case_stage:'Una etapa de tu caso práctico',mission:'Misión en la vida real'};
 function dailyDate(at=now()){let d=new Date(at),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 function dailyDayNumber(at){let d=new Date(at);return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)}
 function dailyLowQuota(health){return Boolean(health)&&Number.isFinite(Number(health.daily_limit))&&Number.isFinite(Number(health.calls_today))&&Number(health.calls_today)>=Number(health.daily_limit)-DAILY_QUOTA_MARGIN}
@@ -12,9 +12,11 @@ function dailyDueReviews(goal,at=now()){const ids=new Set((goal.nodes||[]).map(n
 function buildDailyPlan(goal,at=now(),opts={}){
  if((goal.contextStack||[]).length)return [{kind:'resume_repair',status:'pending'}];
  if(opts.placementStart)return [{kind:'learn',status:'pending'}];// lote 2b3 1: el primer día empieza en el tema del diagnóstico
- const plan=[],due=dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS);
- for(const r of due)plan.push({kind:'review',node_id:r.id,status:'pending'});
- const caseDue=caseReviewDue(goal,at)[0];
+ const plan=[],due=dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS),reviewBlock=r=>({kind:'review',node_id:r.id,status:'pending'});
+ const caseDue=caseReviewDue(goal,at)[0],slot=caseDue&&due.length<=1?null:expertSlot(goal,at,due.length,opts);
+ // expert_today_v1: una etapa de caso ya ocupa la sesión corta (sustituye al tema nuevo); la misión es breve y lo conserva.
+ if(slot)return [...due.slice(0,1).map(reviewBlock),slot,...(slot.kind==='mission'?[{kind:'learn',status:'pending'}]:[])];
+ for(const r of due)plan.push(reviewBlock(r));
  if(caseDue&&due.length<=1)plan.push({kind:'case_review',case_id:caseDue.id,status:'pending'});// case_log_v1: ocupa el hueco de práctica; no llama al modelo
  else if(!caseDue&&due.length<=1&&dailyDayNumber(at)%2===0&&!opts.lowQuota){
   let variant=null;
@@ -27,7 +29,7 @@ function buildDailyPlan(goal,at=now(),opts={}){
 }
 function ensureDaily(goal,at=now(),opts={}){
  const date=dailyDate(at);if(goal.daily&&goal.daily.version===DAILY_VERSION&&goal.daily.date===date)return goal.daily;
- const plan=buildDailyPlan(goal,at,opts);goal.events=Array.isArray(goal.events)?goal.events:[];
+ expertTouch(goal,at);const plan=buildDailyPlan(goal,at,opts);expertPlanned(goal,plan,at);goal.events=Array.isArray(goal.events)?goal.events:[];
  goal.events.push({type:'SESSION_PLAN',date,plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION});
  goal.daily={version:DAILY_VERSION,date,plan,index:0,low_quota:Boolean(opts.lowQuota),started_at:at,round:1,extra_due:Math.max(0,dailyDueReviews(goal,at).length-plan.filter(b=>b.kind==='review').length)};return goal.daily
 }
@@ -66,6 +68,8 @@ function dailySync(goal,at=now()){
  for(let guard=0;guard<d.plan.length;guard++){const b=dailyCurrent(goal);if(!b||b.status!=='pending')break;let done=false;
   if(b.kind==='review'){const r=(goal.reviews||[]).find(x=>x&&x.id===b.node_id);done=!r||r.due>at;if(r&&done&&(r.deferrals||[]).length&&(r.deferrals||[]).at(-1).to_due===r.due&&(r.deferrals||[]).some(x=>x&&x.at>=(d.started_at||0))&&!(r.answered_at>=(d.started_at||0))){b.status='skipped';b.note='deferred';dailyAdvance(d);changed=true;continue}}
   else if(b.kind==='case_review')done=caseReviewAnsweredToday(goal,b.case_id,at)||!caseReviewPending(goal,b.case_id,at)||caseReviewedToday(goal,at);
+  else if(b.kind==='case_stage')done=false;// la cierra la persona en su pantalla
+  else if(b.kind==='mission')done=missionBlockDone(goal,b);
   else if(b.kind==='resume_repair')done=!topContext(goal);
   else if(b.kind==='learn')done=Boolean(b.learn_end)||(b.steps_done_at?dailyLearnAnswers(goal,b,b.steps_done_at)>=1:(Boolean(b.started_at)&&dailyLearnAnswers(goal,b)>=(!d.intensive&&dailyTaughtToday(goal,d)?1:DAILY_LEARN_ANSWERS)));
   if(!done)break;b.status='done';dailyAdvance(d);changed=true}
@@ -100,6 +104,8 @@ function dailyRun(goal){
  if(teachingOpen(goal))return go();
  if(b.kind==='case_review'){if(!caseReviewPending(goal,b.case_id,now())){dailySync(goal);save();render();return false}bitacoraUI={goalId:goal.id,caseId:b.case_id,phase:'ask',answer:''};page='bitacora_review';render();return true}
  if(b.kind==='review'){if(!(goal.reviews||[]).some(r=>r&&r.id===b.node_id)){dailySync(goal);save();render();return false}goal.session.mode='REVIEW';goal.session.node=b.node_id;b.started_at=now();save();return go()}
+ if(b.kind==='case_stage')return caseTodayRun(goal,b);
+ if(b.kind==='mission')return missionTodayRun(goal,b);
  if(b.kind==='mixed'){const ok=b.variant==='error_hunt'?errorHuntAvailable(goal):b.variant==='composition'?compositionAvailable(goal):mixedAvailable(goal);if(!ok){note('Esta práctica ya no está disponible; la saltamos.',true);return false}startMixed(goal,b.variant==='discrimination'?'discrimination':b.variant);return go()}
  if(b.kind==='produce'){if(!productionAvailable(goal)){note('Esta práctica ya no está disponible; la saltamos.',true);return false}startProduction(goal);return go()}
  if(b.kind==='learn'){b.started_at=now();save();chooseNext(goal);b.node_id=goal.session?.node||null;return true}

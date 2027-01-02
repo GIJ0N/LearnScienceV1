@@ -18,7 +18,7 @@ function briefQuotaView(goal){
  // Lote 2f 6: la cuota y la reserva se piden de nuevo cuando cambia el día; la vista de hoy muestra el dato de hoy.
   // También tras un minuto: lo gastado al estudiar cambia la cuenta, y los avisos de cuota dependen de ella.
  if(info&&!info.loading&&(dailyDate(info.at)!==dailyDate(now())||now()-info.at>60000)){info.loading=true;briefLoadInfo(goal)}
- if(!info||info.failed||!(info.calls_left===0))return {};
+ if(!info||info.failed||!(info.calls_left===0)||expertToday(goal,'mission'))return {};// la misión de hoy no usa la IA
  if(info.reserve>=1)return {primary:B(briefLabel(Math.min(info.reserve,BRIEF_PICK_UI)),()=>briefStart(goal)),line:'Hoy ya se usó el límite gratis de la IA; mañana se renueva.',hidePrimary:false};
  return {line:'Por hoy ya no hay llamadas; vuelve mañana.',hidePrimary:true};
 }
