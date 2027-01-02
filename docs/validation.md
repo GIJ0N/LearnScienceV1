@@ -1441,3 +1441,7 @@ Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba qu
 ## Caso práctico y misión en Hoy (`expert_today_v1`)
 
 `node tests/expert_today.test.js` (reglas, y que no haya dos funciones con el mismo nombre en `web/`) y `node tests/browser_experto.test.js` (Chromium, 390×844, proveedor simulado): caso completo en dos días con recargas, sin proveedor y «Hoy no», y misión dentro de la sesión. No validado: Gemini real, Safari ni Windows.
+
+## Artifact de Claude (`artifact_v1`)
+
+`RUTA_PYODIDE=package node tests/browser_artifact.test.js` (motor: `npm pack pyodide@314.0.8`): primera apertura, meta nueva, dos dispositivos, guardado sin conexión, límite del plan y confirmaciones. Claude y la base de datos son simulados. No validado: Claude real ni iPhone.
