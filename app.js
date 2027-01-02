@@ -1532,7 +1532,7 @@ function caseSaveDraft(goal,view,text,help){if(!view.current_stage)return;const 
 async function caseRefresh(goal,caseId=''){const res=await api('/api/case/state',{goal_id:goal.id,...(caseId?{case_id:caseId}:{})});caseUI.view=caseClean(res&&res.case,goal);caseUI.history=(Array.isArray(res&&res.history)?res.history:[]).filter(h=>h&&typeof h.case_id==='string'&&CASE_STATUS_LABEL[h.status]).slice(0,50).map(h=>({case_id:h.case_id,title:String(h.title||'').slice(0,100),status:h.status,node_ids:(Array.isArray(h.node_ids)?h.node_ids:[]).map(String)}));caseUI.loaded=true;caseSyncWithHistory(goal,caseUI.history);if(caseUI.view){caseReconcile(goal,caseUI.view);if(caseUI.view.status!=='ACTIVE')goal.case_draft=null}
  for(const h of caseUI.history.slice(0,10)){if(caseUI.view&&h.case_id===caseUI.view.case_id)continue;try{const other=caseClean((await api('/api/case/state',{goal_id:goal.id,case_id:h.case_id})).case,goal);if(other)caseReconcile(goal,other)}catch(e){/* se reintenta en el siguiente refresco: lo ya registrado no se duplica */}}
  save();return caseUI.view}
-async function caseStart(goal){const ids=casePick(goal);if(ids.length<CASE_MIN_TOPICS)throw policyError('CASE_UNAVAILABLE','Un caso integra al menos 3 temas con evidencia propia.');if(caseActiveEntry(goal)&&caseUI.view&&caseUI.view.status==='ACTIVE')throw policyError('CASE_ACTIVE','Ya tienes un caso activo.');
+async function caseStart(goal,picked=null){const ids=picked||casePick(goal);if(ids.length<CASE_MIN_TOPICS)throw policyError('CASE_UNAVAILABLE','Un caso integra al menos 3 temas con evidencia propia.');if(caseActiveEntry(goal)&&caseUI.view&&caseUI.view.status==='ACTIVE')throw policyError('CASE_ACTIVE','Ya tienes un caso activo.');
  const res=await api('/api/case',{goal_id:goal.id,goal:goal.goal,node_ids:ids}),view=caseClean(res,goal);if(!view||view.status!=='ACTIVE'||!view.current_stage)throw Error('El caso llegó incompleto; no se registró nada.');caseUI.view=view;caseUI.loaded=true;caseUI.model=null;caseUI.confirmClose=false;caseSyncIndex(goal,view);goal.case_draft=null;save();return view}
 async function caseSubmitStage(goal,view,text,help){
  const stage=view.current_stage;if(!stage)throw policyError('CASE_CLOSED','Este caso no espera más respuestas.');text=String(text||'').trim();
@@ -1545,7 +1545,7 @@ async function caseSubmitStage(goal,view,text,help){
 }
 function caseVerdictChip(v){const s=E('span',CASE_VERDICT_LABEL[v]||v);s.className='case-verdict '+(CASE_VERDICT_CLASS[v]||'v-no_evaluable');return s}
 function caseStageBlock(parent,s,open=false){const d=E('details'),sm=X('summary',`Etapa ${s.index+1} · ${CASE_KIND_LABEL[s.kind]}`);d.className='case-stage';if(open)d.open=true;d.append(sm,X('p',s.prompt),E('small','Tu respuesta:'),E('p',s.answer));if(s.help_used)d.append(E('small','Declaraste ayuda externa: esta etapa no cuenta como evidencia.'));if(s.dont_know)d.append(E('small','Dijiste «No sé»: no cuenta como evidencia.'));
- for(const c of s.criteria){const row=E('p');row.className='case-criterion';row.append(caseVerdictChip(c.verdict),E('span',' '),X('span',c.label));d.append(row);if(c.quote)d.append(E('small','Tu frase: «'+c.quote+'»'));if(c.comment)d.append(X('small',c.comment))}
+ for(const c of s.criteria){const row=E('p');row.className='case-criterion';row.append(caseVerdictChip(c.verdict),E('span',' '),X('span',c.label));d.append(row);if(c.quote)d.append(E('small','Tu frase: «'+c.quote+'» '));if(c.comment)d.append(X('small',c.comment))}
  if(s.feedback)d.append(X('p',s.feedback));parent.append(d)}
 function caseSummaryLines(view,goal){const by=new Map();for(const s of view.stages_done)for(const n of s.node_results){const r=by.get(n.node_id)||{CORRECT:0,PARTIAL:0,MISCONCEPTION:0,UNKNOWN:0};r[n.status]++;by.set(n.node_id,r)}return view.node_ids.map(id=>{const name=(view.topics.find(t=>t.node_id===id)||{}).name||goal.nodes.find(n=>n.id===id)?.name||id,r=by.get(id)||{CORRECT:0,PARTIAL:0,MISCONCEPTION:0,UNKNOWN:0};return `${name}: ${r.CORRECT} acierto(s), ${r.PARTIAL} parcial(es), ${r.MISCONCEPTION} fallo(s), ${r.UNKNOWN} sin veredicto`})}
 function caseActiveScreen(b,goal,view){
@@ -1572,9 +1572,10 @@ function caseHome(b,goal){
 }
 async function caseViewPage(){
  const goal=g();if(!goal){page='home';render();return}if(caseUI.goal_id!==goal.id)caseReset(goal);const b=studyBlock(goal,'Caso práctico · '+goal.goal);
- if(!caseUI.loaded){b.append(E('p','Buscando tu caso…'));const at=screenKey();let ran=await task('Cargando tu caso…',async()=>{await caseRefresh(goal)});if(!ran){markViewPending(goal);b.append(E('p','Hay otra acción en curso; tu caso se carga en cuanto termine.'));return}if(caseUI.loaded){renderAt(at);return}b.append(E('p','No pude leer el caso ahora. No se perdió nada.'),B('Reintentar',()=>render()),B('Volver al mapa',()=>{page='dashboard';render()},true));return}
+ if(!caseUI.loaded){b.append(E('p','Buscando tu caso…'));const at=screenKey();let ran=await task('Cargando tu caso…',async()=>{await caseRefresh(goal)});if(!ran){markViewPending(goal);b.append(E('p','Hay otra acción en curso; tu caso se carga en cuanto termine.'));return}if(caseUI.loaded){renderAt(at);return}b.append(E('p','No pude leer el caso ahora. No se perdió nada.'),B('Reintentar',()=>render()),B('Volver al mapa',()=>{page='dashboard';render()},true));if(expertToday(goal,'case_stage'))b.append(B('Seguir con la ruta',()=>expertToLearn(goal),true));return}
  const view=caseUI.view;if(caseUI.conflicts)b.append(E('small',`${caseUI.conflicts} etapa(s) tienen un identificador de intento en conflicto y no se registraron como evidencia.`));
  if(view&&caseUI.model){caseModelScreen(b,goal,view);return}
+ if(caseTodayScreen(b,goal,view))return;
  if(view&&view.status==='ACTIVE'){caseActiveScreen(b,goal,view);b.append(B('Volver al mapa',()=>{page='dashboard';render()},true));return}
  if(view){b.append(X('h3',view.title),E('p','Estado: '+CASE_STATUS_LABEL[view.status]),X('p',view.situation));for(const s of view.stages_done)caseStageBlock(b,s);
   if(view.stages_done.length){b.append(E('h3','Resumen por tema'));for(const line of caseSummaryLines(view,goal))b.append(E('p',line));b.append(E('small','Cada etapa sin ayuda y con veredicto válido cuenta como una sola observación del caso para sus temas. Un fallo evaluable cuenta como cualquier otro.'))}
@@ -2427,6 +2428,92 @@ function renderEvidenceMap(box,goal){
  search.oninput=()=>{let term=search.value.trim().toLocaleLowerCase(),matches=snapshot.nodes.filter(node=>node.name.toLocaleLowerCase().includes(term));searchState.textContent=term?`${matches.length} coincidencia${matches.length===1?'':'s'}`:'';for(const [id,view] of nodeViews){let match=!term||matches.some(node=>node.id===id),selected=view.getAttribute?.('class')?.includes('is-selected');view.setAttribute?.('class','network-node'+(match?'':' is-muted')+(selected?' is-selected':''))}if(matches.length===1)select(matches[0])};search.onkeydown=event=>{if(event.key==='Enter'){let match=snapshot.nodes.find(node=>node.name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()));if(match)select(match)}};
  for(const [label,color] of [['Evidencia suficiente',colors.MASTERED],['Evidencia parcial',colors.PARTIALLY_UNDERSTOOD],['Dificultad',colors.LEARNING],['Pendiente',colors.UNKNOWN]]){let item=E('span'),dot=E('span');item.className='legend-item';dot.className='legend-dot';dot.style=dot.style||{};dot.style.background=color;item.append(dot,E('span',label));legend.append(item)}legend.className='network-legend';workspace.append(main,detail);box.append(workspace,legend,list);select(snapshot.nodes.find(node=>node.current)||snapshot.nodes[0]);return snapshot
 }
+// expert_today_v1: el caso práctico y la misión entran solos en la sesión de hoy cuando un área va avanzada
+// (docs/expert_today_v1.md). Solo decide CUÁNDO; cada actividad conserva su contrato y su evidencia.
+const EXPERT_TODAY_VERSION='expert_today_v1',AREA_READY_SHARE=.7,AREA_READY_MIN=3,CASE_EVERY_DAYS=2,CASE_LATE_DAYS=3,CASE_SNOOZE_DAYS=3,MISSION_EVERY_DAYS=7,MISSION_LATE_DAYS=10;
+// Áreas abiertas con al menos 3 temas; una meta sin áreas cuenta como una sola.
+function expertAreas(goal){const areas=goalAreas(goal);const list=areas.length?areas.filter(a=>a.status==='expanded'):[{id:'meta',name:goal.goal,node_ids:(goal.nodes||[]).map(n=>n.id)}];const real=new Set((goal.nodes||[]).map(n=>n.id));return list.map(a=>({id:a.id,name:a.name,node_ids:(a.node_ids||[]).filter(id=>real.has(id))})).filter(a=>a.node_ids.length>=AREA_READY_MIN)}
+// Tema avanzado: con evidencia suficiente, ubicado por el diagnóstico, o dejado «por confirmar» con su última respuesta propia acertada.
+// «Seguir con otro tema» sin haber acertado no cuenta.
+function topicAdvanced(goal,id){if(settled(goal,id)||placementSkipped(goal,id))return true;if(!curriculumContinued(goal,id))return false;const last=(goal.events||[]).filter(e=>e&&e.type==='EVIDENCE'&&e.node_id===id&&e.evidence_role==='learning'&&e.audit_only!==true&&resultStatus(e.result??e.status)!=='UNKNOWN').at(-1);return Boolean(last)&&resultStatus(last.result??last.status)==='CORRECT'}
+function areaShare(goal,area){return area.node_ids.filter(id=>topicAdvanced(goal,id)).length/area.node_ids.length}
+function readyAreas(goal){return expertAreas(goal).filter(a=>areaShare(goal,a)>=AREA_READY_SHARE)}
+// Temas del caso de un área: los suyos con respuestas propias; si no llegan a 3, se completan con otros de la meta.
+function casePickFor(goal,area){const ids=caseEvidencedNodes(goal),own=ids.filter(id=>area.node_ids.includes(id));if(own.length<2||ids.length<CASE_MIN_TOPICS)return [];return (own.length>=CASE_MIN_TOPICS?own:[...own,...ids.filter(id=>!own.includes(id))]).slice(0,own.length>=CASE_MIN_TOPICS?CASE_PICK_MAX:CASE_MIN_TOPICS)}
+// Un área ya tuvo su caso si se lo programó Hoy y ya no está en curso, o si otro caso cerrado integró 2 o más de sus temas.
+function areaHadCase(goal,area){const active=(goal.cases||[]).find(c=>c&&c.status==='ACTIVE')?.case_id;return (goal.area_cases||[]).some(x=>x&&x.area_id===area.id&&x.case_id!==active)||(goal.cases||[]).some(c=>c&&c.status!=='ACTIVE'&&(c.node_ids||[]).filter(id=>area.node_ids.includes(id)).length>=2)}
+function caseAreaNext(goal){return readyAreas(goal).find(a=>!areaHadCase(goal,a)&&casePickFor(goal,a).length>=CASE_MIN_TOPICS)||null}
+function lastExpertEventAt(goal,test,field='at'){return (goal.events||[]).reduce((m,e)=>e&&test(e)?Math.max(m,Number(e[field])||0):m,0)}
+function caseLastStage(goal){return Math.max(lastExpertEventAt(goal,e=>e.type==='EXPERT_STAGE_DONE'),lastExpertEventAt(goal,e=>e.type==='EVIDENCE'&&e.case_id,'timestamp'))}
+function missionLast(goal){return Math.max(lastExpertEventAt(goal,e=>e.type==='MISSION_SKIPPED'),...(goal.missions||[]).map(r=>Number(r?.created_at)||0))}
+function daysApart(from,at){return from?dailyDayNumber(at)-dailyDayNumber(from):Infinity}
+// Desde cuándo espera: permite que, con repasos todos los días, el caso y la misión no queden fuera para siempre.
+function expertTouch(goal,at=now()){if(!goal.expert_since&&((goal.cases||[]).some(c=>c&&c.status==='ACTIVE')||readyAreas(goal).length))goal.expert_since=at}
+function caseTurn(goal,at=now(),opts={}){
+ if(Number(goal.expert_snooze)>at)return null;
+ const last=caseLastStage(goal),every=opts.intensive||!nextNode(goal)?1:CASE_EVERY_DAYS;if(daysApart(last,at)<every)return null;
+ const active=(goal.cases||[]).find(c=>c&&c.status==='ACTIVE'),area=active?null:caseAreaNext(goal);if(!active&&!area)return null;
+ return {kind:'case_stage',case_id:active?active.case_id:null,area_id:area?area.id:null,status:'pending',late:daysApart(Math.max(last,Number(goal.expert_since)||(last?0:at)),at)>=CASE_LATE_DAYS}
+}
+// Tema de la misión: de un área avanzada, con aciertos propios, sin misión previa si es posible y el más reciente.
+function missionAreaTopic(goal){const ids=new Set(readyAreas(goal).flatMap(a=>a.node_ids)),used=new Set((goal.missions||[]).map(r=>r&&r.node_id)),own=caseEvidencedNodes(goal).filter(id=>ids.has(id)&&topicAdvanced(goal,id));return own.find(id=>!used.has(id))||own[0]||null}
+function missionTurn(goal,at=now()){
+ if(!readyAreas(goal).length||missionOpen(goal,at))return null;
+ const last=missionLast(goal);if(daysApart(last,at)<MISSION_EVERY_DAYS)return null;
+ return {kind:'mission',node_id:missionAreaTopic(goal),status:'pending',late:daysApart(Math.max(last,Number(goal.expert_since)||(last?0:at)),at)>=MISSION_LATE_DAYS}
+}
+// Qué ocupa el hueco de hoy. Con dos repasos vencidos solo entra si ya lleva días esperando (y entonces queda un repaso).
+function expertSlot(goal,at,due,opts={}){
+ const clean=({late,...b})=>b,fits=x=>x&&(due<=1||x.late);
+ const c=opts.lowQuota?null:caseTurn(goal,at,opts);if(fits(c))return clean(c);
+ const m=missionTurn(goal,at);if(fits(m)&&(opts.intensive||m.late||dailyDayNumber(at)%2===1))return clean(m);// los días pares son de práctica variada
+ return null
+}
+// ----- Dentro de la sesión -----
+function expertToday(goal,kind){const b=goal&&dailyToday(goal)?dailyCurrent(goal):null;return b&&b.kind===kind&&b.status==='pending'?b:null}
+// El caso no puede seguir hoy (o la persona lo deja para otro día): la sesión continúa con el tema de la ruta.
+function expertToLearn(goal){const d=dailyToday(goal),b=dailyCurrent(goal);if(!d||!b)return false;b.status='skipped';if(!d.plan.slice(d.index+1).some(x=>x.kind==='learn'))d.plan.push({kind:'learn',status:'pending'});dailyAdvance(d);save();return dailyNext(goal)}
+function caseTodayRun(goal,b){
+ const area=b.area_id?expertAreas(goal).find(a=>a.id===b.area_id):null,active=caseActiveEntry(goal);
+ if(!active&&!b.case_id&&!(area&&casePickFor(goal,area).length>=CASE_MIN_TOPICS))return expertToLearn(goal);
+ b.started_at=b.started_at||now();save();page='case';render();return true
+}
+function caseTodaySnooze(goal){goal.expert_snooze=now()+CASE_SNOOZE_DAYS*DAY;goal.events.push({type:'EXPERT_STAGE_SNOOZED',at:now(),creates_evidence:false,policy_version:EXPERT_TODAY_VERSION});return expertToLearn(goal)}
+function caseTodayFinish(goal,b){goal.events.push({type:'EXPERT_STAGE_DONE',case_id:b.case_id||null,at:now(),creates_evidence:false,policy_version:EXPERT_TODAY_VERSION});dailyMark(goal,'case_stage');save();return dailyNext(goal)}
+// Pantalla del caso cuando es el bloque de hoy. Devuelve false si no lo es: se pinta la pantalla de siempre.
+function caseTodayScreen(box,goal,view){
+ const b=expertToday(goal,'case_stage');if(!b)return false;
+ const mine=view&&(view.status==='ACTIVE'||view.case_id===b.case_id)?view:null;
+ const later=()=>B('Hoy no; seguir con la ruta',()=>caseTodaySnooze(goal),true);
+ if(!mine){
+  const area=expertAreas(goal).find(a=>a.id===b.area_id),pick=area?casePickFor(goal,area):[];
+  if(pick.length<CASE_MIN_TOPICS){box.append(E('p','Este caso ya no está disponible.'),B('Seguir con la ruta',()=>expertToLearn(goal)));return true}
+  box.append(X('h3','Ya puedes usar junto lo de «'+area.name+'»'),E('p','Es un caso con varias decisiones. Hoy respondes solo la primera, con tus palabras; las demás, otros días.'),X('p','Integra: '+pick.map(id=>goal.nodes.find(n=>n.id===id)?.name||id).join(', ')+'.'));
+  box.append(B('Empezar el caso',()=>task('Preparando tu caso…',async()=>{const at=screenKey(),made=await caseStart(goal,pick);goal.area_cases=[...(goal.area_cases||[]),{area_id:area.id,case_id:made.case_id,at:now()}];b.case_id=made.case_id;b.from=0;save();renderAt(at)})),later());return true
+ }
+ const count=mine.stages_done.length;if(b.case_id!==mine.case_id||!Number.isInteger(b.from)){b.case_id=mine.case_id;b.from=count;save()}
+ if(count>b.from){
+  for(const s of mine.stages_done.slice(b.from))caseStageBlock(box,s,true);
+  if(mine.status==='ACTIVE')box.append(E('p',`Etapa ${count} de ${mine.stage_count} lista. Tu caso queda guardado y seguimos otro día.`),B('Listo con el caso por hoy',()=>caseTodayFinish(goal,b)),B('Hacer otra etapa ahora',()=>{b.from=count;save();render()},true));
+  else{box.append(E('h3',mine.status==='FINISHED'?'Terminaste el caso ✓':'El caso quedó cerrado'));for(const line of caseSummaryLines(mine,goal))box.append(E('p',line));box.append(B('Seguir',()=>caseTodayFinish(goal,b)),E('small','En Más → Caso práctico puedes ver la respuesta modelo y pedir la opinión de un mentor.'))}
+  return true
+ }
+ if(mine.status!=='ACTIVE'){box.append(E('p','Este caso quedó cerrado: '+CASE_STATUS_LABEL[mine.status].toLowerCase()+'.'),B('Seguir con la ruta',()=>expertToLearn(goal)));return true}
+ caseActiveScreen(box,goal,mine);box.append(later());return true
+}
+function missionBlockDone(goal,b){const since=Number(b.started_at)||Infinity;return (goal.missions||[]).some(r=>r&&Math.max(Number(r.created_at)||0,Number(r.predicted_at)||0,Number(r.verdict_at)||0)>=since&&(r.status!=='open'||(r.predicted!==null&&r.predicted!==undefined)))||(goal.events||[]).some(e=>e&&e.type==='MISSION_SKIPPED'&&Number(e.at)>=since)}
+function missionTodayRun(goal,b){const open=missionOpen(goal);if(open&&missionResumeStep(open)!=='predict')return false;b.started_at=b.started_at||now();save();missionGoto(goal,open?'predict':missionPlace(goal)?'offer':'place',open?open.id:null);return true}
+// Única salida de las pantallas de misión: si era el bloque de hoy y ya se respondió, sigue la sesión; si no, Hoy.
+function missionExit(goal){const b=expertToday(goal,'mission');if(b&&missionBlockDone(goal,b)){dailySync(goal);save();return dailyNext(goal)}missionUI=null;page='dashboard';render();return true}
+// Línea de Hoy en un día de caso.
+function expertHoyLine(goal,reviews,at=now()){
+ const d=dailyToday(goal,at);let b=null;
+ if(d)b=d.plan.find(x=>x.kind==='case_stage'&&x.status==='pending')||null;
+ else if(!(goal.contextStack||[]).length&&!hoyInProgress(goal)){const due=dailyDueReviews(goal,at).length,low=briefInfo[goal.id]?.calls_left;if(caseReviewDue(goal,at)[0]&&due<=1)return '';b=expertSlot(goal,at,Math.min(due,DAILY_MAX_REVIEWS),{lowQuota:Number.isFinite(low)&&low<=DAILY_QUOTA_MARGIN})}
+ if(!b||b.kind!=='case_stage')return '';
+ const active=(goal.cases||[]).find(c=>c&&c.status==='ACTIVE'),area=expertAreas(goal).find(a=>a.id===b.area_id),what=active?`una etapa de tu caso «${active.title}»`:area?`un caso para usar junto lo de «${area.name}»`:'';
+ return what?(reviews?'Hoy: un repaso y ':'Hoy: ')+what:''
+}
 // fast_track_v1: avanzar más rápido sin conceder dominio (docs/fast_track_v1.md).
 // 1) Prueba por área: el diagnóstico de siempre, limitado a los temas de un área.
 // 2) «Ponme a prueba»: comprobaciones de un tema sin pasar por la lección; al primer fallo, se enseña.
@@ -2499,6 +2586,7 @@ function intensiveToday(goal,at=now()){return dailyToday(goal,at)?.intensive===t
 function intensivePlan(goal,at=now(),opts={}){
  const plan=dailyDueReviews(goal,at).slice(0,INTENSIVE_REVIEWS).map(r=>({kind:'review',node_id:r.id,status:'pending'})),caseDue=caseReviewDue(goal,at)[0];
  if(caseDue)plan.push({kind:'case_review',case_id:caseDue.id,status:'pending'});
+ const slot=expertSlot(goal,at,0,{...opts,intensive:true});if(slot)plan.push(slot);
  if(!opts.lowQuota){
   const variants=[['discrimination',mixedAvailable],['composition',compositionAvailable],['error_hunt',errorHuntAvailable]].filter(([,ok])=>ok(goal)).map(([v])=>v);
   if(variants.length)plan.push({kind:'mixed',variant:variants[(dailyDayNumber(at)+(Number(opts.round)||1))%variants.length],status:'pending'});
@@ -2508,6 +2596,7 @@ function intensivePlan(goal,at=now(),opts={}){
  return plan
 }
 function makeIntensive(goal,at=now(),opts={}){
+ expertTouch(goal,at);
  const prev=dailyToday(goal,at),round=prev?(Number(prev.round)||1)+1:1,plan=intensivePlan(goal,at,{...opts,round});
  goal.events.push({type:'SESSION_PLAN',date:dailyDate(at),plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION,round,intensive:true});
  goal.daily={version:DAILY_VERSION,date:dailyDate(at),plan,index:0,low_quota:Boolean(opts.lowQuota),intensive:true,started_at:at,round,extra_due:Math.max(0,dailyDueReviews(goal,at).length-INTENSIVE_REVIEWS)};
@@ -2522,7 +2611,7 @@ function intensiveButton(goal){return B('Intensivo · unos 20 min',()=>startInte
 function intensiveQuotaText(left){return Number.isFinite(left)&&left>0&&left<INTENSIVE_CALLS?`Quedan ${left} llamadas a la IA hoy; quizá no alcancen para una sesión intensiva completa.`:''}
 // Opciones tras responder: la elegida se marca en verde (acierto) o rojo (fallo) con símbolo y texto; la correcta se señala.
 function markOptionResult(buttons,options,choice,result){const key=result?.correct_option_id??null,ok=result?.status==='CORRECT';buttons.forEach((x,i)=>{const id=options[i]?.id,mine=choice!==null&&choice!==undefined&&id===choice;let tag='';if(mine&&ok){x.className='option-card is-right';tag='✓ Tu respuesta, correcta'}else if(mine){x.className='option-card is-wrong';tag='✗ Tu respuesta'}else if(id===key){x.className='option-card is-answer';tag='✓ La correcta'}else x.className='option-card';x.disabled=true;x.setAttribute?.('aria-pressed',mine?'true':'false');if(tag){let t=E('span',tag);t.className='option-tag';x.append(t)}})}
-const DAILY_VERSION='daily_session_v1',DAILY_MAX_REVIEWS=2,DAILY_LEARN_ANSWERS=3,DAILY_QUOTA_MARGIN=4,DAILY_LABELS={resume_repair:'Continuar la reparación abierta',review:'Repaso guardado',mixed:'Práctica variada',produce:'Práctica de cálculo',learn:'Siguiente paso de la ruta',case_review:'Repasa tu caso'};
+const DAILY_VERSION='daily_session_v1',DAILY_MAX_REVIEWS=2,DAILY_LEARN_ANSWERS=3,DAILY_QUOTA_MARGIN=4,DAILY_LABELS={resume_repair:'Continuar la reparación abierta',review:'Repaso guardado',mixed:'Práctica variada',produce:'Práctica de cálculo',learn:'Siguiente paso de la ruta',case_review:'Repasa tu caso',case_stage:'Una etapa de tu caso práctico',mission:'Misión en la vida real'};
 function dailyDate(at=now()){let d=new Date(at),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 function dailyDayNumber(at){let d=new Date(at);return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)}
 function dailyLowQuota(health){return Boolean(health)&&Number.isFinite(Number(health.daily_limit))&&Number.isFinite(Number(health.calls_today))&&Number(health.calls_today)>=Number(health.daily_limit)-DAILY_QUOTA_MARGIN}
@@ -2536,9 +2625,11 @@ function dailyDueReviews(goal,at=now()){const ids=new Set((goal.nodes||[]).map(n
 function buildDailyPlan(goal,at=now(),opts={}){
  if((goal.contextStack||[]).length)return [{kind:'resume_repair',status:'pending'}];
  if(opts.placementStart)return [{kind:'learn',status:'pending'}];// lote 2b3 1: el primer día empieza en el tema del diagnóstico
- const plan=[],due=dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS);
- for(const r of due)plan.push({kind:'review',node_id:r.id,status:'pending'});
- const caseDue=caseReviewDue(goal,at)[0];
+ const plan=[],due=dailyDueReviews(goal,at).slice(0,DAILY_MAX_REVIEWS),reviewBlock=r=>({kind:'review',node_id:r.id,status:'pending'});
+ const caseDue=caseReviewDue(goal,at)[0],slot=caseDue&&due.length<=1?null:expertSlot(goal,at,due.length,opts);
+ // expert_today_v1: una etapa de caso ya ocupa la sesión corta (sustituye al tema nuevo); la misión es breve y lo conserva.
+ if(slot)return [...due.slice(0,1).map(reviewBlock),slot,...(slot.kind==='mission'?[{kind:'learn',status:'pending'}]:[])];
+ for(const r of due)plan.push(reviewBlock(r));
  if(caseDue&&due.length<=1)plan.push({kind:'case_review',case_id:caseDue.id,status:'pending'});// case_log_v1: ocupa el hueco de práctica; no llama al modelo
  else if(!caseDue&&due.length<=1&&dailyDayNumber(at)%2===0&&!opts.lowQuota){
   let variant=null;
@@ -2551,7 +2642,7 @@ function buildDailyPlan(goal,at=now(),opts={}){
 }
 function ensureDaily(goal,at=now(),opts={}){
  const date=dailyDate(at);if(goal.daily&&goal.daily.version===DAILY_VERSION&&goal.daily.date===date)return goal.daily;
- const plan=buildDailyPlan(goal,at,opts);goal.events=Array.isArray(goal.events)?goal.events:[];
+ expertTouch(goal,at);const plan=buildDailyPlan(goal,at,opts);goal.events=Array.isArray(goal.events)?goal.events:[];
  goal.events.push({type:'SESSION_PLAN',date,plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION});
  goal.daily={version:DAILY_VERSION,date,plan,index:0,low_quota:Boolean(opts.lowQuota),started_at:at,round:1,extra_due:Math.max(0,dailyDueReviews(goal,at).length-plan.filter(b=>b.kind==='review').length)};return goal.daily
 }
@@ -2590,6 +2681,8 @@ function dailySync(goal,at=now()){
  for(let guard=0;guard<d.plan.length;guard++){const b=dailyCurrent(goal);if(!b||b.status!=='pending')break;let done=false;
   if(b.kind==='review'){const r=(goal.reviews||[]).find(x=>x&&x.id===b.node_id);done=!r||r.due>at;if(r&&done&&(r.deferrals||[]).length&&(r.deferrals||[]).at(-1).to_due===r.due&&(r.deferrals||[]).some(x=>x&&x.at>=(d.started_at||0))&&!(r.answered_at>=(d.started_at||0))){b.status='skipped';b.note='deferred';dailyAdvance(d);changed=true;continue}}
   else if(b.kind==='case_review')done=caseReviewAnsweredToday(goal,b.case_id,at)||!caseReviewPending(goal,b.case_id,at)||caseReviewedToday(goal,at);
+  else if(b.kind==='case_stage')done=false;// la cierra la persona en su pantalla
+  else if(b.kind==='mission')done=missionBlockDone(goal,b);
   else if(b.kind==='resume_repair')done=!topContext(goal);
   else if(b.kind==='learn')done=Boolean(b.learn_end)||(b.steps_done_at?dailyLearnAnswers(goal,b,b.steps_done_at)>=1:(Boolean(b.started_at)&&dailyLearnAnswers(goal,b)>=(!d.intensive&&dailyTaughtToday(goal,d)?1:DAILY_LEARN_ANSWERS)));
   if(!done)break;b.status='done';dailyAdvance(d);changed=true}
@@ -2624,6 +2717,8 @@ function dailyRun(goal){
  if(teachingOpen(goal))return go();
  if(b.kind==='case_review'){if(!caseReviewPending(goal,b.case_id,now())){dailySync(goal);save();render();return false}bitacoraUI={goalId:goal.id,caseId:b.case_id,phase:'ask',answer:''};page='bitacora_review';render();return true}
  if(b.kind==='review'){if(!(goal.reviews||[]).some(r=>r&&r.id===b.node_id)){dailySync(goal);save();render();return false}goal.session.mode='REVIEW';goal.session.node=b.node_id;b.started_at=now();save();return go()}
+ if(b.kind==='case_stage')return caseTodayRun(goal,b);
+ if(b.kind==='mission')return missionTodayRun(goal,b);
  if(b.kind==='mixed'){const ok=b.variant==='error_hunt'?errorHuntAvailable(goal):b.variant==='composition'?compositionAvailable(goal):mixedAvailable(goal);if(!ok){note('Esta práctica ya no está disponible; la saltamos.',true);return false}startMixed(goal,b.variant==='discrimination'?'discrimination':b.variant);return go()}
  if(b.kind==='produce'){if(!productionAvailable(goal)){note('Esta práctica ya no está disponible; la saltamos.',true);return false}startProduction(goal);return go()}
  if(b.kind==='learn'){b.started_at=now();save();chooseNext(goal);b.node_id=goal.session?.node||null;return true}
@@ -2830,6 +2925,9 @@ function closeWhenBlock(box,goal,at=now(),terminar=null){
  return box
 }
 function closeAchievementLines(sec,goal,at){
+ // expert_today_v1: una etapa con ayuda declarada o «No sé» no deja evidencia, pero el día sí tuvo trabajo.
+ const stage=(goal.events||[]).filter(e=>e&&e.type==='EXPERT_STAGE_DONE'&&Number(e.at)>=closeSince(goal,at)).at(-1);
+ if(stage){const c=(goal.cases||[]).find(x=>x&&x.case_id===stage.case_id);sec.append(X('p',c?`Avanzaste en tu caso «${c.title}».`:'Avanzaste en tu caso práctico.'));if(!closeLearning(goal,at).length)return}
  // Lote 2b6: máximo dos líneas de logro; si hay más, «y N más». Lote 2d 5 a/b: sin aciertos de hoy, lo dice el texto de hoy;
  // «Lo que ya puedes hacer» solo con un logro sin ayuda; lo demás va a «Vas avanzando en».
  const all=closeRichItems(goal,at),logros=all.filter(x=>x.achieved);
@@ -3065,10 +3163,11 @@ function dashboard(){
  const reviewsToday=reviewQueue(goal,now()).ordered.length,topic=plan.next?goal.nodes.find(n=>n.id===plan.next.node_id):null;
  const card=E('section');card.className='box hoy';
  card.append(E('h2',goal.goal));
- let line;
+ let line;const caseLine=blockedByOther||activeRepair||offered?'':expertHoyLine(goal,reviewsToday);
  if(blockedByOther)line=`La reparación pendiente de «${blocker.goal}» se conserva. Vuelve a ella antes de empezar otra práctica`;
  else if(activeRepair)line='Hay una reparación a medias. La siguiente acción la continúa';
  else if(offered)line='Antes de enseñarte, veamos qué ya sabes en unas pocas preguntas';
+ else if(caseLine)line=caseLine;
  else line=(reviewsToday?`${reviewsToday} ${reviewsToday===1?'repaso':'repasos'} y seguimos con `:'Seguimos con ')+(topic?topic.name:'tu ruta');
  // Lote 2b2 C: con el plan de hoy terminado, Hoy dice «Listo por hoy ✓», lo de mañana y «Seguir otros 5 minutos».
  // Lote 2b7 1: en ese estado no se dice «Seguimos con X» encima de «Listo por hoy ✓».
@@ -3088,7 +3187,7 @@ function dashboard(){
  if(quota.primary)primary=quota.primary;
  if(quota.line)card.append(E('p',quota.line));
  if(primary)card.append(primary);
- const probe=!dayDone&&!quota.line&&!offered&&!activeRepair&&!blockedByOther&&topic?areaProbeOffer(goal,topic.id):null;if(probe)card.append(probe);
+ const probe=!dayDone&&!caseLine&&!quota.line&&!offered&&!activeRepair&&!blockedByOther&&topic?areaProbeOffer(goal,topic.id):null;if(probe)card.append(probe);
  const resume=missionResumeButton(goal,now());if(resume&&!tarjetaMision)card.append(resume);
  if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;
@@ -3458,7 +3557,7 @@ function remindersPanel(){
 async function bootstrap(){await loadAuthInfo();let selected=null;try{selected=localStorage.getItem(PROFILE_KEY)}catch{}if(selected){let saved=null;try{saved=localStorage.getItem('ruta.page.'+selected)}catch{}try{await selectProfile(selected);if(RESTORABLE_PAGES.has(saved)&&g()){page=saved;render()}return}catch{}}page='profiles';render()}
 installVisualTheme();
 if(typeof module!=='undefined'&&module.exports){module.exports={returnLabel,pendingRepairDiagnosisPanel,originalQuestion,openIntervention,dailyTargetOn,dailyTargetBlock,setMilestoneForTests,sessionCloseCard,closeAnsweredToday,placedProvenToday,temporalText,closeAchievements,closeRecall,closeTomorrowText,hoyDayDone,dailyTurn,dailyNext,dailyMore,dailyLearnEnd,dailyStepsDone,dailyBlockEnded,dailyDueReviews,dailyLearnAnswers,sessionClosePage,streak,markSessionClosed,closeCanDo,closeProof,closeTomorrow,closeSnoozed,closeSnooze,CLOSE_SNOOZE_MS,shortRepairApplies,startShortRepair,shortOffer,applyResult,activityContract,countsTowardBudget,milestonePanel,visitCapClosure,hoyStart,hoyBlockedByPractice,dailyCurrent,dailySkip,contrastNodeIds,contrastEvents,orderDiscriminationItems,CONTRAST_VERSION,TEACHING_REF_TYPES,workedAllowed,workedLadder,whyMode,applyWorkedBlank,applyWorkedWhy,workedNeedsTeaching,workedSelfSkip,workedStage,isStudyAnswer,teachingSupport,freezeTeachingSupport,returnToFullSupport,supportVetoes,TOPIC_CLOSURE_VERSION,lastExposure,closureBody,setClosureForTests,closureFromPractice,closureActive,closureAvailable,topicClosureBlock,closureIdeas,fetchClosureGraph,saveTopicExplanation,openTopicClosure,topicClosureScreen,topicClosurePage,TRANSFER_VERSION,transferBlock,startTransferProbe,fetchTransferProbe,transferImpact,transferProbeEvent,transferOffer,prqCandidates,renderAreas,eventTime,noteTeachingExposure,canOfferEvidenceCheck,DELAYED_VERSION,DELAYED_MIN_GAP_MS,ANCHOR_UNAVAILABLE_NOTE,delayedConfirmed,delayedImpact,awaitingDelayed,settled,delayedReady,policyNoticeView,anchorOffer,finishAwaitingDelayed,HARDENING_VERSION,EXPOSURE_TYPES,isHardAnchor,hardeningImpact,acknowledgePolicyNotice,recordFormativeExposure,recordAnchorUnavailable,anchorCooling,milestoneUnaidedText,DRAFT_PREFIX,persistenceControl,reloadFromDisk,downloadUnsavedSnapshot,markDraftForAttempt,unsavedAttemptCount,syncUnloadGuard,draftActivityId,draftKey,draftLoad,draftSave,draftClear,bindDraft,VISUAL_CSS,PREREQ_REVIEW_VERSION,PREREQ_REVIEW_MIN_FAILURES,prqFailures,prerequisiteReviews,prerequisiteReviewPending,prerequisiteReviewReason,prerequisiteReviewSync,prqShadow,PRACTICE_DIFFICULTY_VERSION,PRACTICE_BANDS,DIFFICULTY_WINDOW,DIFFICULTY_MIN_SAMPLE,DIFFICULTY_UP_RATE,DIFFICULTY_BASE_EXIT_RATE,DIFFICULTY_DOWN_RATE,DIFFICULTY_HYSTERESIS,eventBand,difficultySample,practiceBandState,practiceBand,lessonDifficultyReason,lessonBandStale,bandedQuestion,difficultyLine,confirmationPayload,nodeSufficientForBand,backupStatusText,caseShowModel,CASE_VERSION,CASE_KIND_DIMENSION,CASE_KIND_LABEL,caseEvidencedNodes,casePick,caseAvailable,caseClean,caseSyncIndex,caseStageEvidence,caseReconcile,caseSubmitStage,caseStart,caseRefresh,get caseUI(){return caseUI},caseReset,caseSummaryLines,caseViewPage,mentorAdd,mentorRevise,mentorAttestations,mentorNodeState,mentorStateOf,mentorEffectiveAt,mentorLine,mentorRegister,mentorRequestPackage,mentorView,startMentor,get mentorUI(){return mentorUI},rememberChallengeReport,normalizeCaseIndex,normalizeCaseDraft,authenticLine,MENTOR_STATE_TEXT,independentSuccesses,isStudyAnswer,studyAnswers,learningView,RICH_VERSION,exploreFailed,exploreKey,exploreSize,exploreRange,richSignal,texTokens,texToMathML,richParts,richInto,X,richClip,exploreParse,exploreEval,exploreValidate,explorePrediction,exploreCandidate,exploreView,exploreChart,exploreRun,exploreEvent,requestExplore,exploreUi,MOTIVATION_VERSION,MIN_STUDY_ANSWERS,DAILY_TARGETS,studyAnswers,streak,dailyTarget,setDailyTarget,motivationTick,dailyMilestoneActive,getDailyMilestone:()=>dailyMilestone,clearDailyMilestone:()=>{dailyMilestone=null},streakText,pathView,pathNode,planTopicLabel,planTopicBody,lessonProgress,lessonProgressView,verdictInfo,verdictPanel,makeMilestone,milestoneActive,milestoneView,getMilestone:()=>milestone,clearMilestone:()=>{milestone=null},VISUAL_CSS,THEME_KEY,preferredTheme,applyTheme,toggleTheme,installVisualTheme,STUDY_PLAN_VERSION,PLAN_STATE_TEXT,studyPlan,planView,planRow,planSummary,planHeader,planOverride,areaOpenButton,teachToCheck,dashboard,STUCK_VERSION,transitionRepairEpisode,markStuck,stuckClose,stuckRespond,stuckOffer,abandonRepairEpisode,openDirect,LADDER_VERSION,ladderShownLevel,ladderMarkShown,ladderMap,ladderEntry,ladderRung,ladderCapOffer,ladderAdvance,ladderRelearn,stepOtherWay,directFull,directOther,ladderAnswerValid,DIRECT_VERSION,DIRECT_PHASES,directWanted,startDirect,directQuestion,directValid,fetchDirect,applyDirectCheck,directReturn,directTeachingView,anchorSuggest,anchorOffer,stepLessonView,humanLabel,humanReason,uuid,newId,home,SOURCES_VERSION,SOURCES_NOTICE,fetchSources,addSource,removeSource,groundingBadge,sourcesOffer,regenerateWithSources,sourcesView,EXPERT_PROFILE_VERSION,applyExpertProfile,requestExpertProfile,competencyState,addExternalValidation,expertProfileBlock,endProduction,DAILY_VERSION,buildDailyPlan,ensureDaily,dailyToday,dailyCurrent,dailyMark,dailySkip,dailySync,dailySummary,dailyRun,dailyPanel,dailyDate,dailyLowQuota,TRUST_POLICY_VERSION,trustAnchored,createTrustAnchor,anchorNeed,independentSuccesses,sufficient,fadedAllowed,fetchFaded,applyFadedStep,fadedStage,FADE_VERSION,productionAvailable,startProduction,applyProductionResult,fetchProduction,PROD_VERSION,expertMark,expertLayerText,EXPERT_STALE_DAYS,reportButton,ensurePlacementItem,validatePhotoPayload,PHOTO_NOTICE,markPlacementReported,confirmButton,usageReport,masteryTimes,masteryLines,uncheckedNote,areaCheckNote,nodeCheck,savedCheck,humanReason,criterionQuestion,challengeAvailable,startChallenge,applyChallengeCommit,applyChallengeReport,CHALLENGE_STATUS,betoAvailable,startBeto,applyBetoTurn,BETO_MAX_TURNS,applyErrorFix,errorHuntAvailable,ERROR_HUNT_MAX,humanLabel,coverageLabel,gapStatusLabel,DEPTH_OPTIONS,RESTORABLE_PAGES,PLACEMENT_INFERENCE_MIN_CORRECT,placementSummary,continueAfterPlacement,stepsUnavailable,MAP_AREAS_VERSION,goalAreas,pendingAreas,incompleteTopics,shouldAutoExpand,areaEstimate,applyAreaExpansion,expandArea,maybeExpandArea,EXPERT_VERSION,EXPERT_LAYERS,expertOutcome,calibrationSummary,expertLayers,expertPanel,expertView,compositionChains,compositionAvailable,applyGraphExtraction,extractLessonGraph,lessonMaterial,lessonRef,graphState,MIXED_VERSION,nextReviewStep,lapseReview,SCHEDULE_VERSION,scheduleConfig,scheduleEntries,scheduleNodeModel,schedulePersonal,scheduleInterval,scheduleAfterReview,creditPrerequisites,ladderReschedule,creditEligible,revokeDeferrals,reviewCorrectionSync,reviewOriginalDue,studyFocus,sanitizeDeferrals,sanitizeScheduleNote,reviewQueue,queueText,personalText,reviewReasonText,upcomingReviews,scheduleSummary,schedulePanel,mixedCandidates,mixedAvailable,startMixed,applyDiscrimination,endMixed,STEP_VERSION,STEP_MAX_REPAIRS,stepsReady,stepState,currentStep,stepFinished,activeStepCheck,submitStepPrediction,openStepCheck,applyStepCheck,markStepUnresolved,applyStepRepair,finishStepLesson,PLACEMENT_VERSION,placementLimit,placementAncestors,placementDescendants,probedPlacementStatus,placementStatuses,nextPlacementNode,placementSkipped,placementPriorEvidence,startPlacement,declinePlacement,placementContract,applyPlacementAnswer,isLearningFailure,isContradiction,PLACEMENT_PRODUCTION_VERSION,placementProductionPlan,placementProductionState,placementProductionBlocked,placementProductionContract,applyPlacementProduction,applyPlacementProductionUnavailable,placementProductionReason,skipPlacementProductions,fetchPlacementProduction,placementPendingProduction,ensurePlacementProduction,renderPlacementProductionItem,placementStartNode,finishPlacement,placementFeedbackText,renderPlacementItem,curriculumContinued,readyToAdvance,normalizeLearnerConfidence,calibrationSignal,learnerSignals,LEARNER_SIGNAL_VERSION,HINT_LADDER_VERSION,HINT_LEVELS,normalizeHintLevel,maxHintLevel,repairHintLevel,hintBlocksIndependence,normalizeRepairCheckpoint,correctIndependent,normalizeGoalRelation,normalizeGoalRelations,createGoalRelation,setGoalRelationStatus,removeGoalRelationsForGoal,goalRelationsForNode,goalRelationCreatesCycle,relationEndpointAvailable,evidenceMapSnapshot,evidenceNetworkLayout,renderEvidenceMap,normalizeCriterionActivity,recordCriterionAssessment,criterionView,requestCriterionActivity,learningState,selectTutorAction,chooseNext,continuePending,lastExposure,TUTOR_POLICY_VERSION,MAX_NODE_ATTEMPTS,independentSuccesses,pendingEvidenceDimensions,confirmationTarget,confirmationPrompts,startConfirmation,finishPractice,acceptConfirmation,confirmationView,readyToAdvance,MIN_INDEPENDENT_SUCCESSES,MAX_CONFIRMATIONS_PER_VISIT,CONFIRMATION_KINDS,normalizeImportedStore,normalizeGoal,normalizeActivityContract,activityContract,kindDimensions,pendingActivityDimension,pendingReviewDimension,pendingReview,hasPendingReview,lessonRequest,session,evidenceTargets,activityEvidence,sufficient,deriveCoverage,updateCoverage,attemptDisposition,wasAttemptApplied,prepareRecord,record,verified,nextNode,masteredCount,progressDiscrepancy,derivedStartMode,startTeach,renderQuestion,applyResult,applyManualCorrection,normalizeRepairEpisode,normalizePendingRepairDiagnosis,createPendingRepairDiagnosis,retryRepairDiagnosis,postponeRepairDiagnosis,pendingRepairDiagnosisCurrent,prepareRepairPlan,prepareTeachingPackage,attachRepairTeachingPackage,createRepairEpisode,repairEpisode,repairEpisodes,episodeActivity,closeRepairEpisode,repairQuestionFingerprint,repairActivityRelation,equivalentRepairActivity,repairCanRequestHint,registerRepairHint,recordRepairExposure,beginRepairCheck,openRepairTeaching,showRepairExpansion,pauseRepairEpisode,resumeRepairEpisode,beginRepairCheckpoint,storeRepairCheckpointEvaluation,applyRepairCheckpoint,contextStack,canPushContext,pushContext,popContext,contextScreen,setClockForTests,setStoreForTests,setProfileForTests,resolveInitialNavigation,save,flushSave,startBrief,pauseBrief,schedule,EVIDENCE_POLICY_VERSION,REPAIR_POLICY_VERSION,REPAIR_TEACHING_VERSION,REPAIR_DIAGNOSIS_RECOVERY_VERSION,TEMPORAL_POLICY_VERSION,REPAIR_LIMITS,TARGETED_ACTIVITY_FAMILIES,REVIEW_ACTIVITY_KINDS,GOAL_RELATION_VERSION,GOAL_RELATION_TYPES,GOAL_RELATION_STATES,modelRoleLines,judgeModelName,loadAuthInfo,authActive,setAuthForTests,setPageForTests,profilesView,getStoreForTests,api,logout,logoutAll,reminderNoticeInfo,reminderNotice,remindersPanel,reminderUrls,reminderPayload,nav,preferencesView}}else bootstrap();
-if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{placementScope,placementSummary,startAreaProbe,areaProbeAvailable,areaProbeOffer,canQuickTest,startQuickTest,quickTestTarget,quickTestStep,quickTestToTeach,quickTestLeave,startPlacement,finishPlacement,placementHasUnknown,placementSkipped,curriculumContinued,intensivePlan,makeIntensive,intensiveToday,intensiveOffered,confirmationLimit,draftReadFields,draftWriteFields,focusTopic,setTodayLearnTopic,clearTeachingFor,continuePending,waitForDelayed,studyMenu,studyReportButton,api,task,taskWhenFree,answerGate,answerTap,seguirOtroMas,briefStart,briefPage,briefQuotaView,briefRefillSoon,briefLoadInfo,briefInfo,get briefState(){return briefState},setBriefStateForTests:v=>{briefState=v},caminoView,masView,chooseNext,DOMAIN_PROFILES,DOMAIN_LABELS,domainProfileOf,domainFieldsFromMap,goalRecordFromMap,withDomainProfile,setDomainProfile,domainVerifyNotice,domainCard,START_LEVELS,entryFormProblems,startLevelFields,withStartLevel,prereqHint,prereqHintDismiss,prereqHintTake,goalSplitCard,splitDismiss,topicHintCard,getPageForTests:()=>page});}
+if(typeof module!=='undefined'&&module.exports){Object.assign(module.exports,{readyAreas,casePickFor,areaHadCase,caseTurn,missionTurn,expertSlot,expertHoyLine,caseTodayScreen,caseTodaySnooze,missionExit,setCaseUIForToday:v=>{caseUI={...caseUI,...v};return caseUI},placementScope,placementSummary,startAreaProbe,areaProbeAvailable,areaProbeOffer,canQuickTest,startQuickTest,quickTestTarget,quickTestStep,quickTestToTeach,quickTestLeave,startPlacement,finishPlacement,placementHasUnknown,placementSkipped,curriculumContinued,intensivePlan,makeIntensive,intensiveToday,intensiveOffered,confirmationLimit,draftReadFields,draftWriteFields,focusTopic,setTodayLearnTopic,clearTeachingFor,continuePending,waitForDelayed,studyMenu,studyReportButton,api,task,taskWhenFree,answerGate,answerTap,seguirOtroMas,briefStart,briefPage,briefQuotaView,briefRefillSoon,briefLoadInfo,briefInfo,get briefState(){return briefState},setBriefStateForTests:v=>{briefState=v},caminoView,masView,chooseNext,DOMAIN_PROFILES,DOMAIN_LABELS,domainProfileOf,domainFieldsFromMap,goalRecordFromMap,withDomainProfile,setDomainProfile,domainVerifyNotice,domainCard,START_LEVELS,entryFormProblems,startLevelFields,withStartLevel,prereqHint,prereqHintDismiss,prereqHintTake,goalSplitCard,splitDismiss,topicHintCard,getPageForTests:()=>page});}
 // case_log_v1 (cliente): bitácora de casos reales por meta, repaso espaciado del propio caso y debrief guiado.
 // Todo es formativo: nada de esto crea EVIDENCE, cobertura, placementStatuses, lecciones ni cambia el calendario de temas.
 // Los mutadores no guardan ni pintan: la pantalla llama a save() y render() después.
@@ -4792,7 +4891,7 @@ function missionList(goal){if(!Array.isArray(goal.missions))goal.missions=[];ret
 function missionOpen(goal,at=now()){for(let r of missionList(goal))if(r.status==='open'&&r.expires_at&&at>r.expires_at)r.status='closed';return missionList(goal).find(r=>r.status==='open')||null}
 function missionEvent(goal,type,nodeId,at=now(),extra={}){goal.events=Array.isArray(goal.events)?goal.events:[];goal.events.push({type,version:MISSION_VERSION,node_id:nodeId||null,creates_evidence:false,at,...extra})}
 function missionPlace(goal){return MISSION_PLACES.includes(goal.mission_place)?goal.mission_place:null}
-function missionTopic(goal){const learned=(goal.events||[]).filter(e=>e&&e.node_id&&e.type==='EVIDENCE'&&!e.audit_only);const id=learned.length?learned[learned.length-1].node_id:goal.session?.node;return (goal.nodes||[]).find(n=>n.id===id)||(goal.nodes||[])[0]||null}
+function missionTopic(goal){const today=expertToday(goal,'mission')?.node_id,fixed=today&&(goal.nodes||[]).find(n=>n.id===today);if(fixed)return fixed;const learned=(goal.events||[]).filter(e=>e&&e.node_id&&e.type==='EVIDENCE'&&!e.audit_only);const id=learned.length?learned[learned.length-1].node_id:goal.session?.node;return (goal.nodes||[]).find(n=>n.id===id)||(goal.nodes||[])[0]||null}
 function missionLabel(place){return place==='trabajo'?'Misión de planta':'Misión'}
 function missionGoto(goal,step,recId=null){missionUI={goalId:goal.id,recId,step,offer:null,loading:false};page='mision';render()}
 async function missionFetch(goal,node,place,avoid='',changes=0){return api('/api/mission/create',{profile_id:activeProfile?.profile_id,goal_id:goal.id,node_id:node.id,place,avoid,changes})}
@@ -4845,7 +4944,7 @@ function missionResumeButton(goal,at=now()){
 function missionLeave(goal,rec){rec.status='closed';save()}
 // Lote 3d, punto 4: guardar el reporte es actividad del día (racha). Solo esta acción marca el día de la misión.
 function missionSaveReport(goal,rec,text,at){rec.observed=String(text).slice(0,MISSION_MAX.report);rec.observed_at=at;missionEvent(goal,'MISSION_REPORTED',rec.node_id,at,{mission_id:rec.id});markSessionClosed(at)}
-function missionLeaveButton(goal,rec){return B('Dejar esta misión',()=>{missionLeave(goal,rec);missionUI=null;page='dashboard';render()},true)}
+function missionLeaveButton(goal,rec){return B('Dejar esta misión',()=>{missionLeave(goal,rec);missionExit(goal)},true)}
 function missionPlaceCard(goal){
   const box=E('section');box.className='box';const p=missionPlace(goal);
   box.append(E('p',MISSION_PLACE_QUESTION+' '+(p?MISSION_PLACE_LABELS[p]:'Sin elegir')));
@@ -4871,14 +4970,14 @@ function missionCopy(goal,place,mission){
 }
 function missionOfferScreen(box,goal){
   const o=missionUI.offer;
-  if(!o){box.append(E('p',missionUI.failed?'No se pudo preparar la misión ahora.':'Preparando la misión…'));if(missionUI.failed)box.append(B('Reintentar',()=>{missionUI.failed=false;missionUI.loading=true;missionLoadOffer(goal)},true));return}
+  if(!o){box.append(E('p',missionUI.failed?'No se pudo preparar la misión ahora.':'Preparando la misión…'));if(missionUI.failed)box.append(B('Reintentar',()=>{missionUI.failed=false;missionUI.loading=true;missionLoadOffer(goal)},true),B('Ahora no',()=>{missionEvent(goal,'MISSION_SKIPPED',missionTopic(goal)?.id);save();missionExit(goal)},true));return}
   box.append(E('h3',`Son ${o.mission.minutes} minutos`));
   box.append(E('p',o.mission.title));
   const copy=missionCopy(goal,o.place,o.mission);box.append(E('p',copy.text));
   if(copy.trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(B('La hago',()=>missionAccept(goal)));
   if(o.changes<1)box.append(B('Otra',()=>{missionUI.loading=true;missionUI.failed=false;missionLoadOffer(goal,true)},true));
-  box.append(B('Ahora no',()=>{missionEvent(goal,'MISSION_SKIPPED',o.node_id);save();page='dashboard';render()},true));
+  box.append(B('Ahora no',()=>{missionEvent(goal,'MISSION_SKIPPED',o.node_id);save();missionExit(goal)},true));
 }
 function missionPredictScreen(box,goal,rec){
   const titulo=E('h3','Antes de hacerla, predice');if(titulo.style)titulo.style.margin='8px 0 4px';box.append(titulo);
@@ -4902,7 +5001,7 @@ function missionPredictScreen(box,goal,rec){
     rec.plan=p1.slice(0,MISSION_MAX.plan);rec.predicted=p2.slice(0,MISSION_MAX.predict);rec.predicted_at=now();
     missionEvent(goal,'MISSION_PREDICTED',rec.node_id,now(),{mission_id:rec.id});missionUI.step='do';save();render();
   }));
-  box.append(B('Ahora no',()=>{missionSetVerdict(goal,rec,'not_done');page='dashboard';render()},true));
+  box.append(B('Ahora no',()=>{missionSetVerdict(goal,rec,'not_done');missionExit(goal)},true));
 }
 function missionDoScreen(box,goal,rec){
   box.append(E('h3',rec.mission.title));
@@ -4910,7 +5009,7 @@ function missionDoScreen(box,goal,rec){
   box.append(E('p',rec.mission.report));
   if(copy.trabajo)box.append(E('p',MISSION_WORKPLACE_TEXT));
   box.append(E('small',(copy.trabajo?'':MISSION_PHONE_TEXT+' ')+MISSION_NO_NAMES));
-  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · '+(MISSION_DONE_QUESTION[rec.mission.mode]||'¿Qué viste?'),()=>{missionUI.step='report';render()}));const salida=E('div');salida.className='close-actions pair';salida.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));box.append(fila,salida);
+  const fila=E('div');fila.className='close-actions';fila.append(B('Ya la hice · '+(MISSION_DONE_QUESTION[rec.mission.mode]||'¿Qué viste?'),()=>{missionUI.step='report';render()}));const salida=E('div');salida.className='close-actions pair';salida.append(B(expertToday(goal,'mission')?'Seguir con la sesión':'Volver a Hoy',()=>missionExit(goal),true),missionLeaveButton(goal,rec));box.append(fila,salida);
 }
 function missionReportScreen(box,goal,rec){
   box.append(E('h3','¿Cómo te fue en tu misión?'));
@@ -4918,7 +5017,7 @@ function missionReportScreen(box,goal,rec){
   const ta=E('textarea');ta.placeholder='Lo que viste, con tus palabras.';ta.maxLength=MISSION_MAX.report;ta.value=rec.observed||'';box.append(ta);
   box.append(E('small',MISSION_NO_NAMES));
   box.append(B('Guardar lo que viste',()=>{const text=String(ta.value||'').trim();if(!text){note('Escribe algo de lo que viste para guardarlo.',true);return}missionSaveReport(goal,rec,text,now());missionUI.step='compare';save();render()}));
-  box.append(B('Volver a Hoy',()=>{page='dashboard';render()},true),missionLeaveButton(goal,rec));
+  box.append(B('Volver a Hoy',()=>missionExit(goal),true),missionLeaveButton(goal,rec));
 }
 function missionCompareScreen(box,goal,rec){
   box.append(E('h3','Lo que predijiste y lo que viste'));
@@ -4932,7 +5031,7 @@ function missionCompareScreen(box,goal,rec){
     box.append(B('Guardar como caso',()=>{const typed=String(why.value||'').trim().slice(0,MISSION_MAX.why);if(typed&&typed!==rec.why){rec.why=typed;save()}const what=('Esperaba: '+String(rec.predicted||'—').replace(/[.\s]+$/,'')+'. Vi: '+String(rec.observed||'—').replace(/[.\s]+$/,'')).slice(0,CASE_LOG_LIMITS.symptom);caseQuickGoto(goal.id,{missionId:rec.id,prefill:{what,why:typed||rec.why||''}})}));// lote 3d 9: el prellenado cabe en 1000
   }
   if(rec.verdict){box.append(E('p','Guardado: '+MISSION_VERDICT_LABELS[rec.verdict]+'.'))}
-  const listo=B('Listo',()=>{page='dashboard';render()});listo.disabled=!rec.verdict;box.append(listo);
+  const listo=B('Listo',()=>missionExit(goal));listo.disabled=!rec.verdict;box.append(listo);
 }
 function missionPage(){
   const goal=g();

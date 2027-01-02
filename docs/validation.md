@@ -46,6 +46,7 @@ node tests/qa_round4.test.js
 python tests/qa_round4_backend.test.py
 node tests/usage_report.test.js
 node tests/fast_track.test.js
+node tests/expert_today.test.js
 node tests/placement_repeat.test.js
 node tests/confianza_medicion.test.js
 python tests/confianza_medicion.test.py
@@ -1436,3 +1437,7 @@ Cambio de una aserción existente: `tests/brief_quick_backend.test.py` fijaba qu
 - `routeDone` (web/85) sigue con el bloque pendiente o va al cierre. Además, cualquier pantalla de estudio que quede 1,5 s sin controles ni trabajo en curso ofrece «Seguir con la sesión». Nada de esto crea evidencia.
 - `browser_callejones` falla con el `app.js` anterior. `browser_actualizar` prueba cada estado en día par e impar, sea cual sea la hora de la máquina, y si falla dice qué pantalla era.
 - El simulador ya da un «Encuentra el error» válido.
+
+## Caso práctico y misión en Hoy (`expert_today_v1`)
+
+`node tests/expert_today.test.js` (reglas, y que no haya dos funciones con el mismo nombre en `web/`) y `node tests/browser_experto.test.js` (Chromium, 390×844, proveedor simulado): caso completo en dos días con recargas, sin proveedor y «Hoy no», y misión dentro de la sesión. No validado: Gemini real, Safari ni Windows.

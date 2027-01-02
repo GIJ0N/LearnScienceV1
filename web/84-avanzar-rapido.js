@@ -70,6 +70,7 @@ function intensiveToday(goal,at=now()){return dailyToday(goal,at)?.intensive===t
 function intensivePlan(goal,at=now(),opts={}){
  const plan=dailyDueReviews(goal,at).slice(0,INTENSIVE_REVIEWS).map(r=>({kind:'review',node_id:r.id,status:'pending'})),caseDue=caseReviewDue(goal,at)[0];
  if(caseDue)plan.push({kind:'case_review',case_id:caseDue.id,status:'pending'});
+ const slot=expertSlot(goal,at,0,{...opts,intensive:true});if(slot)plan.push(slot);
  if(!opts.lowQuota){
   const variants=[['discrimination',mixedAvailable],['composition',compositionAvailable],['error_hunt',errorHuntAvailable]].filter(([,ok])=>ok(goal)).map(([v])=>v);
   if(variants.length)plan.push({kind:'mixed',variant:variants[(dailyDayNumber(at)+(Number(opts.round)||1))%variants.length],status:'pending'});
@@ -79,6 +80,7 @@ function intensivePlan(goal,at=now(),opts={}){
  return plan
 }
 function makeIntensive(goal,at=now(),opts={}){
+ expertTouch(goal,at);
  const prev=dailyToday(goal,at),round=prev?(Number(prev.round)||1)+1:1,plan=intensivePlan(goal,at,{...opts,round});
  goal.events.push({type:'SESSION_PLAN',date:dailyDate(at),plan:plan.map(b=>b.kind),at,policy_version:DAILY_VERSION,round,intensive:true});
  goal.daily={version:DAILY_VERSION,date:dailyDate(at),plan,index:0,low_quota:Boolean(opts.lowQuota),intensive:true,started_at:at,round,extra_due:Math.max(0,dailyDueReviews(goal,at).length-INTENSIVE_REVIEWS)};

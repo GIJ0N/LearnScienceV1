@@ -86,6 +86,9 @@ function closeWhenBlock(box,goal,at=now(),terminar=null){
  return box
 }
 function closeAchievementLines(sec,goal,at){
+ // expert_today_v1: una etapa con ayuda declarada o «No sé» no deja evidencia, pero el día sí tuvo trabajo.
+ const stage=(goal.events||[]).filter(e=>e&&e.type==='EXPERT_STAGE_DONE'&&Number(e.at)>=closeSince(goal,at)).at(-1);
+ if(stage){const c=(goal.cases||[]).find(x=>x&&x.case_id===stage.case_id);sec.append(X('p',c?`Avanzaste en tu caso «${c.title}».`:'Avanzaste en tu caso práctico.'));if(!closeLearning(goal,at).length)return}
  // Lote 2b6: máximo dos líneas de logro; si hay más, «y N más». Lote 2d 5 a/b: sin aciertos de hoy, lo dice el texto de hoy;
  // «Lo que ya puedes hacer» solo con un logro sin ayuda; lo demás va a «Vas avanzando en».
  const all=closeRichItems(goal,at),logros=all.filter(x=>x.achieved);

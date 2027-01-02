@@ -24,10 +24,11 @@ function dashboard(){
  const reviewsToday=reviewQueue(goal,now()).ordered.length,topic=plan.next?goal.nodes.find(n=>n.id===plan.next.node_id):null;
  const card=E('section');card.className='box hoy';
  card.append(E('h2',goal.goal));
- let line;
+ let line;const caseLine=blockedByOther||activeRepair||offered?'':expertHoyLine(goal,reviewsToday);
  if(blockedByOther)line=`La reparación pendiente de «${blocker.goal}» se conserva. Vuelve a ella antes de empezar otra práctica`;
  else if(activeRepair)line='Hay una reparación a medias. La siguiente acción la continúa';
  else if(offered)line='Antes de enseñarte, veamos qué ya sabes en unas pocas preguntas';
+ else if(caseLine)line=caseLine;
  else line=(reviewsToday?`${reviewsToday} ${reviewsToday===1?'repaso':'repasos'} y seguimos con `:'Seguimos con ')+(topic?topic.name:'tu ruta');
  // Lote 2b2 C: con el plan de hoy terminado, Hoy dice «Listo por hoy ✓», lo de mañana y «Seguir otros 5 minutos».
  // Lote 2b7 1: en ese estado no se dice «Seguimos con X» encima de «Listo por hoy ✓».
@@ -47,7 +48,7 @@ function dashboard(){
  if(quota.primary)primary=quota.primary;
  if(quota.line)card.append(E('p',quota.line));
  if(primary)card.append(primary);
- const probe=!dayDone&&!quota.line&&!offered&&!activeRepair&&!blockedByOther&&topic?areaProbeOffer(goal,topic.id):null;if(probe)card.append(probe);
+ const probe=!dayDone&&!caseLine&&!quota.line&&!offered&&!activeRepair&&!blockedByOther&&topic?areaProbeOffer(goal,topic.id):null;if(probe)card.append(probe);
  const resume=missionResumeButton(goal,now());if(resume&&!tarjetaMision)card.append(resume);
  if(offered&&!blockedByOther)card.append(B('Empezar desde el principio · unos 5 minutos',()=>declinePlacement(goal),true));
  const flat=plan.groups.flatMap(x=>x.topics),idx=plan.next?flat.findIndex(t=>t.node_id===plan.next.node_id):-1,cur=idx>=0?flat[idx]:flat.find(HOY_OPEN)||null,nxt=flat.slice(idx+1).find(HOY_OPEN)||null,done=flat.filter(t=>!HOY_OPEN(t)).length;

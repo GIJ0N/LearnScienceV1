@@ -10,7 +10,8 @@ Función pura y determinista (lote 2b2 B, unos 5 minutos). Bloques en orden, com
    - `case_review` si hay repaso de caso del día (ocupa el hueco; no llama al modelo);
    - si no, en días pares (`dayNumber` par) y sin poca cuota: `mixed` (`error_hunt` si `d%3===0`, si no `composition`, si no `discrimination`); si no hay mixta, `produce` si está disponible.
    En días impares sin caso no hay hueco.
-3. `learn`: siempre, el avance del tema (`chooseNext`).
+   - antes que lo anterior, si un área va avanzada: `case_stage` o `mission` (`docs/expert_today_v1.md`). `case_stage` sustituye también a `learn` ese día.
+3. `learn`: siempre (salvo en un día de `case_stage`), el avance del tema (`chooseNext`).
 
 Un tema sin enseñanza no es candidato. Con una reparación abierta (`goal.contextStack.length`) el plan es `[{kind:'resume_repair'}]` y termina cuando la reparación se cierra. Con poca cuota (`calls_today >= daily_limit-4` en `/api/health`) no hay hueco de práctica.
 
